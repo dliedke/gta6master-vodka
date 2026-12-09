@@ -1,0 +1,351 @@
+# Scarlett 1.0.2.1 Native hash-to-handler analysis
+
+Target image game_scarlett_master.exe, image base 0x140000000, SHA-256 E95020B2FA4A721DB3DF59FDECF75621730AC559D8835252F6C3B658D5A08993.
+
+## Extraction and matching
+
+- IDA Pro 9.4 loaded the Xbox Scarlett image and identified its .pdata exception directory.
+- The extractor scans each runtime-function stub in .text for the dispatcher hash-branch pattern used by this project. It resolves the branch target and reads the immediate 64-bit Native hash.
+- Extracted 6818 unique handler hashes. Matched 6645 (97.46 percent) to the public GTA VI Native DB snapshot downloaded 2026-11-28. 173 extracted handlers have no row in that database.
+- The Native DB contains 6649 rows. 4 database hashes did not appear in this image extracted handler set.
+- Matched rows comprise 20 confirmed, 87 likely, 122 guessed, and 6416 unnamed entries in the source database. These labels are source metadata. The source lists PS5 handler RVAs, so its confidence labels do not independently verify Xbox behavior or the Xbox signature.
+- 111 matched entries have a descriptive name. The other rows are unnamed hashes. See native-handlers-scarlett-1.0.2.1.tsv for the complete hash-to-handler table.
+
+## Handler addresses
+
+image_rva is the location within this exact image. handler_va_at_ida_imagebase equals 0x140000000 + image_rva and is not a runtime address after ASLR relocation. hash_literal_va is the branch-target immediate inspected by the extractor. A Native handler is a dispatch stub, not the high-level implementation body.
+
+## Useful named Native candidates
+
+Names, signatures, and confidence below come from the public Native database. Prioritize confirmed rows during investigation, then validate each Xbox hash, argument width, return layout, and in-game effect individually.
+
+### Clock pause Native candidates
+
+- Target PE handler VA `0x143CD53C0` dispatches `PAUSE_CLOCK` hash `0x6D40C881B2E5A6F3`, decodes one 32-bit boolean, and calls `0x143CE0480`. That helper obtains the clock object and passes the boolean to `0x1429974E0`. The worker writes the global pause byte at `0x1492E0031`, then sets/clears bit `0x02` in the clock object byte `+0x123` while preserving the remaining bits.
+- `_IS_CLOCK_PAUSED` handler VA `0x143CD3E10` calls `0x143CE13C0`, which reads the same global byte at `0x1492E0031`; the handler returns that result as a byte boolean. The source Native table labels `PAUSE_CLOCK` and `_IS_CLOCK_PAUSED` as likely. This PE disassembly verifies the target call shape and readback path, while actual pause behavior remains a runtime question.
+- These Native candidates provide the target-supported clock pause/readback path now used by the separate `world_features::set_clock_paused` world-page option. The implementation captures the prior paused bool and conditionally restores it when the current clock remains paused. They do not establish the PC `wld.freezetime` sleep-stage bypass/re-freeze behavior. Do not claim that repeated `PAUSE_CLOCK(true)` requests reproduce PC sleep handling without target-side stage detection and a runtime sleep/wake test.
+
+Noclip audit correction (2026-11-30): the source label `FREEZE_ENTITY_POSITION` for `0x2142081B5B71B7FE` below is superseded. The PS5 noclip call and Scarlett workers identify `0x294E68AB82610485` (handler `0x03C08A00`, worker `0x03C32630`) as the freeze setter used by this feature, with `0xA848BFF0F7C2B682` (handler `0x03C0DE10`, worker `0x020842F0`) querying the frozen flag. The TSV retains the original source metadata. See [the noclip evidence](ps5-feature-port.md) for the corrected implementation and camera units.
+
+| Hash | Xbox handler RVA | Name | Source confidence | Parameters | Return |
+| --- | --- | --- | --- | --- | --- |
+| 0x18DF83E9A16B15F6 | 0x03C06F90 | DELETE_ENTITY | likely | Entity p0 | void |
+| 0x2142081B5B71B7FE | 0x03C12A50 | FREEZE_ENTITY_POSITION | likely | Entity p0, BOOL freeze | void |
+| 0x0F04157E0D2A0329 | 0x03C0F450 | GET_DISTANCE_ENTITY_TO_COORD | guess | Entity p0, Vector3 p1, Any p2 | Any |
+| 0x6C660BB25792A0F9 | 0x03C09D00 | GET_ENTITY_COORDS | confirmed | Entity p0, BOOL alive | Vector3 |
+| 0x91D0AAF83DCF226A | 0x03C09ED0 | GET_ENTITY_HEADING | likely | Entity p0 | Any |
+| 0x3CD34B701F635079 | 0x03C0A7B0 | GET_ENTITY_ROTATION | likely | Entity p0, int rotOrder | Vector3 |
+| 0x5ACC207E04945AEF | 0x03C0A900 | GET_ENTITY_SPEED | likely | Entity p0 | Any |
+| 0x95BE623A0D24F67E | 0x03C0A880 | GET_ENTITY_SPEED_VECTOR | likely | Entity p0, BOOL relative | Vector3 |
+| 0x3BF3E1677C6F8AE2 | 0x03C17470 | SET_ENTITY_COLLISION | guess | Entity p0, BOOL toggle, BOOL keepPhysics | void |
+| 0x3BD903475A3C78C9 | 0x03C14370 | SET_ENTITY_INVINCIBLE | confirmed | Entity p0, BOOL toggle | void |
+| 0x0121BBE16337CEB2 | 0x03C14D00 | SET_ENTITY_ROTATION | confirmed | Entity p0, Vector3 rot, int order, BOOL p3 | void |
+| 0x91692E90E3664484 | 0x03C14F10 | SET_ENTITY_VELOCITY | likely | Entity p0, Vector3 velocity | void |
+| 0x7CD027BC15860A21 | 0x03C08000 | SET_ENTITY_VISIBLE | guess | Entity p0, BOOL toggle, BOOL unk | void |
+| 0x0BE8DEC0405B71D0 | 0x04C12EB0 | DOES_OBJECT_OF_TYPE_EXIST_AT_COORDS | likely | Vector3 pos, float radius, Hash model, BOOL p3 | Any |
+| 0xC3A8018F37C83A00 | 0x04BC8DC0 | CREATE_PED | likely | Hash modelu64, Vector3 pos, float heading, Any p3 | Entity |
+| 0xBF1794B1E83F8039 | 0x04BCBF70 | GET_PED_BONE_COORDS | guess | Entity ped, int boneId, Vector3 offset | Vector3 |
+| 0x49EC11AA34BD501D | 0x04BCD340 | GET_PED_MAX_HEALTH | likely | Entity ped | Any |
+| 0xE5D157829F6B52FE | 0x04BF5050 | GET_VEHICLE_PED_IS_IN | likely | Entity ped, BOOL includeLast | Entity |
+| 0x3F1794613C2B48AB | 0x04BC75B0 | SET_ENTITY_HEALTH | likely | Entity ped, float health | Any |
+| 0x0AB768C90340657C | 0x044FCEA0 | CHANGE_PLAYER_PED | confirmed | Any player, Entity ped, BOOL p2, BOOL p3, BOOL p4 | BOOL |
+| 0x2DFE46C8D8A0DAA1 | 0x045013E0 | GET_PLAYER_PED | confirmed | int player | Entity |
+| 0xF6740262543ACD06 | 0x03E885A0 | GET_PLAYER_WANTED_LEVEL | likely | Entity ped | Any |
+| 0x6471F11FF69D8A77 | 0x04504480 | PLAYER_PED_ID | confirmed |  | Entity |
+| 0x3CDC5451252F7504 | 0x03E90FF0 | SET_PLAYER_INVINCIBLE | confirmed | Entity ped, BOOL p1 | void |
+| 0x76DA47ADCB9CF589 | 0x03E90490 | SET_PLAYER_INVINCIBLE_BUT_HAS_REACTIONS | guess | Entity ped, BOOL p1 | void |
+| 0x88C97E5E37D82C5F | 0x03E91DB0 | SET_PLAYER_WANTED_LEVEL | confirmed | Entity ped, int level | void |
+| 0x8D3BF9249A7145EE | 0x04461000 | HAS_MODEL_LOADED | likely | Hash model | Any |
+| 0x9DB903CF05D701C5 | 0x04461060 | REQUEST_MODEL | likely | Hash model | void |
+| 0x45C3A922203A309E | 0x04BF78C0 | TASK_WARP_PED_INTO_VEHICLE | likely | Entity veh, Entity ped, int seat | Any |
+| 0x011502588BA7C4E6 | 0x04A83EA0 | GET_PED_IN_VEHICLE_SEAT | likely | Entity veh, int seat | Entity |
+| 0xEE3A097B6582F6EB | 0x04BFA240 | SET_PED_INTO_VEHICLE | confirmed | Entity ped, Entity veh, int seat | void |
+| 0x3465D18749B305EB | 0x04A93160 | SET_VEHICLE_ENGINE_ON | confirmed | Entity veh, BOOL on, BOOL instantly, BOOL disableAutoStart | void |
+| 0x562E51A9867EED7D | 0x04A93300 | SET_VEHICLE_FIXED | confirmed | Entity veh | void |
+
+## Health and position
+
+The health names in the original public database below are superseded by the integer health Native entries recorded in the November 30 audit at the end of this document.
+
+- GET_ENTITY_COORDS, hash 0x6C660BB25792A0F9, is marked confirmed in the source DB and has an extracted Xbox handler at RVA 0x03C09D00. Its database signature is Entity, BOOL returning Vector3. It is a concrete candidate for native.invoke once the Vector3 return layout is verified.
+- The database has SET_ENTITY_HEALTH, hash 0x3F1794613C2B48AB, at Xbox handler RVA 0x04BC75B0. It is marked likely and has signature Entity, float. It does not contain a named GET_ENTITY_HEALTH row. GET_PED_MAX_HEALTH, hash 0x49EC11AA34BD501D at RVA 0x04BCD340, is also marked likely.
+- Classes.hpp declares CPlayerPedSaveStructure.Position at +0x10 and fHealth at +0x24. This is a packed save structure. These member offsets do not establish a live runtime Ped address or show that the same layout is embedded in the runtime entity object.
+- GET_PLAYER_PED, hash 0x2DFE46C8D8A0DAA1, has an extracted handler at RVA 0x045013E0. Its stub dispatches the Native and does not reveal the live Ped structure layout.
+
+## Namespace coverage
+
+| Namespace | Extracted hashes |
+| --- | ---: |
+| UNKNOWN | 6416 |
+| ENTITY | 41 |
+| PLAYER | 32 |
+| WORLD | 31 |
+| VEHICLE | 30 |
+| PED | 21 |
+| CLOCK | 17 |
+| STREAMING | 12 |
+| MISC (WEATHER) | 9 |
+| INVENTORY | 8 |
+| TASK | 5 |
+| WEAPON | 5 |
+| MISC (STRING/ID) | 4 |
+| OBJECT | 3 |
+| RENDER | 2 |
+| MISC | 2 |
+| HUD | 2 |
+| SHOP | 2 |
+| CAMERA | 2 |
+| HUD/APP | 1 |
+
+## Sources
+
+- Target image: local game_scarlett_master.exe dump, SHA-256 recorded above.
+- SDK layout: user-provided SDK Dump 1.0.2.1, generated by gta-vi-dumper.
+- Public Native names and signatures: [OnlyMoisties/gta6-native-db](https://github.com/OnlyMoisties/gta6-native-db), snapshot downloaded 2026-11-28.
+
+## Decompiled paths worth following
+
+These observations come from Hex-Rays decompilation of the matching Xbox image. They describe the current build and should be treated as reverse-engineering leads until checked in a live process.
+
+### Player Ped resolution
+
+- The GET_PLAYER_PED stub reads the player argument byte and calls a GUID construction path. For player index 0, helper sub_1404B0330 returns the global at VA 0x14AB56E38 (RVA 0x0AB56E38). Other indices return null in that helper.
+- The returned value is a 16-byte GUID/Entity identifier, not a direct Ped pointer. It is passed through an entity/GUID conversion path before Native output.
+- This explains why the Lua API returns a { low, high } pair. It does not expose the runtime Ped object's address.
+
+### Entity coordinates
+
+- GET_ENTITY_COORDS routes the Entity identifier through a resolver and transform provider. It reads 16 bytes at transform +0x70, then converts the packed representation to a Vector3.
+- The transform provider checks entity state at +0x30. For one state and a false alive argument it can substitute a transform found from the handle at entity +0x9C.
+- The +0x70 data is not three directly stored floats. A helper uses packed integer unpacking and float conversion. A raw three-float read at this offset would be incorrect.
+- This path makes GET_ENTITY_COORDS a better starting point for obtaining position than guessing a world-coordinate offset. The exact Vector3 return layout still needs live Native-call verification.
+
+### Health component
+
+- SET_ENTITY_HEALTH and GET_PED_MAX_HEALTH both resolve the handle at entity +0x9C through the health-component pool.
+- The pool resolver validates a typed handle, indexes a lookup table, and computes an object address from a dynamic pool base plus a dynamic stride. Relevant globals are near RVAs 0x0ABBEED8 and 0x0ABBEEE8. Their pointer and table values are runtime state, not fixed object addresses.
+- The GET_PED_MAX_HEALTH path reads a float at health-component +0x50 after resolving that pool entry. The Native DB calls this Native GET_PED_MAX_HEALTH. The field interpretation follows the Native mapping and still needs live validation.
+- SET_ENTITY_HEALTH handler VA `0x144BC75B0` reads a float argument and calls `0x144BEED10`; that helper resolves the Entity and obtains component type 68 through `0x1450DBE50` before calling `0x141971180`. GET_PED_MAX_HEALTH handler VA `0x144BCD340` uses the same component-type lookup and reads through `0x144BE96B0`. The health-component access path therefore shares a dynamically resolved type-68 pool entry, rather than a fixed object address.
+- The decompilation shows related values at health-component offsets +0x38, +0x40, +0x58, +0x70, +0x74, and +0x98 across helper paths. These are not yet individually assigned semantics. This Native route only establishes numeric health access and mutation. It does not identify a counterpart to the PC DLL Heal path's separate status object and +0xA8 reset.
+- The SDK's CPlayerPedSaveStructure::fHealth at +0x24 remains a save-structure member. It is separate evidence and must not be substituted for the runtime component field above.
+
+### Current conclusions
+
+There is a concrete runtime route from player index 0 to an Entity GUID, and from an Entity GUID to transform and health components. The component pools are dynamic, so the RVA list identifies global tables or descriptors only. No fully validated, stand-alone player health address or complete Entity structure layout has been established.
+
+## Ped creation handler cross-check
+
+- `IS_MODEL_A_PED` hash `0x292E82253C0F6216`, handler RVA `0x044604E0`, reads a model hash and returns a byte boolean. `REQUEST_MODEL` `0x9DB903CF05D701C5` at RVA `0x04461060` reads a model key and dispatches its request. `HAS_MODEL_LOADED` `0x8D3BF9249A7145EE` at RVA `0x04461000` returns a boolean from the target streaming worker. These wrappers support checking a requested model type and waiting for streaming before creation. Their public Native rows remain likely, so runtime streaming behavior and name-to-hash compatibility remain to be checked.
+- `CREATE_PED` hash `0xC3A8018F37C83A00`, handler `0x144BC8DC0`, decodes a model key at argument slot 0, a 16-byte Vector3 at slots 1–2, heading at slot 3, and additional flag/value slots before dispatching to worker `0x142145CF0`. It stores the worker result in Native return storage; the source database labels the return as `Entity`. The target call path is compatible with a `{uint32 model hash, Vector3, float heading}` caller with later slots zero-initialized. It does not prove the requested model streams, gameplay tasks/relationships are initialized, or the returned entity persists normally.
+- `DELETE_ENTITY` hash `0x18DF83E9A16B15F6`, handler RVA `0x03C06F90`, decodes a 16-byte Entity and invokes its target delete worker. The unnamed model-release hash `0xD742B065B5269106`, handler RVA `0x04460770`, decodes one 64-bit model key and forwards it to a streaming worker. The handler evidence establishes argument shapes, while native names/effects and successful entity deletion still require runtime confirmation.
+- `IS_ENTITY_A_PED` hash `0xD225B15A307E896E`, handler RVA `0x03C0D880`, decodes an Entity and returns the target worker's byte predicate. This allows creation readback to verify the returned GUID resolves as a Ped type, in addition to generic entity existence.
+- gta6master now exposes a deliberately small Ped-spawn operation using those routes. The UI accepts a 64-bit hexadecimal model key, optionally prefixed with `0x`, requires `IS_MODEL_A_PED`, requests the model, waits up to 20 seconds for `HAS_MODEL_LOADED`, then invokes `CREATE_PED` 2.5 metres ahead of the same player Ped. A returned handle must pass both `DOES_ENTITY_EXIST` and `IS_ENTITY_A_PED` before it is tracked. A returned existing entity that fails the Ped-type predicate is deleted through that returned handle and deletion is read back. The tool allows at most eight tracked Peds and removes only those handles with `DELETE_ENTITY`, reading existence back afterward. It releases the model after success, timeout, cancellation or unload. The feature does not implement the PC DLL's model directory, animal categories, relationship groups, bodyguard tasks, weapon loadouts, or scripted cleanup protocol. Correct model-key selection, creation success, post-create task state, and cleanup outcomes remain runtime checks.
+- The matching PC DLL exposes `spawn.ped.type/pick/go` and `spawn.ani.type/pick/go`, but its runtime validator can disable the People/animal route when its code/Native checks fail. The current implementation is a target-Native-backed Ped creation subset, not a parity claim for the PC People/animal subsystem. See the [PC modifier review](pc-modifier-review.md#人物与动物生成) for route-gate findings.
+
+## Map waypoint and teleport investigation
+
+- The matched Native database has no named Native containing WAYPOINT, GPS, or BLIP, and no named coordinate-setting Native. `GET_ENTITY_COORDS` is present and gives a confirmed coordinate-read candidate, but it only reads an Entity position.
+- The commonly known GTA V `SET_ENTITY_COORDS` hash `0x06843DA7060A026B` is not present in this Xbox image's extracted handler table. Do not reuse that hash for this build.
+- The SDK enums contain `INPUT_MAP_POI = 526`, which identifies a map point-of-interest input control. It does not reveal the current selected user waypoint or its coordinates.
+- The image's `.rdata` includes the UI asset path `platform:/data/ui/loose/map/data/gps`. That is a resource path, not evidence of a runtime waypoint global. Nearby `BLIP_*` strings are UI/Scaleform labels and do not by themselves expose the selected marker.
+- The supplied hashes provide the map waypoint getter and current-image handlers for both waypoint lookup and position setting. Their behavior still needs an in-game readback check.
+
+### Position-setter candidate found in IDA
+
+- Hash `0x394591B3F36240B7`, handler RVA `0x03C0D220`, is another position-update candidate. Its 16-byte Entity GUID, 16-byte Vector3, and two booleans feed an internal transform update and it returns a boolean. The public database labels it `guess`.
+- The requested map-waypoint feature instead uses the user-provided setter hash `0x53E25C7ADC65CCAE`. Its handler RVA is `0x03C136D0`; the stub reads an Entity GUID, Vector3, three boolean slots, and a float slot, then calls `sub_145872C60`. This helper forwards the supplied Entity and Vector3 into the entity transform/update path.
+
+### User-supplied waypoint Native hashes
+
+| Hash | Xbox handler RVA | Stub behavior | Call shape used by the C++ feature |
+| --- | --- | --- | --- |
+| `0x3954A11BDFD4E440` | `0x044C0DE0` | Calls `sub_140D8A740` and writes its byte result to Native return storage | `bool()` |
+| `0x3C0878C4D64CF2F8` | `0x044BE440` | Calls `sub_1444F6450` into a 16-byte local and copies it to Native return storage | `Vector3()` |
+| `0x6C660BB25792A0F9` | `0x03C09D00` | Resolves an Entity GUID and reads world coordinates | `Vector3(Entity, bool)` |
+| `0x53E25C7ADC65CCAE` | `0x03C136D0` | Reads Entity GUID, Vector3, three boolean slots and one float slot, then calls `sub_145872C60` | `void(Entity, Vector3, bool, bool, bool, float)` |
+
+The active-waypoint handler reads state from a singleton at RVA `0x074FC268`. Its predicate checks a state byte at `+0x2E` or a pointer at `+0x08`. The coordinate getter reads a waypoint object at state `+0xB0`, calls a virtual position accessor at vtable slot `+0x28`, then converts/adds a secondary transform. If that waypoint-object pointer is null, the returned 16-byte Vector3 remains zero. The C++ action rejects non-finite coordinates and the zero X/Y pair to avoid sending a missing waypoint to world origin.
+
+`sub_145872C60` forwards the supplied Entity and Vector3 into the entity transform/update path. The meanings of the final flags and float have not been recovered from a named SDK signature. The C++ Player button supplies `false, false, false, 0.0f`, then reads the player coordinates back and logs target, before, and after values. Treat the feature as an in-game test until the readback confirms that the player moved to the marker.
+
+## Forum references for menu data
+
+Posts #12 and #24 in *GTA VI Reversal, Structs and Offsets* describe protagonist lookups and possible currency categories. Their field meanings and compatibility with the local Scarlett executable still need in-game confirmation.
+
+Posts #20 and #27 describe camera matrices, bones, and a Ped pool. Their compatibility with the local executable is unverified.
+
+## November 30 health, repair, and ammo audit
+
+The supplied Native list was cross-checked with the exception-directory handler map and disassembled against the local Scarlett executable with the SHA-256 recorded above.
+
+| Hash | Xbox handler RVA | Supplied name | Verified stub layout |
+| --- | --- | --- | --- |
+| `0x158C3F087DC97878` | `0x03C09F50` | `GET_ENTITY_HEALTH` | 16-byte Entity argument, signed integer return |
+| `0x17CDB10CB8FF5BE9` | `0x04BCD2C0` | `GET_PED_MAX_HEALTH` | 16-byte Ped argument, signed integer return |
+| `0x742054EA53D89812` | `0x03C13BE0` | `SET_ENTITY_HEALTH` | Entity at +0x00, integer at +0x10, source Entity at +0x18, boolean slots at +0x28 and +0x30, void return |
+| `0x562E51A9867EED7D` | `0x04A93300` | `SET_VEHICLE_FIXED` | 16-byte vehicle Entity argument, void return |
+| `0x543FAA0BF5D54848` | `0x04A8CA20` | `_REFILL_AMMO_IN_CURRENT_PED_WEAPON` | 16-byte Ped argument, boolean return |
+
+The current-health worker at RVA `0x05DAB190` converts the internal float to a signed integer. The maximum-health worker at `0x05E8F380` also returns an integer. The restore action uses that maximum with a zero source Entity and false trailing flags, then reads current health back.
+
+The earlier database names for `0x3F1794613C2B48AB` and `0x49EC11AA34BD501D` are disputed by the supplied list, which labels them `_CHANGE_PED_STAMINA` and `_GET_PED_MAX_STAMINA`. The new health feature uses the integer getter and setter hashes in the table above. Gameplay effects require live confirmation.
+
+## November 30 remaining controls audit
+
+The added controls use argument layouts observed in the same Scarlett image. `SET_VEHICLE_ENGINE_ON` takes a 16-byte vehicle and three booleans, `SET_VEHICLE_DIRT_LEVEL` takes a vehicle and float, and the rotation getter/setter use the same integer rotation order. Uprighting preserves the returned Z rotation and resets X/Y.
+
+## December 3 entity proof mask audit
+
+The Native handler at VA `0x143C14AC0` dispatches hash `0x9076F4470511F663`. Its stub copies a 16-byte Entity argument, reads a 32-bit value at argument offset `+0x10`, normalizes the 32-bit argument at `+0x18` to bool, then calls `0x145BF2B60`. This validates the call shape used by the current target image even though the local Native TSV labels the hash unnamed.
+
+`0x145BF2B60` resolves the Entity with `0x1407BA630`, then obtains a dynamic record through `0x14157B710`. `0x145BF2BC0` translates the low eight bits of the Native mask into this record's dword at `+0x10`: mask bits 0..7 map to record bits 9, 8, 3, 2, 6, 1, 11, 0. The final bool independently sets record bit 10. The bit writer `0x1403DD960` changes one selected bit in the dword while preserving every other bit.
+
+The matching PC proof path `0x1801066D0` reads those same record bits and maps them back to an eight-bit mask. `gta6master` now reads the target record through the same target-image resolver chain and uses the Native with the verified argument widths. It preserves the other mask bits and bit 10 when submitting its four migrated proof controls. These are static findings for the recorded Scarlett executable. Effects, character changes, and unload behavior remain runtime checks.
+
+`SET_CLOCK_TIME` handler RVA `0x03CD69A0` reads three signed 32-bit values from argument offsets `+0`, `+8`, and `+0x10`, and a boolean from `+0x18`, then calls worker RVA `0x03CDE5E0`. This corroborates the confirmed `{hour, minute, second, fireEvent}` ABI.
+
+`GET_CLOCK_HOURS`, `GET_CLOCK_MINUTES`, and `GET_CLOCK_SECONDS` handlers at RVAs `0x03CD0E10`, `0x03CD0E60`, and `0x03CD0F00` call workers at `0x03CE3130`, `0x03CE3120`, and `0x03CE3100`. Each worker result is sign-extended from EAX and written as a 64-bit Native return slot value, establishing a signed integer result for caller-side `invoke<int>` use. The local TSV marks these getters likely with generic `Any` return annotations, so the disassembly supplies the return-width evidence for this image.
+
+`SET_TIME_SCALE` reads a float, and its worker at RVA `0x03E957B0` writes the requested multiplier to RVA `0x06DD88F4`. The original request is read before the first override and restored through the Native.
+
+`GET_CURR_WEATHER_STATE` takes pointers to two uint32 hashes and a float. `SET_CURR_WEATHER_STATE` takes those two hashes, a float, and a boolean. The hash-to-index lookup at RVA `0x01CD5210` reads the count at `0x0AB45E80` and table pointer at `0x0AB45EB8`, with 0x38-byte records whose first member is the hash. Weather selection uses that runtime table. The worker at `0x02370DB0` writes the freeze flag at RVA `0x0AB461D0`. The prior transition and freeze flag are retained for restoration.
+
+Stamina getters return float values and the multiplier setters read the float after the 16-byte Ped. Infinite ammo Native `0x494358BE0455E1F9` takes a Ped and boolean. Its worker at `0x04AA0800` resolves the Ped using `0x0526E340`, obtains the inventory component with `0x004DD470`, and updates bit 0 at component +0x44E. It also updates bit 11 at weapon component +0x15D4, resolved by `0x052DA260`. Both original flags are recorded, including the case where they differ.
+
+These observations establish the call layouts and the restoration data locations. Gameplay behavior and cleanup on character transitions still require in-game verification.
+
+## December 3 target-IDB cross-check
+
+The local IDA database `F:\GTA6.Xbox.v1.0.2.1-CYBERLEEK\game_scarlett_master.exe.i64` matches this file's target SHA-256 `e95020b2fa4a721db3df59fdecf75621730ac559d8835252f6c3b658d5a08993` and image base `0x140000000`.
+
+## December 4 target-IDB cross-check
+
+### Ragdoll component and setter
+
+The unnamed Native `0xA95AB1D54ED7C88F` handler at VA `0x144BD83B0` decodes a Ped Entity and boolean, resolves it through `0x14526E340`, and calls worker `0x144BE1B40`. The component getter at RVA `0x050F21C0` validates the Entity handle group and resolves component type 56 from the dynamic component page table. The worker reads the low nibble of component offset `+0x4AC`. For a false request it submits state `0` through `0x141FD8600`, with an additional transition action for a subset of nonzero states. A true request only submits state `2` when the current low nibble is zero. This is a component ragdoll-state operation, not a proven public `SET_PED_CAN_RAGDOLL` semantic.
+
+The direct state setter at RVA `0x00EC7D40` writes `(old & ~0xF) | (requested & 0xF)` to `+0x4AC`, updates an associated component flag when the requested state crosses the value-4 boundary, and invokes state-transition helpers. gta6master's NoRagdoll path captures this low nibble and uses the setter to restore it. The current implementation now validates the Scarlett entity-resolver, type-56 getter, and state-setter code signatures before use, reads the state after each Native request, stops the toggle after three unconfirmed requests, and verifies restoration after each bounded retry. This verifies the target field operation statically; whether repeatedly requesting state zero prevents all gameplay ragdoll transitions remains a runtime question.
+
+### Vehicle waypoint-driving Native
+
+The handler for hash `0x9A6288581D5D55D0` is at VA `0x1444C9120`. It reads two 16-byte Entity values at argument offsets `+0x00` and `+0x10`, a 16-byte Vector3 slot at `+0x20`, a float at `+0x30`, 32-bit values at `+0x38`, `+0x40`, and `+0x48`, and floats at `+0x50` and `+0x58`. The handler forwards these into `0x1444DA7D0` and `0x1444DA850`. The submit worker resolves the vehicle, normalizes the speed input, creates the task object through `0x141945420`, allocates and initializes a slot in a global task registry, then passes the resulting task object to `0x141B7E490` for entity task submission. The registry allocation proves that the worker tracks task objects internally, but the Native return does not expose that task identity to the caller.
+
+The worker loads the `+0x38` option into `r15d` and the following `+0x40` value into `r14d`. It computes a candidate `r14d | 0x400`, then uses `cmovne r8d, r14d` after comparing `r15d` with `2`: therefore bit `0x400` is retained only when the `+0x38` selector equals `2`; for any other selector it restores the original `+0x40` word. The PC DLL builder sends `+0x38 = 0`, `+0x40 = 0`, `+0x48 = 786603` (`0xC00AB`), so this conditional does not modify the PC option word. The handler's third integer at `+0x48` is copied into a separate task field; do not conflate it with the `+0x40` word being conditionally ORed. This corrects the earlier interpretation that the PC value became `0xC04AB`. It still does not establish the public meaning of selector `2`, bit `0x400`, or the other option fields. The two cleanup handlers also do not receive a caller-supplied autopilot task identity. Keep this Native unmigrated until flag semantics, task cancellation/ownership, and runtime driving behavior are confirmed.
+
+The two PC task-cleanup hashes also exist in this target image. Handler `0x1444BD630` for `0xE9500D321E10C3ED` reads a 16-byte Entity and one bool, then calls `0x1444F7490`; that helper resolves the entity and calls `0x1444F74C0` with fixed cleanup options. Handler `0x1444BD7D0` for `0x7283AAD6EBE439B3` reads one 16-byte Entity and calls `0x145E538A0`; the vehicle task cleanup path resolves the vehicle task component and reaches `0x1456B8B70`, which checks an internal state bit before task-object cleanup. These shapes align with the PC close path's Ped-plus-bool and vehicle-only calls, but neither cleanup Native receives a caller-supplied task identity or the task object allocated by the submit worker. Static evidence therefore cannot show that calling cleanup will spare a game- or mission-created task on the same entity.
+
+- `GET_MILLISECONDS_PER_GAME_MINUTE` handler `0x143CD24F0` stores an integer return from `0x14208DC30`; that thunk returns `dword_147F028E4`. `SET_MILLISECONDS_PER_GAME_MINUTE` handler `0x143CD7780` decodes an integer and forwards it through `0x143CDD800` to `0x1430138D0`, which updates the global. This resolves the source Native table's generic `Any` return annotation for this target build.
+- Vehicle recipe handler `0x144A7E390` for `0xF8D9720AB9633C40` decodes an Entity and 32-bit token, resolves the vehicle object, then calls `0x143D1E490`. Handler `0x144A8CF40` for `0xBAF45734DD937C4E` uses the same argument layout and calls token removal helper `0x143D1E200`. The availability handler `0x144A89070` for `0x2A3EF9B7C56C783A` returns a byte boolean from `0x143817CB0`.
+- The previously unnamed `0x16CA1E254AE061BD` Native has a Scarlett handler at `0x144504530`. Its stub reads a byte boolean and a float from the Native argument slots, then calls worker `0x144514AE0`. The worker gets the current player, resolves component type 26 through `0x144FDF400`, calls `0x140A78F00` to obtain the current air timer, and writes component `+0x5F14`. The scale at `0x146159EF0` is `-0.01f`; with the PC call's `100.0f`, the FMA computes `current - current`, resetting this timer to zero. The component resolver checks the handle group and slot before reading the type-26 index/page tables. This confirms the target Native ABI `BOOL, float` and the write target for this image. The target Native table continues to mark the hash unnamed because no public Native name is established.
+- `SET_PED_CONFIG_FLAG` handler `0x144BD8670` decodes a 16-byte Entity, uint32 flag id and bool, then calls `0x141267310`; the worker resolves the Ped and updates component type 64 through `0x141267370`. `GET_PED_CONFIG_FLAG` handler `0x144BCC150` decodes Entity and flag id, then returns the bool read by `0x142145910` from the same type-64 flag record. The separate pair `0x988D727BD996A138` / `0x302FF5B42792EFE0` accepts Entity plus a 32-bit mask and sets or clears up to 21 indexed flag bits through `0x143991380` / `0x143991420`. Their runtime table at `0x149097100` is initialized by `sub_143981E50` from constants at `0x1461750C0`, `0x1461750E0`, `0x146175100`, and `dword_149097150`. The 21 resulting slot descriptors are `0x2000F, 0x2000E, 0x20011, 0x20012, 0x200C2, 0x20010, 0x10006, 0x10007, 0x1000A, 0x10005, 0x1000C, 0x10004, 0x10000, 0x10008, 0x10009, 0x10003, 0x10001, 0x1000B, 0x20077, 0x10002, 0x2036C`. The IDB storage is initialized to `0xFF` before the constructor copies these values. These descriptors encode target component bit locations and are not public Ped config flag ids.
+- The recipe implementation uses a global token registry at `qword_14AB83EB8` with a count at `+20`, offset-array pointer at `+24`, and records based on `qword_14AB83EC0`. Recipe tokens are stored at record `+32`. `0x143817CB0` uses the vehicle model id at vehicle object `+736` and the model's accepted-token list to check compatibility. These layouts are statically verified for the matching image; the record labels, performance-stage classification, runtime contents, and menu effects remain unverified.
+- Registry constructor `0x145D4F860` allocates a 48-byte root, initializes its count and offset-array pointer to zero, sets state bytes `+32=1`, `+33=0`, `+34=1`, and publishes it as `qword_14AB83EB8`. Recipe records are therefore populated after static construction; the executable's zero/empty root does not contain a fixed vehicle option catalog to copy. No localized label table was found in the token record fields examined.
+- `0x143817BC0` resolves a recipe token in the same registry and returns the uint32 at `record+16`'s associated object `+12`. `0x143812A30` compares this value while assembling a vehicle recipe option sequence; it is a grouping/association key, not a localized display label. Thus the token registry and vehicle acceptance list provide operation/compatibility metadata but do not by themselves reproduce PC `0x18016A760`'s named kit/part directory or its performance-stage categories.
+- The generic entity component lookup at `0x144E681D0` decodes the handle pool group `(handle >> 17) & 0x1f`, slot `handle & 0x1ffff`, per-group component-index selector, and per-component page/stride pair. Helper `0x14006D460` is the same indexed-page pattern for component index 3. This confirms the general pool-table lookup form used by `vehicle_spawn::component_by_type` for the matching image. It does not identify the semantic fields inside component type 18 records: the engine-condition `+196/+200` list/count and 20-byte float-record interpretation still have only the PC DLL evidence, and need Xbox call-site corroboration or runtime readback.
+- The target lock-state Native handler `0x144A92FE0` calls `0x140FC4FD0`, which resolves the Vehicle GUID with `0x140D35050`, reads the resolved object handle at `+0x9C`, and calls specialized pool accessor `0x1400F7490(handle)`. Helper `0x140D35050` checks vtable query key `0xF820AAA9`, which is a Vehicle-type discriminator, not a lock-record key. Its worker `0x140FC5030` reads and writes a lock-record field at decimal offset 3916 (`+0xF4C`). The target lock-state record and field are confirmed. The query worker `0x140FC5EE0` uses `0x144EB3780`, which reads the same `+0x77` descriptor selector as the setter-side accessor. It does not prove that the specialized accessor returns the same record as `vehicle_spawn::component_by_type(vehicle, 119)`: the specialized accessor uses the `+0x77` byte selector in `ymmword_14ABBF3B0`, `0x144E681D0` uses adjacent selector `+0x78`, and the project component reader uses separate index/count/page globals. The hotwire word at component type 18 `+0x10` and bits `0x1000/0x2000` have target Native call-site support, while their complete relationship to unlock state remains unconfirmed. The C++ feature now calls the same GUID resolver and setter-side pool accessor after matching their code signatures at RVAs `0x00D35050` and `0x000F7490` (49-byte and 64-byte windows, respectively), so it does not depend on mapping this record to generic component type 119. Runtime unlock and hotwire readback remain required.
+
+### Inventory item-count Native
+
+Native `0xEE189281A02E1E0F` handler at VA `0x144A90910` decodes a 16-byte Ped Entity, a 32-bit item key at argument offset `+0x10`, a 32-bit requested count at `+0x18`, and a trailing 32-bit argument at `+0x20`, then calls worker `0x145BEBE90`. The worker resolves the Ped inventory and item record through catalog registry `qword_14A922F80` / lookup `0x141A1FCE0`, and requires the catalog record's byte `+25` to equal 1. The registry root holds a count at `+20`, an offset array at `+24`, and 32-bit entry item keys at record `+32`, so a target-side catalog walk is structurally possible after the registry is initialized. The `+25` bit only proves this setter accepts the record, not that the item is a consumable. The worker then resolves the inventory component and calls `0x141DE4920` with the item key and requested count.
+
+`0x141DE4920` reads the current item count through inventory component lookup `0x140D15860`, compares it with the requested count, and routes the difference to transaction helpers `0x1411FC840` (remove) or `0x1411FC930` (add). A separate unnamed Native `0xAA86B93EC62DDFCE` has handler VA `0x144A84F50`, which decodes a 16-byte Ped Entity and a 32-bit item key, calls internal getter `0x145E8BEC0`, and writes its result to the Native return slot as a 32-bit integer. That getter resolves the same eligible catalog record and inventory component before reading the current count. Thus a target count readback route exists statically even though the Native handler table lists its name/return as unnamed/Any. The setter handler itself returns no meaningful value. The trailing setter argument's meaning, the catalog `+25` eligibility for every consumable, and asynchronous transaction completion behavior still need confirmation.
+
+The target-IDB code-xref query found a single caller of `0x145E8BEC0`: count-getter handler `0x144A84F50`, whose Native hash is `0xAA86B93EC62DDFCE`. The handler stores the getter result as a 32-bit return value. It can support caller-side count polling when the item key is known, although the item's consumable classification and transaction settlement timeout remain separate concerns.
+
+A read-only string scan of the matching Scarlett IDB found UI/schema field names such as `ItemName`, `ItemRecipe`, and `ItemFlg`, plus platform `XStore...Consumable...` API names, but no static per-item consumable list or `CONSUMABLE_` item-key labels. This does not rule out runtime catalog metadata; it means item classification cannot be recovered from a baked list of item names in this image alone.
+
+Correction to the earlier note: both setter and getter decode the item key as a 32-bit value, not a 64-bit value. The registry's key field at record `+32` is also a 32-bit item key.
+
+### Inventory catalog display consumers
+
+Additional read-only Capstone analysis of the matching PE confirms that the target catalog has runtime display-data consumers, though it does not yet establish the full item-name mapping. Catalog lookup `0x141A1FCE0` reads readiness bytes at root `+0x20/+0x21`, the 32-bit count at decimal offset `+20` (`+0x14`), the offset-array pointer at decimal `+24` (`+0x18`), and compares the requested 32-bit key with item record `+0x20`; when the secondary-ready byte is set it uses linear lookup, otherwise a binary-search path. Item count setter/getter continue to require record flag byte `+0x19 == 1`.
+
+The generic game-label helper at RVA `0x010FBF80` is independently known to call a text-service resolver under a lock and return a NUL-terminated byte string (`vehicle-model-catalog-scarlett.md`). This proves a reusable target text resolver exists, but not that item catalog entries expose its label hash.
+
+The runtime UI helper at VA `0x140E77940` has a catalog-backed path: it looks up an item key, reads a 32-bit count from item record `+0x2C`, an array pointer from `+0x30`, selects an indexed 64-bit entry, and passes the selected entry through UI-data construction. The direct array selector at RVA `0x032EC2C0` is bounds checked and returns `array[index]`. A separate item metadata accessor at RVA `0x009672D0` returns `record + 0x28`; its consumer reads count/pointer fields at that returned structure's `+4/+8`. The resolver used by `vehicle_spawn` at RVA `0x010FBF80` is a target general-purpose label-to-NUL-terminated-byte-string resolver and could be reused if an item entry exposes its label hash. These call sites establish dynamic per-item display metadata, but selected entries also contain vector/flag fields and are passed into geometry/UI calculations. Static evidence does not yet prove that their key/fields are localized item-name hashes or that their entries represent the PC item give/filter classes.
+
+The inventory Native's fourth argument is not yet a verified default: handler `0x144A90910` passes it as worker `0x145BEBE90`'s `r9d`, then as the final argument to `0x141DE4920`. That helper forwards the value as a transaction reason/context to its inventory add/remove paths. Its remove helper `0x1411FC840` accepts only a small explicit set of reason constants; this confirms the field is semantically meaningful, not an arbitrary padding slot. No value is selected for a new UI until the intended give operation's reason is confirmed.
+
+### Item metadata producer and add-transaction caller audit
+
+For a more targeted check, the matching PE was parsed from `.pdata`, then only item-specific catalog/UI and inventory transaction functions were disassembled with Capstone; PE SHA-256 remains `e95020b2fa4a721db3df59fdecf75621730ac559d8835252f6c3b658d5a08993`. Item metadata worker `0x141A1FC30` reads a per-record metadata subarray: its count at subrecord `+0x1C`, offset array at `+0x20`, each 8-byte pair containing a catalog-relative record offset and a 32-bit secondary value. It resolves the record and, only when record byte `+0x19 == 1`, calls append helper `0x145807460` with the record pointer and that secondary value. The append helper stores a 16-byte pair `{record pointer, secondary value}` and increments its total by the secondary value. This confirms the array is numeric per-item UI metadata, not a label-hash/name list; its caller `0x1432C9E90` iterates it to build/reset UI metadata and makes no call to the general label resolver. There is still no static path linking these entries to item display names or give categories.
+
+The add branch in count worker `0x141DE4920` calls `0x1411FC930`, which dispatches positive amounts to generic add worker `0x142EC47E0`; that worker performs inventory-context setup and builds per-item add operations through `0x142EBA520` before submitting them. Its observed callers supply game-owned context/metadata from caller records, and the generic worker also validates a returned context/capacity object; this is not evidence that an arbitrary trailing reason is accepted for any catalog item. The remove helper `0x1411FC840` explicitly checks five allowed constants (`0x3B8F0789`, `0x8C646009`, `0x931119C0`, `0x518E5C1C`, `0x3B8F078A`) before proceeding, but that whitelist is specific to removal. The statically traced add worker does not establish the intended `SET_INVENTORY_ITEM_COUNT` context value for a user-directed item give, nor its category/capacity mapping. Keep the caller's game-supplied context and the setter's trailing parameter distinct; do not pass zero, a remove reason, or a guessed add reason as a generic give value.
+
+The helper confirms a usable numeric item-metadata list for some ready catalog records, but not names, user-facing categories, story restrictions, or all-catalog coverage. A complete menu still needs a target text/classification chain or another stable name source, plus an add context proven for the intended operation and count readback after commit.
+
+Therefore a target item UI is more feasible than a key-only scan initially suggested, but it still requires tracing the catalog metadata producer and the consumer that turns the selected item entry into displayed bytes. Do not call the vector/flag descriptor an item name or category until its producer and text call are linked. Setter eligibility `+0x19`, UI visibility, PC Give eligibility, and PC consumable classification remain distinct predicates until proven equivalent.
+
+### Item metadata producer and add-transaction caller audit
+
+For a more targeted check, the matching PE was parsed from `.pdata`, then only item-specific catalog/UI and inventory transaction functions were disassembled with Capstone; PE SHA-256 remains `e95020b2fa4a721db3df59fdecf75621730ac559d8835252f6c3b658d5a08993`. Item metadata worker `0x141A1FC30` reads a per-record metadata subarray: its count at subrecord `+0x1C`, offset array at `+0x20`, each 8-byte pair containing a catalog-relative record offset and a 32-bit secondary value. It resolves the record and, only when record byte `+0x19 == 1`, calls append helper `0x145807460` with the record pointer and that secondary value. The append helper stores a 16-byte pair `{record pointer, secondary value}` and increments its total by the secondary value. This confirms the array is numeric per-item UI metadata, not a label-hash/name list; its caller `0x1432C9E90` iterates it to build/reset UI metadata and makes no call to the general label resolver. There is still no static path linking these entries to item display names or give categories.
+
+The add branch in count worker `0x141DE4920` calls `0x1411FC930`, which dispatches positive amounts to generic add worker `0x142EC47E0`; that worker performs inventory-context setup and builds per-item add operations through `0x142EBA520` before submitting them. Its observed callers supply game-owned context/metadata from caller records, and the generic worker also validates a returned context/capacity object; this is not evidence that an arbitrary trailing reason is accepted for any catalog item. The remove helper `0x1411FC840` explicitly checks five allowed constants (`0x3B8F0789`, `0x8C646009`, `0x931119C0`, `0x518E5C1C`, `0x3B8F078A`) before proceeding, but that whitelist is specific to removal. The statically traced add worker does not establish the intended `SET_INVENTORY_ITEM_COUNT` context value for a user-directed item give, nor its category/capacity mapping. Keep the caller's game-supplied context and the setter's trailing parameter distinct; do not pass zero, a remove reason, or a guessed add reason as a generic give value.
+
+The helper confirms a usable numeric item-metadata list for some ready catalog records, but not names, user-facing categories, story restrictions, or all-catalog coverage. A complete menu still needs a target text/classification chain or another stable name source, plus an add context proven for the intended operation and count readback after commit.
+
+### Component type 18 table cross-check
+
+The target hotwire workers resolve component type 18 through `0x1450572A0(handle)`. That accessor indexes `unk_14ABBDFF0` with `slot * count + 18`, where count is read from `ymmword_14ABBDFD0.m256_f32[5]` at VA `0x14ABBDfe4`, then computes the record from `qword_14ABBE000 + 18 * 16` using the page and stride pair at record offsets `0` and `8`. These are the same index/count/page globals and formula used by `vehicle_spawn::component_by_type`, which receives type 18 and reads the record's `+0x10` word.
+
+This validates the project's component-table path for type 18 and gives target-side call-site evidence for hotwire bits updated by `0x145E8B530`. The lock setter instead resolves through `0x1400F7490`, which uses the separate descriptor array `ymmword_14ABBF3B0` and its byte selector at `+0x77`. The two accessors' equal return value for a vehicle has not been proven, so this type-18 match does not establish the component type-119 lock mapping.
+
+### Component type 18 durability-pair cross-check
+
+- Target helper `0x14012A890` obtains component type 18 through `0x1450572A0`, reads count at `+196`, and passes the pointer at `+200` to `0x14012A940`. The latter advances by 20 bytes and reads float fields at offsets `+0` and `+4`.
+- `0x144E68650` combines each pair as `max(0, second - first)`. `0x144E68600` aggregates the second field divided by the first-field total. A separate consumer `0x140191DA0` checks the same count/pointer and aggregate functions. Together these call sites support interpreting the Scarlett pair as current at `+0` and maximum at `+4`.
+- The PC DLL's corresponding type-18 scan at `0x180167E80` reads the same 20-byte stride but emits the `+4` total through its current output and the `+0` total through its maximum output. Its local record convention is therefore opposite to Scarlett. `vehicle_spawn::engine_condition` must use the target-supported order. The set of damage represented by the Scarlett array and trigger behavior still require runtime confirmation.
+- `ADD_OWNED_EXPLOSION` handler `0x143C04BB0` copies a 16-byte Entity, a 16-byte Vector3, a 32-bit type, a float, two normalized booleans, and a final float before calling worker `0x143C38540`. This confirms the call ABI for Native `0x9B2B2FE927B56E85` in this image. `IS_EXPLOSION_IN_SPHERE` handler `0x143C0E9D0` returns a byte from worker `0x143C2BCB0`; its source database confidence is `likely`. These handlers do not expose player bullet-impact events or prove the PC explosion-tag mapping, so their existence alone does not port explosive/incendiary rounds.
+- For upright vehicle rotation, `GET_ENTITY_ROTATION` handler `0x143C0A7B0` copies the 16-byte Entity and 32-bit rotation order to worker `0x141B4F080`, then copies a 16-byte Vector3 result to Native return storage. `SET_ENTITY_ROTATION` handler `0x143C14D00` copies a 16-byte Entity, 16-byte Vector3, 32-bit rotation order, and bool to worker `0x143C25B40`. The final bool is passed through to the worker and is not interchangeable by assumption. The PC `veh.flip` caller sends false. The setter is confirmed in the source table while the getter remains likely, so in-game rotation readback remains necessary.
+
+### Six-part armour Native audit
+
+- The Scarlett handler at RVA `0x04BCD1B0` for `0x9B2B5774602469A3` resolves a 16-byte Entity argument, reads a signed 32-bit part index from Native argument slot `+0x10`, calls `0x144BE9730`, and writes its float result to Native return storage. The implementation resolves a per-entity record and returns its float at record offset `+4`; when no record exists it returns a default float. This establishes the argument and return ABI used as the per-part capacity query.
+- The handler at RVA `0x04BD79E0` for `0xC3357AF4A6E5DEC9` decodes a 16-byte Entity, float at argument slot `+0x10`, and signed 32-bit index at `+0x18`, then calls `0x144BE2480`. That implementation calls `0x142B84B60`, which accepts indices through 5 and resolves a 24-byte record at `entity-object+0x188+24*index`. The query reads the float at `+4`; the setter reads the float at `+0` and conditionally submits an update through another worker. The field names and comparison's gameplay meaning are not established by these instructions alone. The Native itself returns no readback value.
+- The handler implementation was checked by parsing PE section RVAs and disassembling the exact local executable with Capstone. The executable SHA-256 matches the Scarlett target recorded in this analysis. The Native database still labels both hashes unnamed, so these conclusions describe only the observed ABI and behavior in this exact image, not public Native names.
+- gta6master calls the query and setter for indices 0–5, skips non-finite or non-positive query results, and logs how many part requests it submitted. The resolver checks only the upper index bound, so callers must keep indices nonnegative; the current fixed loop satisfies that constraint. No target getter for each current value has been confirmed, so the current UI correctly reports a request rather than a verified refill. Whether the query value is the intended fill amount for all six PC part slots, update acceptance, visible armour behavior, role changes, and unload behavior still need a simulator run.
+
+### Weather, fuel, tyre, and air-duration handler audit
+
+- Weather hash `0x5E2192A205C1C357` has handler RVA `0x03E92010`. The wrapper reads two 32-bit values, one float and one boolean from Native argument slots, resolves both 32-bit values through `0x141CD5210`, then forwards them with the float and boolean to `0x142370DB0`. This worker writes the two resolved values, blend float, and bool into separate target globals, and also updates a value derived from the blend. This confirms the four-slot ABI and target state update currently used by `world_features::set_weather` and restore. The public Native row remains `guess`, and the globals' user-visible transition/freeze semantics have not been verified in game.
+- Time-scale hash `0xAF7AB7A9697D509F` has handler RVA `0x03E91720`. The wrapper reads one float and passes it to `0x143E957B0`. That implementation stores the requested value, clamps it through a set of constant bounds, and writes the result to the target global used by the existing reader. This confirms the one-float setter ABI and clamped-global path. The hash remains unnamed in the source table, and gameplay timing still requires runtime confirmation.
+- Vehicle scalar hash `0x27AF2B2CB362AC7B` has handler RVA `0x04A90D90` and decodes a 16-byte Entity plus one float. Its target implementation resolves the Entity as a Vehicle, rejects values below 0 or above the float constant at VA `0x145FC6ED8` (bits `0x3F800000`, or `1.0f`), obtains component type 18, and forwards that component's `+0xC4` count and `+0xC8` list to a later update worker. The `{Vehicle, float}` ABI and `[0,1]` accepted range were confirmed statically. The project removed its direct refill button and stopped invoking this Native from manual/automatic repair because the public name and user-visible effect remain unconfirmed and the operation has no independent readback.
+- Tyre-state hash `0x0522993D57192214` has handler RVA `0x04A8AAF0`. It decodes a 16-byte Vehicle, a 32-bit index and a boolean, calls `0x144AA6B90`, and returns the worker's boolean result. The worker resolves a vehicle-type record, checks a vehicle subtype bound, maps the requested index through a target table, and evaluates a value in the resulting tyre record. This confirms the `{Vehicle, int, bool} -> bool` ABI used by repair and tracker checks, but the index-to-wheel mapping and boolean mode require runtime comparison.
+- Air-duration hash `0xD7261ADD945BD73A` has handler RVA `0x04BD9A50`. It decodes a 16-byte Entity and float, resolves the Entity and forwards the float to `0x144BE0B70`, which delegates to `0x142B84F40`. This confirms the `{Entity, float}` call shape previously used by the extended-breath control. It does not establish the public Native name, units or intended duration range. The product has removed its fixed `100000.0f` request because those semantics remain unconfirmed.
+- These wrapper instructions were disassembled from the SHA-matched local PE using Capstone. The analysis records argument decoding and directly observed worker calls. It does not upgrade the Native database's public-name confidence or replace simulator readback.
+
+### Vehicle repair and tyre-state handler audit
+
+- `SET_VEHICLE_FIXED` hash `0x562E51A9867EED7D` handler RVA `0x04A93300` decodes a 16-byte Vehicle and calls `0x144A9D780`. That implementation resolves the Vehicle GUID, then calls `0x141D1B1C0`; the latter resolves a vehicle component, updates a component float at `+0x268` from a global value, and continues through `0x145B65960`. The public handler name is confirmed. The continuation's complete repair effects are broader than this wrapper and have not been read back in the running game.
+- Tyre repair hash `0xE96DF8FD94B93678` handler RVA `0x04A94CE0` decodes a 16-byte Vehicle and signed 32-bit index, then calls `0x144A9BD80`. That worker resolves the vehicle, uses an index table to locate a wheel component and invokes `0x141363800` on its tyre-related state object. The Native returns no value. The query `0x0522993D57192214` handler ABI is `{Vehicle,int,bool}->bool`; its worker resolves the corresponding wheel state and obtains a float used for the boolean result. The parameter forms used by the project are confirmed, while the index-to-physical-wheel mapping and immediate update timing need runtime validation.
+- The project repair paths use a fixed index range of 0–5. The target tyre workers index a lookup table from the supplied slot and do not expose a general-purpose checked index API, so keeping callers within this known range is important. `repair_current_vehicle` already queries each previously burst tyre after submitting its repair. Automatic repair now re-queries all six slots and the type-18 condition aggregate after its repair requests, logging before/after observations without treating the Native's void return as confirmation.
+- The scalar Vehicle Native `0x27AF2B2CB362AC7B` remains unnamed. Its ABI is `{Vehicle,float}`, with a statically checked accepted range of `[0,1]`; its worker traverses type-18 20-byte records and writes each record's second float from the first float scaled by the requested value, clamped at the first field, then updates a dirty byte. For a scalar of `1.0f`, this sets the second value equal to the first. The PC DLL passes `1.0f` in its repair route, but neither the target worker nor the public database proves this specifically refills fuel. gta6master removed the labelled refill operation and no longer calls this Native from repair until its record semantics and readback are understood.
+- The type-18 pair aggregate `max(0, second-first)` and ratio `sum(second)/sum(first)` support the project's observed pair order, while the scalar updater confirms that the pair is actively modified by another Native. These operations do not assign public semantic field names on their own. `vehicle_spawn::engine_condition` retains its current first/second interpretation as a working model, and the type-18 semantic label stays provisional until runtime values are sampled across intact, damaged, and repaired vehicles.
+
+### Current weapon selection Native audit
+
+- `GET_CURRENT_PED_WEAPON` hash `0x465FE2ABC5781BB4` has handler RVA `0x04A82950`. Its wrapper copies a 16-byte Entity, passes the next Native slot as the weapon-hash output pointer, forwards an integer and boolean, calls worker `0x0213CCD0`, and stores the worker's boolean result in the return slot.
+- `SET_CURRENT_PED_WEAPON` hash `0xAB6883F352096D4D` has handler RVA `0x04A8ECA0`. Its wrapper decodes a 16-byte Entity followed by `Hash, BOOL, int, BOOL, BOOL, int`, then calls worker `0x04AA2E50`. This matches the argument layout used by the equip action.
+- The Weapons tab checks model validity and inventory ownership before setting the selected weapon, then queries the active weapon for readback. If the requested selection is not confirmed, it attempts to restore the previously read weapon when that weapon is still owned. Handler ABI and readback path were confirmed by disassembly of the SHA-matched Scarlett 1.0.2.1 executable; equip behavior still needs a simulator run.
+
+### Entity speed getter ABI
+
+- Target handler `0x143C0A900` for `GET_ENTITY_SPEED(0x5ACC207E04945AEF)` calls worker `0x142084A20` and writes the returned scalar from `xmm0` into the Native result slot with `vmovss`. The worker resolves the entity's motion record, reads its Vector3 velocity through `0x144E40A00`, and computes the Euclidean magnitude with SSE float operations. This confirms a 32-bit float return for the handler TSV's generic `Any` annotation and supports `native_invoker::invoke<float>` in the speedometer.
+- The neighboring `GET_ENTITY_SPEED_VECTOR(0x95BE623A0D24F67E)` handler `0x143C0A880` decodes a 16-byte Entity and bool, then copies a 16-byte vector result into the caller output slot. Worker `0x142084AF0` first obtains the entity motion vector; when the bool is true it projects that vector against three basis vectors stored at motion-record offsets `+0x40`, `+0x50`, and `+0x60`. This confirms the true branch performs a basis-relative transform. The exact coordinate convention and practical meaning of the flag still need runtime confirmation.
+
+### Police / crime suppression search
+
+- A read-only string scan found target strings such as `CrimeStg`, `CrimeCurr`, `CrimeRep`, `CrimeTgt`, `CrimeChainId`, and `CrimeStgEndRsn`. Their code xrefs lead to field serializer `0x142634AF0`, which conditionally reads/writes values for those named crime-state fields. This is evidence of crime record schema serialization, not evidence of suppressing crime reports, police dispatch, wanted generation, or police population.
+- The local Scarlett handler TSV contains wanted-level get/set handlers but no named/confirmed crime-report, dispatch, or police-population suppression handler. The field serializer does not establish a reversible gameplay setter for either PC `wld.police.off` or `wld.police.noreports`.
+
+### Vehicle forward-vector and velocity handlers
+
+The matching executable's PE exception table gives exact function ranges for three vehicle-motion handlers. `GET_ENTITY_FORWARD_VECTOR` hash `0xA44F6468DBED263F`, handler VA `0x143C09E60`, copies a 16-byte Entity argument, calls worker `0x145DAB210`, and copies a 16-byte Vector3 result to the Native return slot. That worker resolves the target entity through `0x140C51680` and returns 16 bytes from the resolved object at `+0x50`. This confirms the handler and return widths and the source field; the Native database still marks the public name as `guess`, so the vector's forward-axis interpretation and unit length remain to be checked in Victory.
+
+`GET_ENTITY_SPEED_VECTOR` hash `0x95BE623A0D24F67E`, handler `0x143C0A880`, decodes Entity plus a boolean and returns a 16-byte vector. Worker `0x142084AF0` initializes the output to zero, resolves the entity and its motion object, reads the world motion vector, and returns it unchanged for false. True additionally projects it against basis vectors at motion-record offsets `+0x40/+0x50/+0x60`; the public relative-coordinate convention remains subject to runtime confirmation. `SET_ENTITY_VELOCITY` hash `0x91692E90E3664484`, handler `0x143C14F10`, decodes Entity plus a 16-byte Vector3 and calls worker `0x145DAA7E0`, which resolves the entity and passes that vector to `0x1401E3B80`. The TSV confidence for the getter/setter names remains `likely`; these instruction-level observations establish their argument/result layouts, not the resulting physical behavior.
+
+### Camera Native candidates and PC head-camera comparison
+
+The Scarlett handler table contains two camera-namespace candidates, `0xA7D6A859FDAD2D4A` (handler RVA `0x03CD1FC0`, worker RVA `0x06B1A4D0`) and `0x7A22D9359FD97A42` (handler RVA `0x03CD3090`, worker RVA `0x06B1A600`). Both records remain `guess`, with the provisional shape `int mode -> Vector3`. These table annotations are not independent confirmation of camera semantics. They do not establish a camera create/takeover operation, a head-position input, a rendered-view readback, or a conditionally reversible camera state.
+
+The PC DLL's `cam.firstperson` is implemented through a PC-specific viewport detour that verifies instruction bytes, writes head/body position delta, checks that the rendered view uses the character head, and yields on scoped-weapon aiming or repeated failures. The current Scarlett evidence therefore does not support porting this behavior through either camera candidate. `cam.thirdperson` in the analyzed PC DLL is only a registered configuration key with no runtime consumer, so it has no behavior to migrate. Do not elevate these candidates' names/signatures beyond the source table confidence without tracing their target workers and readback path.
