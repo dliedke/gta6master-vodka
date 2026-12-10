@@ -14,14 +14,15 @@
 #include <d3d11.h>
 #include <wrl/client.h>
 #include <algorithm>
+#include <cmath>
+#include <optional>
+#include <string_view>
 #include <cstdio>
 #include <iterator>
 #include <string>
 #include <vector>
 #include <thread>
-#if defined(GTA6MASTER_TESTING)
 #include <atomic>
-#endif
 
 #include <imgui.h>
 #include <backends/imgui_impl_dx11.h>
@@ -63,6 +64,205 @@ std::string utf8(const std::wstring& text) {
     WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, result.data(), size, nullptr, nullptr);
     result.resize(static_cast<std::size_t>(size - 1));
     return result;
+}
+
+// On/off options that can be starred as favorites and switched on at startup.
+// The id is persisted in the registry; never rename an existing id.
+enum class Option {
+    GodMode, KeepVitals, DisableSpecialAbility, OneShotKill, TeleportGun, AutoWalk, DrunkEffect,
+    FirstPerson, InfiniteFocus, FastRun, NoGravity, EntityNoGravity, NoRagdoll, Invisible,
+    InfiniteBreath, Noclip, AutoHeal, NoDamage, FreezePosition, NoCollision, OnlyPlayerDamage,
+    InfiniteStamina, NeverWanted, DisableWantedSystem, EveryoneIgnore, PoliceIgnore,
+    AutoRepair, InfiniteFuel, AutoUpright, VehicleNoGravity, VehicleInvisible, BulletproofTyres,
+    VehicleInvincible, Nitro, InfiniteAmmoAllWeapons, KeepWeaponsOnDeath, AutoRefillAmmo,
+    InfiniteAmmoClip, InfiniteAmmo, AutoWaypoint, FollowSystemClock, ClockPause, RandomPedsFlee,
+    NoRandomPolice, NoRandomTrains, NoRandomBoats, PauseGame, Blackout, Count
+};
+
+struct OptionSpec {
+    Option option;
+    const char* id;
+    Text label;
+    bool (*available)();
+    bool (*enabled)();
+    bool (*set)(bool);
+};
+
+namespace gf = game_features;
+namespace tf = trainer_features;
+namespace wf = world_features;
+using tf::Toggle;
+using gf::PlayerPolicy;
+using wf::RandomWorldFeature;
+
+#define TRAINER_TOGGLE(option, id, label, toggle) \
+    {option, id, label, [] { return tf::available(toggle); }, [] { return tf::enabled(toggle); }, \
+        [](bool value) { return tf::set_enabled(toggle, value); }}
+#define POLICY_TOGGLE(option, id, label, policy) \
+    {option, id, label, [] { return gf::player_policy_available(policy); }, \
+        [] { return gf::player_policy_enabled(policy); }, \
+        [](bool value) { return gf::set_player_policy_enabled(policy, value); }}
+#define RANDOM_WORLD_TOGGLE(option, id, label, feature) \
+    {option, id, label, [] { return wf::random_world_feature_available(feature); }, \
+        [] { return wf::random_world_feature_enabled(feature); }, \
+        [](bool value) { return wf::set_random_world_feature_enabled(feature, value); }}
+
+constexpr OptionSpec option_specs[]{
+    {Option::GodMode, "god_mode", Text::GodMode, [] { return gf::invincibility_available(); },
+        [] { return gf::invincibility_enabled(); },
+        [](bool value) { return value == gf::invincibility_enabled() || gf::toggle_invincibility(); }},
+    {Option::KeepVitals, "keep_vitals", Text::KeepVitalsFull, [] { return gf::keep_vitals_available(); },
+        [] { return gf::keep_vitals_enabled(); }, [](bool value) { return gf::set_keep_vitals_enabled(value); }},
+    {Option::DisableSpecialAbility, "disable_special_ability", Text::DisableSpecialAbility,
+        [] { return gf::special_ability_disable_available(); }, [] { return gf::special_ability_disabled(); },
+        [](bool value) { return gf::set_special_ability_disabled(value); }},
+    {Option::OneShotKill, "one_shot_kill", Text::OneShotKill,
+        [] { return gf::shooting_modifiers_available() || gf::one_shot_kill_enabled(); },
+        [] { return gf::one_shot_kill_enabled(); }, [](bool value) { return gf::set_one_shot_kill_enabled(value); }},
+    {Option::TeleportGun, "teleport_gun", Text::TeleportGun,
+        [] { return gf::shooting_modifiers_available() || gf::teleport_gun_enabled(); },
+        [] { return gf::teleport_gun_enabled(); }, [](bool value) { return gf::set_teleport_gun_enabled(value); }},
+    {Option::AutoWalk, "auto_walk", Text::AutoWalk, [] { return gf::auto_walk_available(); },
+        [] { return gf::auto_walk_enabled(); }, [](bool value) { return gf::set_auto_walk_enabled(value); }},
+    {Option::DrunkEffect, "drunk_effect", Text::DrunkEffect, [] { return gf::drunk_effect_available(); },
+        [] { return gf::drunk_effect_enabled(); }, [](bool value) { return gf::set_drunk_effect_enabled(value); }},
+    {Option::FirstPerson, "first_person", Text::FirstPersonCamera, [] { return gf::first_person_available(); },
+        [] { return gf::first_person_enabled(); }, [](bool value) { return gf::set_first_person_enabled(value); }},
+    {Option::InfiniteFocus, "infinite_focus", Text::InfiniteFocus,
+        [] { return native_invoker::ready() && focus_lock::available(); }, [] { return focus_lock::enabled(); },
+        [](bool value) {
+            if (focus_lock::set_enabled(value)) return true;
+            gf::report_status(Text::InfiniteFocusFailed);
+            return false;
+        }},
+    {Option::FastRun, "fast_run", Text::FastRun,
+        [] { return gf::move_rate_available() && !gf::fast_run_pending(); },
+        [] { return gf::fast_run_enabled(); }, [](bool value) { return gf::set_fast_run_enabled(value); }},
+    {Option::NoGravity, "no_gravity", Text::NoGravity,
+        [] { return gf::no_gravity_available() && !gf::no_gravity_pending(); },
+        [] { return gf::no_gravity_enabled(); }, [](bool value) { return gf::set_no_gravity_enabled(value); }},
+    TRAINER_TOGGLE(Option::EntityNoGravity, "entity_no_gravity", Text::EntityNoGravity, Toggle::EntityGravity),
+    TRAINER_TOGGLE(Option::NoRagdoll, "no_ragdoll", Text::NoRagdoll, Toggle::NoRagdoll),
+    TRAINER_TOGGLE(Option::Invisible, "invisible", Text::Invisible, Toggle::Invisible),
+    TRAINER_TOGGLE(Option::InfiniteBreath, "infinite_breath", Text::InfiniteBreath, Toggle::InfiniteBreath),
+    TRAINER_TOGGLE(Option::Noclip, "noclip", Text::Noclip, Toggle::Noclip),
+    TRAINER_TOGGLE(Option::AutoHeal, "auto_heal", Text::AutoHeal, Toggle::AutoHeal),
+    TRAINER_TOGGLE(Option::NoDamage, "no_damage", Text::NoDamage, Toggle::NoDamage),
+    TRAINER_TOGGLE(Option::FreezePosition, "freeze_position", Text::FreezePosition, Toggle::FreezePosition),
+    TRAINER_TOGGLE(Option::NoCollision, "no_collision", Text::NoCollision, Toggle::NoCollision),
+    TRAINER_TOGGLE(Option::OnlyPlayerDamage, "only_player_damage", Text::OnlyPlayerDamage, Toggle::OnlyPlayerDamage),
+    {Option::InfiniteStamina, "infinite_stamina", Text::InfiniteStamina, [] { return gf::stamina_available(); },
+        [] { return gf::infinite_stamina_enabled(); }, [](bool value) { return gf::set_infinite_stamina(value); }},
+    {Option::NeverWanted, "never_wanted", Text::EnableNeverWanted,
+        [] { return gf::never_wanted_available() && !gf::never_wanted_pending(); },
+        [] { return gf::never_wanted_enabled(); },
+        [](bool value) { return value == gf::never_wanted_enabled() || gf::toggle_never_wanted(); }},
+    POLICY_TOGGLE(Option::DisableWantedSystem, "disable_wanted_system", Text::DisableWantedSystem,
+        PlayerPolicy::DisableWanted),
+    POLICY_TOGGLE(Option::EveryoneIgnore, "everyone_ignore", Text::EveryoneIgnorePlayer, PlayerPolicy::EveryoneIgnore),
+    POLICY_TOGGLE(Option::PoliceIgnore, "police_ignore", Text::PoliceIgnorePlayer, PlayerPolicy::PoliceIgnore),
+    TRAINER_TOGGLE(Option::AutoRepair, "auto_repair", Text::AutoRepair, Toggle::AutoRepair),
+    {Option::InfiniteFuel, "infinite_fuel", Text::InfiniteFuel,
+        [] { return gf::vehicle_controls_available() &&
+            (gf::infinite_fuel_available() || gf::infinite_fuel_enabled()); },
+        [] { return gf::infinite_fuel_enabled(); }, [](bool value) { return gf::set_infinite_fuel_enabled(value); }},
+    {Option::AutoUpright, "auto_upright", Text::AutoUprightVehicle,
+        [] { return gf::vehicle_controls_available() &&
+            (gf::auto_upright_available() || gf::auto_upright_enabled()); },
+        [] { return gf::auto_upright_enabled(); }, [](bool value) { return gf::set_auto_upright_enabled(value); }},
+    {Option::VehicleNoGravity, "vehicle_no_gravity", Text::VehicleNoGravity,
+        [] { return gf::vehicle_no_gravity_available() && !gf::vehicle_no_gravity_pending(); },
+        [] { return gf::vehicle_no_gravity_enabled(); },
+        [](bool value) { return gf::set_vehicle_no_gravity_enabled(value); }},
+    TRAINER_TOGGLE(Option::VehicleInvisible, "vehicle_invisible", Text::VehicleInvisible, Toggle::VehicleInvisible),
+    TRAINER_TOGGLE(Option::BulletproofTyres, "bulletproof_tyres", Text::BulletproofTyres, Toggle::BulletproofTyres),
+    TRAINER_TOGGLE(Option::VehicleInvincible, "vehicle_invincible", Text::VehicleInvincibility,
+        Toggle::VehicleInvincible),
+    TRAINER_TOGGLE(Option::Nitro, "nitro", Text::Nitro, Toggle::Nitro),
+    {Option::InfiniteAmmoAllWeapons, "infinite_ammo_all", Text::InfiniteAmmoAllWeapons,
+        [] { return gf::all_weapons_ammo_available(); }, [] { return gf::all_weapons_ammo_enabled(); },
+        [](bool value) { return gf::set_all_weapons_ammo_enabled(value); }},
+    {Option::KeepWeaponsOnDeath, "keep_weapons_on_death", Text::KeepWeaponsOnDeath,
+        [] { return gf::keep_weapons_on_death_available(); }, [] { return gf::keep_weapons_on_death_enabled(); },
+        [](bool value) { return gf::set_keep_weapons_on_death_enabled(value); }},
+    {Option::AutoRefillAmmo, "auto_refill_ammo", Text::AutoRefillAmmo, [] { return gf::auto_refill_available(); },
+        [] { return gf::auto_refill_enabled(); }, [](bool value) { return gf::set_auto_refill_enabled(value); }},
+    {Option::InfiniteAmmoClip, "infinite_ammo_clip", Text::InfiniteAmmoClip,
+        [] { return gf::infinite_ammo_available(); }, [] { return gf::infinite_ammo_enabled(); },
+        [](bool value) { return gf::set_infinite_ammo(value); }},
+    {Option::InfiniteAmmo, "infinite_ammo", Text::InfiniteAmmo, [] { return gf::reference_infinite_ammo_available(); },
+        [] { return gf::reference_infinite_ammo_enabled(); },
+        [](bool value) { return gf::set_reference_infinite_ammo_enabled(value); }},
+    {Option::AutoWaypoint, "auto_waypoint", Text::AutoWaypoint,
+        [] { return gf::waypoint_teleport_available() || gf::auto_waypoint_enabled(); },
+        [] { return gf::auto_waypoint_enabled(); }, [](bool value) { return gf::set_auto_waypoint_enabled(value); }},
+    {Option::FollowSystemClock, "follow_system_clock", Text::FollowSystemClock, [] { return wf::clock_available(); },
+        [] { return wf::clock_sync_enabled(); }, [](bool value) { return wf::set_clock_sync_enabled(value); }},
+    {Option::ClockPause, "clock_pause", Text::ClockPause, [] { return wf::clock_pause_available(); },
+        [] { return wf::clock_pause_enabled(); }, [](bool value) { return wf::set_clock_paused(value); }},
+    {Option::RandomPedsFlee, "random_peds_flee", Text::RandomPedsFlee, [] { return gf::random_peds_flee_available(); },
+        [] { return gf::random_peds_flee_enabled(); }, [](bool value) { return gf::set_random_peds_flee_enabled(value); }},
+    RANDOM_WORLD_TOGGLE(Option::NoRandomPolice, "no_random_police", Text::NoRandomPolice, RandomWorldFeature::Police),
+    RANDOM_WORLD_TOGGLE(Option::NoRandomTrains, "no_random_trains", Text::NoRandomTrains, RandomWorldFeature::Trains),
+    RANDOM_WORLD_TOGGLE(Option::NoRandomBoats, "no_random_boats", Text::NoRandomBoats, RandomWorldFeature::Boats),
+    {Option::PauseGame, "pause_game", Text::PauseGame, [] { return wf::game_pause_available(); },
+        [] { return wf::game_paused(); }, [](bool value) { return wf::set_game_paused(value); }},
+    {Option::Blackout, "blackout", Text::Blackout, [] { return wf::far_lights_available(); },
+        [] { return wf::far_lights_disabled(); }, [](bool value) { return wf::set_far_lights_disabled(value); }},
+};
+
+#undef TRAINER_TOGGLE
+#undef POLICY_TOGGLE
+#undef RANDOM_WORLD_TOGGLE
+
+constexpr bool option_specs_ordered() {
+    if (std::size(option_specs) != static_cast<std::size_t>(Option::Count)) return false;
+    for (std::size_t i = 0; i < std::size(option_specs); ++i)
+        if (static_cast<std::size_t>(option_specs[i].option) != i) return false;
+    return true;
+}
+static_assert(option_specs_ordered(), "option_specs must list every Option in enum order");
+
+const OptionSpec& option_spec(Option option) {
+    return option_specs[static_cast<std::size_t>(option)];
+}
+
+std::optional<Option> option_from_id(std::string_view id) {
+    for (const auto& spec : option_specs)
+        if (id == spec.id) return spec.option;
+    return std::nullopt;
+}
+
+// Draws a clickable star; filled when the option is a favorite. Returns true when clicked.
+bool favorite_star(bool favorite, const char* tooltip) {
+    const float size = ImGui::GetFrameHeight();
+    const bool clicked = ImGui::InvisibleButton("##favorite", ImVec2(size, size));
+    const bool hovered = ImGui::IsItemHovered();
+    if (hovered) ImGui::SetTooltip("%s", tooltip);
+    const auto min = ImGui::GetItemRectMin();
+    const ImVec2 center(min.x + size * 0.5f, min.y + size * 0.5f);
+    const float outer = size * 0.36f;
+    const float inner = outer * 0.42f;
+    ImVec2 points[10];
+    for (int i = 0; i < 10; ++i) {
+        const float angle = -1.5707963f + static_cast<float>(i) * 0.6283185f;
+        const float radius = (i % 2 == 0) ? outer : inner;
+        points[i] = ImVec2(center.x + std::cos(angle) * radius, center.y + std::sin(angle) * radius);
+    }
+    auto* draw = ImGui::GetWindowDrawList();
+    if (favorite) {
+        const ImU32 fill = ImGui::GetColorU32(hovered ? ImVec4(1.0f, 0.86f, 0.42f, 1.0f)
+                                                      : ImVec4(0.96f, 0.76f, 0.26f, 1.0f));
+        const ImVec2 pentagon[]{points[1], points[3], points[5], points[7], points[9]};
+        draw->AddConvexPolyFilled(pentagon, 5, fill);
+        for (int i = 0; i < 10; i += 2)
+            draw->AddTriangleFilled(points[(i + 9) % 10], points[i], points[i + 1], fill);
+    } else {
+        const ImU32 line = ImGui::GetColorU32(hovered ? ImVec4(0.96f, 0.76f, 0.26f, 1.0f)
+                                                      : ImVec4(0.40f, 0.46f, 0.54f, 1.0f));
+        draw->AddPolyline(points, 10, line, ImDrawFlags_Closed, 1.3f);
+    }
+    return clicked;
 }
 
 #if defined(GTA6MASTER_TESTING)
@@ -261,6 +461,7 @@ public:
             }
             // Infinite Focus switched by a Lua script: the hook belongs to this thread.
             if (!focus_lock::apply_request()) game_features::report_status(Text::InfiniteFocusFailed);
+            apply_autostart();
             const auto foreground = GetForegroundWindow();
             const bool menu_primary = (GetAsyncKeyState(menu_hotkey_primary_) & 0x8000) != 0;
             const bool menu_secondary = (GetAsyncKeyState(menu_hotkey_secondary_) & 0x8000) != 0;
@@ -338,6 +539,7 @@ private:
             const auto found = std::find(std::begin(menu_hotkey_options), std::end(menu_hotkey_options), stored);
             return found == std::end(menu_hotkey_options) ? fallback : static_cast<UINT>(stored);
         };
+        load_favorites();
         menu_hotkey_primary_ = load_hotkey(L"MenuHotkeyPrimary", VK_INSERT);
         menu_hotkey_secondary_ = load_hotkey(L"MenuHotkeySecondary", VK_HOME);
         waypoint_hotkey_ = load_hotkey(L"WaypointHotkey", VK_END);
@@ -365,6 +567,128 @@ private:
         RegCloseKey(key);
         if (result != ERROR_SUCCESS)
             gta6master_log::write("Could not save preference " + utf8(name) + ".");
+    }
+
+    void load_favorites() {
+        favorites_.clear();
+        DWORD size{};
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"Favorites",
+                RRF_RT_REG_SZ, nullptr, nullptr, &size) == ERROR_SUCCESS && size > sizeof(wchar_t)) {
+            std::wstring stored(size / sizeof(wchar_t), L'\0');
+            if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"Favorites",
+                    RRF_RT_REG_SZ, nullptr, stored.data(), &size) == ERROR_SUCCESS) {
+                stored.resize(wcsnlen(stored.c_str(), stored.size()));
+                const auto ids = utf8(stored);
+                std::size_t start = 0;
+                while (start <= ids.size()) {
+                    const auto end = std::min(ids.find(',', start), ids.size());
+                    if (const auto option = option_from_id(std::string_view(ids).substr(start, end - start));
+                        option && !is_favorite(*option))
+                        favorites_.push_back(*option);
+                    start = end + 1;
+                }
+            }
+        }
+        DWORD value{};
+        size = sizeof(value);
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"FavoritesAutostart",
+                RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS)
+            favorites_autostart_ = value != 0;
+        if (favorites_autostart_) {
+            for (const auto option : favorites_) autostart_pending_.push_back({option});
+            if (!autostart_pending_.empty())
+                gta6master_log::write("Favorites auto-start: " + std::to_string(autostart_pending_.size()) +
+                    " option(s) will be turned on when the game is ready.");
+        }
+    }
+
+    void save_favorites() {
+        std::wstring ids;
+        for (const auto option : favorites_) {
+            if (!ids.empty()) ids += L',';
+            for (const char* c = option_spec(option).id; *c; ++c) ids += static_cast<wchar_t>(*c);
+        }
+        const auto bytes = static_cast<DWORD>((ids.size() + 1) * sizeof(wchar_t));
+        if (RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"Favorites", REG_SZ,
+                ids.c_str(), bytes) != ERROR_SUCCESS)
+            gta6master_log::write("Could not save preference Favorites.");
+    }
+
+    bool is_favorite(Option option) const {
+        return std::find(favorites_.begin(), favorites_.end(), option) != favorites_.end();
+    }
+
+    void toggle_favorite(Option option) {
+        const auto found = std::find(favorites_.begin(), favorites_.end(), option);
+        if (found == favorites_.end()) favorites_.push_back(option);
+        else favorites_.erase(found);
+        save_favorites();
+    }
+
+    bool autostart_pending(Option option) const {
+        return std::any_of(autostart_pending_.begin(), autostart_pending_.end(),
+            [option](const AutostartEntry& entry) { return entry.option == option; });
+    }
+
+    // Star + checkbox for a registered on/off option.
+    void option_checkbox(Option option) {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        const auto& spec = option_spec(option);
+        ImGui::PushID(spec.id);
+        const bool favorite = is_favorite(option);
+        if (favorite_star(favorite, text(favorite ? Text::FavoriteRemove : Text::FavoriteAdd)))
+            toggle_favorite(option);
+        ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+        bool value = spec.enabled();
+        ImGui::BeginDisabled(!spec.available());
+        if (ImGui::Checkbox(text(spec.label), &value)) spec.set(value);
+        ImGui::EndDisabled();
+        ImGui::PopID();
+    }
+
+    // Menu thread: switches on favorites one at a time once the Native runtime is ready.
+    void apply_autostart() {
+        if (autostart_pending_.empty()) return;
+        const auto now = GetTickCount64();
+        if (!native_invoker::ready()) {
+            autostart_ready_since_ = 0;
+            return;
+        }
+        if (!autostart_ready_since_) autostart_ready_since_ = now;
+        // Give the runtime a moment to settle after it reports ready.
+        if (now - autostart_ready_since_ < 3000 || now < next_autostart_) return;
+        next_autostart_ = now + 250;
+        if (now - autostart_ready_since_ > 180000) {
+            for (const auto& entry : autostart_pending_)
+                gta6master_log::write(std::string("Favorites auto-start gave up on ") +
+                    option_spec(entry.option).id + ": the option did not become available.");
+            autostart_pending_.clear();
+            return;
+        }
+        if (game_features::queue_busy()) return;
+        for (auto entry = autostart_pending_.begin(); entry != autostart_pending_.end();) {
+            const auto& spec = option_spec(entry->option);
+            if (spec.enabled()) {
+                gta6master_log::write(std::string("Favorites auto-start turned on ") + spec.id + ".");
+                entry = autostart_pending_.erase(entry);
+                continue;
+            }
+            if (entry->attempts >= 5) {
+                gta6master_log::write(std::string("Favorites auto-start could not turn on ") + spec.id +
+                    " after 5 attempts.");
+                entry = autostart_pending_.erase(entry);
+                continue;
+            }
+            if (now < entry->next_try || !spec.available()) {
+                ++entry;
+                continue;
+            }
+            ++entry->attempts;
+            entry->next_try = now + 2000;
+            // Most options go through the single-slot action queue: start one per pass.
+            if (spec.set(true)) break;
+            ++entry;
+        }
     }
 
     HRESULT create_device(D3D_DRIVER_TYPE driver, const DXGI_SWAP_CHAIN_DESC& desc) {
@@ -525,11 +849,7 @@ private:
         ImGui::BeginDisabled(!game_features::clear_waypoint_available());
         if (ImGui::Button(text(Text::ClearWaypoint))) game_features::clear_waypoint();
         ImGui::EndDisabled();
-        bool auto_waypoint = game_features::auto_waypoint_enabled();
-        ImGui::BeginDisabled(!game_features::waypoint_teleport_available() && !auto_waypoint);
-        if (ImGui::Checkbox(text(Text::AutoWaypoint), &auto_waypoint))
-            game_features::set_auto_waypoint_enabled(auto_waypoint);
-        ImGui::EndDisabled();
+        option_checkbox(Option::AutoWaypoint);
         ImGui::SeparatorText(text(Text::TeleportQuick));
         ImGui::SliderFloat(text(Text::TeleportStep), &teleport_step_, 1.0f, 500.0f, "%.0f m");
         ImGui::BeginDisabled(!game_features::position_step_available(game_features::PositionStep::Forward));
@@ -629,15 +949,9 @@ private:
         bool hold_clock = world_features::clock_hold_enabled();
         if (ImGui::Checkbox(text(Text::ClockHold), &hold_clock))
             world_features::set_clock_hold(hold_clock, clock_hour_, clock_minute_);
-        bool sync_clock = world_features::clock_sync_enabled();
-        if (ImGui::Checkbox(text(Text::FollowSystemClock), &sync_clock))
-            world_features::set_clock_sync_enabled(sync_clock);
         ImGui::EndDisabled();
-        bool pause_clock = world_features::clock_pause_enabled();
-        ImGui::BeginDisabled(!world_features::clock_pause_available());
-        if (ImGui::Checkbox(text(Text::ClockPause), &pause_clock))
-            world_features::set_clock_paused(pause_clock);
-        ImGui::EndDisabled();
+        option_checkbox(Option::FollowSystemClock);
+        option_checkbox(Option::ClockPause);
         ImGui::SeparatorText(text(Text::TimeModifiersSection));
         if (state && state->milliseconds_per_game_minute > 0)
             ImGui::Text(text(Text::ClockInterval), state->milliseconds_per_game_minute);
@@ -674,20 +988,10 @@ private:
         if (ImGui::Checkbox(text(Text::ApplyAmbientDensity), &ambient_density_enabled))
             world_features::set_world_density_enabled(world_features::WorldDensity::AmbientPedestrians, ambient_density_enabled);
         ImGui::EndDisabled();
-        bool random_peds_flee = game_features::random_peds_flee_enabled();
-        ImGui::BeginDisabled(!game_features::random_peds_flee_available());
-        if (ImGui::Checkbox(text(Text::RandomPedsFlee), &random_peds_flee))
-            game_features::set_random_peds_flee_enabled(random_peds_flee);
-        ImGui::EndDisabled();
+        option_checkbox(Option::RandomPedsFlee);
         ImGui::SeparatorText(text(Text::RandomWorldSection));
-        for (std::size_t index = 0; index < std::size(random_world_keys_); ++index) {
-            const auto feature = static_cast<world_features::RandomWorldFeature>(index);
-            bool enabled = world_features::random_world_feature_enabled(feature);
-            ImGui::BeginDisabled(!world_features::random_world_feature_available(feature));
-            if (ImGui::Checkbox(text(random_world_keys_[index]), &enabled))
-                world_features::set_random_world_feature_enabled(feature, enabled);
-            ImGui::EndDisabled();
-        }
+        for (const auto option : {Option::NoRandomPolice, Option::NoRandomTrains, Option::NoRandomBoats})
+            option_checkbox(option);
         ImGui::SeparatorText(text(Text::WorldWeatherSection));
         if (state && !state->weather_types.empty()) {
             if (std::find(state->weather_types.begin(), state->weather_types.end(), selected_weather_) == state->weather_types.end()) {
@@ -745,16 +1049,8 @@ private:
         ImGui::BeginDisabled(!world_features::gravity_level_available());
         if (ImGui::Button(text(Text::ApplyGravityLevel))) world_features::set_gravity_level(gravity_level_);
         ImGui::EndDisabled();
-        bool game_paused = world_features::game_paused();
-        ImGui::BeginDisabled(!world_features::game_pause_available());
-        if (ImGui::Checkbox(text(Text::PauseGame), &game_paused))
-            world_features::set_game_paused(game_paused);
-        ImGui::EndDisabled();
-        bool far_lights_disabled = world_features::far_lights_disabled();
-        ImGui::BeginDisabled(!world_features::far_lights_available());
-        if (ImGui::Checkbox(text(Text::Blackout), &far_lights_disabled))
-            world_features::set_far_lights_disabled(far_lights_disabled);
-        ImGui::EndDisabled();
+        option_checkbox(Option::PauseGame);
+        option_checkbox(Option::Blackout);
         ImGui::SeparatorText(text(Text::WorldAreaSection));
         ImGui::SliderFloat(text(Text::WorldAreaRadius), &world_area_radius_, 5.0f, 300.0f, "%.0f m");
         ImGui::BeginDisabled(!game_features::world_clear_area_available());
@@ -819,22 +1115,14 @@ private:
                 ImGui::Text(text(Text::PlayerStamina), *health->stamina, *health->maximum_stamina);
             }
         }
-        bool god_mode = game_features::invincibility_enabled();
-        ImGui::BeginDisabled(!game_features::invincibility_available());
-        if (ImGui::Checkbox(text(Text::GodMode), &god_mode) && god_mode != game_features::invincibility_enabled())
-            game_features::toggle_invincibility();
-        ImGui::EndDisabled();
+        option_checkbox(Option::GodMode);
         ImGui::BeginDisabled(!game_features::health_available());
         if (ImGui::Button(text(Text::RestoreHealth))) game_features::restore_health();
         ImGui::EndDisabled();
         ImGui::BeginDisabled(!game_features::vitals_available());
         if (ImGui::Button(text(Text::RestoreAllVitals))) game_features::restore_vitals();
         ImGui::EndDisabled();
-        bool keep_vitals = game_features::keep_vitals_enabled();
-        ImGui::BeginDisabled(!game_features::keep_vitals_available());
-        if (ImGui::Checkbox(text(Text::KeepVitalsFull), &keep_vitals))
-            game_features::set_keep_vitals_enabled(keep_vitals);
-        ImGui::EndDisabled();
+        option_checkbox(Option::KeepVitals);
         ImGui::SliderInt(text(Text::VitalIndex), &player_vital_index_, 0, 5);
         ImGui::SliderFloat(text(Text::VitalFraction), &player_vital_fraction_, 0.0f, 1.0f, "%.2f");
         ImGui::BeginDisabled(!game_features::set_player_vital_available());
@@ -863,44 +1151,10 @@ private:
         ImGui::BeginDisabled(!game_features::special_ability_activate_available());
         if (ImGui::Button(text(Text::ActivateSpecialAbility))) game_features::activate_special_ability();
         ImGui::EndDisabled();
-        bool special_ability_disabled = game_features::special_ability_disabled();
-        ImGui::BeginDisabled(!game_features::special_ability_disable_available());
-        if (ImGui::Checkbox(text(Text::DisableSpecialAbility), &special_ability_disabled))
-            game_features::set_special_ability_disabled(special_ability_disabled);
-        ImGui::EndDisabled();
-        bool one_shot_kill = game_features::one_shot_kill_enabled();
-        bool teleport_gun = game_features::teleport_gun_enabled();
-        const bool shooting_modifiers_available = game_features::shooting_modifiers_available();
-        ImGui::BeginDisabled(!shooting_modifiers_available && !one_shot_kill);
-        if (ImGui::Checkbox(text(Text::OneShotKill), &one_shot_kill))
-            game_features::set_one_shot_kill_enabled(one_shot_kill);
-        ImGui::EndDisabled();
-        ImGui::BeginDisabled(!shooting_modifiers_available && !teleport_gun);
-        if (ImGui::Checkbox(text(Text::TeleportGun), &teleport_gun))
-            game_features::set_teleport_gun_enabled(teleport_gun);
-        ImGui::EndDisabled();
-        bool auto_walk = game_features::auto_walk_enabled();
-        ImGui::BeginDisabled(!game_features::auto_walk_available());
-        if (ImGui::Checkbox(text(Text::AutoWalk), &auto_walk)) game_features::set_auto_walk_enabled(auto_walk);
-        ImGui::EndDisabled();
-        bool drunk_effect = game_features::drunk_effect_enabled();
-        ImGui::BeginDisabled(!game_features::drunk_effect_available());
-        if (ImGui::Checkbox(text(Text::DrunkEffect), &drunk_effect))
-            game_features::set_drunk_effect_enabled(drunk_effect);
-        ImGui::EndDisabled();
-        bool first_person = game_features::first_person_enabled();
-        ImGui::BeginDisabled(!game_features::first_person_available());
-        if (ImGui::Checkbox(text(Text::FirstPersonCamera), &first_person))
-            game_features::set_first_person_enabled(first_person);
-        ImGui::EndDisabled();
+        for (const auto option : {Option::DisableSpecialAbility, Option::OneShotKill, Option::TeleportGun,
+                Option::AutoWalk, Option::DrunkEffect, Option::FirstPerson, Option::InfiniteFocus})
+            option_checkbox(option);
         const bool focus_available = native_invoker::ready() && focus_lock::available();
-        ImGui::BeginDisabled(!focus_available);
-        bool no_focus_drain = focus_lock::enabled();
-        if (ImGui::Checkbox(text(Text::InfiniteFocus), &no_focus_drain) &&
-            !focus_lock::set_enabled(no_focus_drain)) {
-            game_features::report_status(Text::InfiniteFocusFailed);
-        }
-        ImGui::EndDisabled();
         ImGui::TextWrapped("%s", text(focus_available ? Text::InfiniteFocusHelp : Text::InfiniteFocusUnavailable));
         ImGui::SeparatorText(text(Text::PlayerCombatSection));
         ImGui::BeginDisabled(!game_features::launch_upward_available());
@@ -931,48 +1185,16 @@ private:
         ImGui::SetNextItemWidth(220.0f * dpi_scale_);
         if (ImGui::SliderFloat(text(Text::MoveRate), &move_rate_, 0.2f, 5.0f, "%.1fx"))
             game_features::set_move_rate_multiplier(move_rate_);
-        bool fast_run = game_features::fast_run_enabled();
-        ImGui::BeginDisabled(!game_features::move_rate_available() || game_features::fast_run_pending());
-        if (ImGui::Checkbox(text(Text::FastRun), &fast_run)) game_features::set_fast_run_enabled(fast_run);
-        ImGui::EndDisabled();
-        bool no_gravity = game_features::no_gravity_enabled();
-        ImGui::BeginDisabled(!game_features::no_gravity_available() || game_features::no_gravity_pending());
-        if (ImGui::Checkbox(text(Text::NoGravity), &no_gravity))
-            game_features::set_no_gravity_enabled(no_gravity);
-        ImGui::EndDisabled();
-        bool entity_no_gravity = trainer_features::enabled(trainer_features::Toggle::EntityGravity);
-        ImGui::BeginDisabled(!trainer_features::available(trainer_features::Toggle::EntityGravity));
-        if (ImGui::Checkbox(text(Text::EntityNoGravity), &entity_no_gravity))
-            trainer_features::set_enabled(trainer_features::Toggle::EntityGravity, entity_no_gravity);
-        ImGui::EndDisabled();
+        for (const auto option : {Option::FastRun, Option::NoGravity, Option::EntityNoGravity})
+            option_checkbox(option);
         ImGui::SeparatorText(text(Text::PlayerProtectionSection));
         ImGui::BeginDisabled(!trainer_features::armour_available());
         if (ImGui::Button(text(Text::RefillArmour))) trainer_features::refill_armour();
         ImGui::EndDisabled();
-        for (const auto feature : {trainer_features::Toggle::NoRagdoll, trainer_features::Toggle::Invisible,
-                trainer_features::Toggle::InfiniteBreath, trainer_features::Toggle::Noclip}) {
-            const auto label = feature == trainer_features::Toggle::NoRagdoll ? Text::NoRagdoll :
-                feature == trainer_features::Toggle::Invisible ? Text::Invisible :
-                feature == trainer_features::Toggle::InfiniteBreath ? Text::InfiniteBreath :
-                Text::Noclip;
-            bool enabled = trainer_features::enabled(feature);
-            const bool feature_available = trainer_features::available(feature);
-            ImGui::BeginDisabled(!feature_available);
-            if (ImGui::Checkbox(text(label), &enabled)) trainer_features::set_enabled(feature, enabled);
-            ImGui::EndDisabled();
-        }
-        for (const auto feature : {trainer_features::Toggle::AutoHeal, trainer_features::Toggle::NoDamage,
-                trainer_features::Toggle::FreezePosition, trainer_features::Toggle::NoCollision,
-                trainer_features::Toggle::OnlyPlayerDamage}) {
-            const auto label = feature == trainer_features::Toggle::AutoHeal ? Text::AutoHeal :
-                feature == trainer_features::Toggle::NoDamage ? Text::NoDamage :
-                feature == trainer_features::Toggle::FreezePosition ? Text::FreezePosition :
-                feature == trainer_features::Toggle::NoCollision ? Text::NoCollision : Text::OnlyPlayerDamage;
-            bool enabled = trainer_features::enabled(feature);
-            ImGui::BeginDisabled(!trainer_features::available(feature));
-            if (ImGui::Checkbox(text(label), &enabled)) trainer_features::set_enabled(feature, enabled);
-            ImGui::EndDisabled();
-        }
+        for (const auto option : {Option::NoRagdoll, Option::Invisible, Option::InfiniteBreath, Option::Noclip,
+                Option::AutoHeal, Option::NoDamage, Option::FreezePosition, Option::NoCollision,
+                Option::OnlyPlayerDamage})
+            option_checkbox(option);
         if (trainer_features::enabled(trainer_features::Toggle::Noclip)) {
             if (ImGui::SliderFloat(text(Text::NoclipSpeed), &noclip_speed_, 1.0f, 100.0f, "%.1f"))
                 trainer_features::set_noclip_speed(noclip_speed_);
@@ -1013,11 +1235,9 @@ private:
         ImGui::Spacing();
         ImGui::BeginDisabled(!game_features::stamina_available());
         if (ImGui::Button(text(Text::RestoreStamina))) game_features::restore_stamina();
-        ImGui::SameLine();
-        bool infinite_stamina = game_features::infinite_stamina_enabled();
-        if (ImGui::Checkbox(text(Text::InfiniteStamina), &infinite_stamina))
-            game_features::set_infinite_stamina(infinite_stamina);
         ImGui::EndDisabled();
+        ImGui::SameLine();
+        option_checkbox(Option::InfiniteStamina);
         ImGui::TextWrapped("%s", text(Text::InfiniteStaminaHelp));
         ImGui::BeginDisabled(!game_features::get_unstuck_available());
         if (ImGui::Button(text(Text::GetUnstuck))) game_features::get_unstuck();
@@ -1045,19 +1265,9 @@ private:
         ImGui::EndDisabled();
         if (const auto wanted_level = game_features::player_wanted_level())
             ImGui::Text(text(Text::CurrentWantedLevel), *wanted_level);
-        ImGui::BeginDisabled(!game_features::never_wanted_available() || game_features::never_wanted_pending());
-        if (ImGui::Button(text(game_features::never_wanted_enabled() ?
-                Text::DisableNeverWanted : Text::EnableNeverWanted)))
-            game_features::toggle_never_wanted();
-        ImGui::EndDisabled();
-        for (std::size_t index = 0; index < std::size(player_policy_keys_); ++index) {
-            const auto policy = static_cast<game_features::PlayerPolicy>(index);
-            bool enabled = game_features::player_policy_enabled(policy);
-            ImGui::BeginDisabled(!game_features::player_policy_available(policy));
-            if (ImGui::Checkbox(text(player_policy_keys_[index]), &enabled))
-                game_features::set_player_policy_enabled(policy, enabled);
-            ImGui::EndDisabled();
-        }
+        for (const auto option : {Option::NeverWanted, Option::DisableWantedSystem, Option::EveryoneIgnore,
+                Option::PoliceIgnore})
+            option_checkbox(option);
         ImGui::SliderInt(text(Text::WantedLevel), &wanted_level_, 0, 5);
         ImGui::BeginDisabled(!game_features::wanted_level_available());
         if (ImGui::Button(text(Text::SetWantedLevel))) {
@@ -1206,11 +1416,7 @@ private:
         ImGui::BeginDisabled(!game_features::explode_vehicle_available());
         if (ImGui::Button(text(Text::ExplodeVehicle))) game_features::explode_current_vehicle();
         ImGui::EndDisabled();
-        bool auto_repair = trainer_features::enabled(trainer_features::Toggle::AutoRepair);
-        ImGui::BeginDisabled(!trainer_features::available(trainer_features::Toggle::AutoRepair));
-        if (ImGui::Checkbox(text(Text::AutoRepair), &auto_repair))
-            trainer_features::set_enabled(trainer_features::Toggle::AutoRepair, auto_repair);
-        ImGui::EndDisabled();
+        option_checkbox(Option::AutoRepair);
         ImGui::BeginDisabled(!trainer_features::tracker_available() || trainer_features::tracker_pending());
         if (ImGui::Button(text(Text::RemoveTracker))) trainer_features::remove_vehicle_tracker();
         ImGui::EndDisabled();
@@ -1260,20 +1466,14 @@ private:
         ImGui::SameLine();
         if (ImGui::Button(text(Text::EmptyVehicleFuel))) game_features::set_current_vehicle_fuel_value(0.0f);
         ImGui::EndDisabled();
-        bool infinite_fuel = game_features::infinite_fuel_enabled();
-        ImGui::BeginDisabled(!game_features::infinite_fuel_available() && !infinite_fuel);
-        if (ImGui::Checkbox(text(Text::InfiniteFuel), &infinite_fuel))
-            game_features::set_infinite_fuel_enabled(infinite_fuel);
         ImGui::EndDisabled();
+        option_checkbox(Option::InfiniteFuel);
+        ImGui::BeginDisabled(!game_features::vehicle_controls_available());
         if (ImGui::Button(text(Text::CleanVehicle))) game_features::clean_current_vehicle();
         if (ImGui::Button(text(Text::DirtyVehicle))) game_features::dirty_current_vehicle();
         if (ImGui::Button(text(Text::UprightVehicle))) game_features::upright_current_vehicle();
-        bool auto_upright = game_features::auto_upright_enabled();
-        ImGui::BeginDisabled(!game_features::auto_upright_available() && !auto_upright);
-        if (ImGui::Checkbox(text(Text::AutoUprightVehicle), &auto_upright))
-            game_features::set_auto_upright_enabled(auto_upright);
         ImGui::EndDisabled();
-        ImGui::EndDisabled();
+        option_checkbox(Option::AutoUpright);
         ImGui::BeginDisabled(!game_features::launch_vehicle_available());
         if (ImGui::Button(text(Text::LaunchVehicle))) game_features::launch_current_vehicle();
         ImGui::EndDisabled();
@@ -1349,17 +1549,8 @@ private:
         ImGui::SameLine();
         if (ImGui::Button(text(Text::InteriorLightOff))) game_features::set_vehicle_interior_light(false);
         ImGui::EndDisabled();
-        bool vehicle_no_gravity = game_features::vehicle_no_gravity_enabled();
-        ImGui::BeginDisabled(!game_features::vehicle_no_gravity_available() ||
-            game_features::vehicle_no_gravity_pending());
-        if (ImGui::Checkbox(text(Text::VehicleNoGravity), &vehicle_no_gravity))
-            game_features::set_vehicle_no_gravity_enabled(vehicle_no_gravity);
-        ImGui::EndDisabled();
-        bool vehicle_invisible = trainer_features::enabled(trainer_features::Toggle::VehicleInvisible);
-        ImGui::BeginDisabled(!trainer_features::available(trainer_features::Toggle::VehicleInvisible));
-        if (ImGui::Checkbox(text(Text::VehicleInvisible), &vehicle_invisible))
-            trainer_features::set_enabled(trainer_features::Toggle::VehicleInvisible, vehicle_invisible);
-        ImGui::EndDisabled();
+        option_checkbox(Option::VehicleNoGravity);
+        option_checkbox(Option::VehicleInvisible);
         ImGui::SeparatorText(text(Text::VehicleProtectionSection));
         ImGui::SeparatorText(text(Text::VehicleExtrasSection));
         ImGui::SliderInt(text(Text::VehicleExtraId), &vehicle_extra_id_, 0, 14);
@@ -1367,21 +1558,8 @@ private:
         if (ImGui::Button(text(Text::ToggleVehicleExtra)))
             game_features::toggle_vehicle_extra(vehicle_extra_id_);
         ImGui::EndDisabled();
-        bool protected_tyres = trainer_features::enabled(trainer_features::Toggle::BulletproofTyres);
-        ImGui::BeginDisabled(!trainer_features::available(trainer_features::Toggle::BulletproofTyres));
-        if (ImGui::Checkbox(text(Text::BulletproofTyres), &protected_tyres))
-            trainer_features::set_enabled(trainer_features::Toggle::BulletproofTyres, protected_tyres);
-        ImGui::EndDisabled();
-        bool invincible_vehicle = trainer_features::enabled(trainer_features::Toggle::VehicleInvincible);
-        ImGui::BeginDisabled(!trainer_features::available(trainer_features::Toggle::VehicleInvincible));
-        if (ImGui::Checkbox(text(Text::VehicleInvincibility), &invincible_vehicle))
-            trainer_features::set_enabled(trainer_features::Toggle::VehicleInvincible, invincible_vehicle);
-        ImGui::EndDisabled();
-        bool nitro = trainer_features::enabled(trainer_features::Toggle::Nitro);
-        ImGui::BeginDisabled(!trainer_features::available(trainer_features::Toggle::Nitro));
-        if (ImGui::Checkbox(text(Text::Nitro), &nitro))
-            trainer_features::set_enabled(trainer_features::Toggle::Nitro, nitro);
-        ImGui::EndDisabled();
+        for (const auto option : {Option::BulletproofTyres, Option::VehicleInvincible, Option::Nitro})
+            option_checkbox(option);
         ImGui::TextWrapped("%s", text(Text::NitroHelp));
     }
 
@@ -1440,30 +1618,32 @@ private:
         if (ImGui::Button(text(Text::HideCarriedWeapons))) game_features::hide_carried_weapons();
         ImGui::EndDisabled();
         ImGui::SeparatorText(text(Text::WeaponModifiersSection));
-        bool all_ammo = game_features::all_weapons_ammo_enabled();
-        ImGui::BeginDisabled(!game_features::all_weapons_ammo_available());
-        if (ImGui::Checkbox(text(Text::InfiniteAmmoAllWeapons), &all_ammo))
-            game_features::set_all_weapons_ammo_enabled(all_ammo);
-        ImGui::EndDisabled();
-        bool keep_weapons_on_death = game_features::keep_weapons_on_death_enabled();
-        ImGui::BeginDisabled(!game_features::keep_weapons_on_death_available());
-        if (ImGui::Checkbox(text(Text::KeepWeaponsOnDeath), &keep_weapons_on_death))
-            game_features::set_keep_weapons_on_death_enabled(keep_weapons_on_death);
-        ImGui::EndDisabled();
-        bool auto_refill = game_features::auto_refill_enabled();
-        ImGui::BeginDisabled(!game_features::auto_refill_available());
-        if (ImGui::Checkbox(text(Text::AutoRefillAmmo), &auto_refill))
-            game_features::set_auto_refill_enabled(auto_refill);
-        ImGui::EndDisabled();
-        bool infinite_ammo = game_features::infinite_ammo_enabled();
-        ImGui::BeginDisabled(!game_features::infinite_ammo_available());
-        if (ImGui::Checkbox(text(Text::InfiniteAmmoClip), &infinite_ammo)) game_features::set_infinite_ammo(infinite_ammo);
-        ImGui::EndDisabled();
-        bool infinite_ammo_stock = game_features::reference_infinite_ammo_enabled();
-        ImGui::BeginDisabled(!game_features::reference_infinite_ammo_available());
-        if (ImGui::Checkbox(text(Text::InfiniteAmmo), &infinite_ammo_stock))
-            game_features::set_reference_infinite_ammo_enabled(infinite_ammo_stock);
-        ImGui::EndDisabled();
+        for (const auto option : {Option::InfiniteAmmoAllWeapons, Option::KeepWeaponsOnDeath,
+                Option::AutoRefillAmmo, Option::InfiniteAmmoClip, Option::InfiniteAmmo})
+            option_checkbox(option);
+    }
+
+    void draw_favorites_tab() {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        ImGui::Spacing();
+        if (ImGui::Checkbox(text(Text::FavoritesAutostart), &favorites_autostart_)) {
+            save_preference(L"FavoritesAutostart", favorites_autostart_ ? 1u : 0u);
+            // The setting applies to the next start; unticking it also cancels a start in progress.
+            if (!favorites_autostart_) autostart_pending_.clear();
+        }
+        ImGui::TextWrapped("%s", text(Text::FavoritesAutostartHelp));
+        ImGui::SeparatorText(text(Text::FavoritesSection));
+        // Copy: clicking a star edits favorites_ while it is drawn.
+        const auto favorites = favorites_;
+        for (const auto option : favorites) {
+            option_checkbox(option);
+            if (autostart_pending(option)) {
+                ImGui::SameLine();
+                ImGui::TextDisabled("%s", text(Text::FavoritesAutostartWaiting));
+            }
+        }
+        ImGui::Spacing();
+        ImGui::TextDisabled("%s", text(Text::FavoritesHelp));
     }
 
     void draw_session_tab() {
@@ -1586,6 +1766,10 @@ private:
             ImGui::GetContentRegionAvail().y - footer_height - ImGui::GetStyle().ItemSpacing.y);
         ImGui::BeginChild("MenuPages", ImVec2(0.0f, page_height), ImGuiChildFlags_Borders);
         if (ImGui::BeginTabBar("Sections", ImGuiTabBarFlags_FittingPolicyScroll)) {
+            if (!favorites_.empty() && ImGui::BeginTabItem(text(Text::FavoritesTab))) {
+                draw_favorites_tab();
+                ImGui::EndTabItem();
+            }
             if (ImGui::BeginTabItem(text(Text::PlayerTab))) {
                 draw_player_tab();
                 ImGui::EndTabItem();
@@ -1644,14 +1828,22 @@ private:
         return swap_chain_->Present(0, 0);
     }
 
+    struct AutostartEntry {
+        Option option;
+        int attempts{};
+        ULONGLONG next_try{};
+    };
+
     HINSTANCE instance_;
     HWND window_{};
+    std::vector<Option> favorites_;
+    bool favorites_autostart_{};
+    std::vector<AutostartEntry> autostart_pending_;
+    ULONGLONG autostart_ready_since_{};
+    ULONGLONG next_autostart_{};
     bool overlay_enabled_{};
     bool overlay_active_{};
     int wanted_level_{};
-    static constexpr Text player_policy_keys_[]{Text::DisableWantedSystem, Text::EveryoneIgnorePlayer,
-        Text::PoliceIgnorePlayer};
-    static constexpr Text random_world_keys_[]{Text::NoRandomPolice, Text::NoRandomTrains, Text::NoRandomBoats};
     int max_wanted_level_{5};
     int player_accuracy_{100};
     std::int64_t cash_amount_{999999};
@@ -1793,8 +1985,22 @@ DWORD run_session(HINSTANCE instance) {
     if (!host_input::install(menu.window()))
         gta6master_log::write("Host foreground filter unavailable; the runner may keep reading input while the menu is focused.");
     report(Startup::Ready);
-    std::thread runtime_thread([] { native_invoker::initialize(); });
+    // The loader can auto-inject before the game image is ready, so keep retrying for a while.
+    std::atomic<bool> runtime_stop{};
+    std::thread runtime_thread([&runtime_stop] {
+        for (int attempt = 1; !native_invoker::initialize(); ++attempt) {
+            if (attempt >= 60) {
+                gta6master_log::write("Native runtime initialization gave up after 60 attempts.");
+                return;
+            }
+            for (int slice = 0; slice < 30; ++slice) {
+                if (runtime_stop.load()) return;
+                Sleep(100);
+            }
+        }
+    });
     menu.run(game, stop.value);
+    runtime_stop.store(true);
     const bool host_input_restored = host_input::uninstall();
     lua_scripts::shutdown();
     if (runtime_thread.joinable()) runtime_thread.join();

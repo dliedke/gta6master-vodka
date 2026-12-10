@@ -178,6 +178,18 @@ try {
     Wait-Until {
         [LoaderGuiSmoke]::IsWindowEnabled([LoaderGuiSmoke]::GetDlgItem($guiWindow,102))
     } 'The GUI loader did not re-enable injection after unload.'
+
+    # Closing the loader unloads the trainer from every process it injected.
+    Send-ButtonClick $guiWindow 102
+    Wait-Until {
+        [LoaderGuiSmoke]::IsWindowEnabled([LoaderGuiSmoke]::GetDlgItem($guiWindow,103))
+    } 'The GUI loader did not finish the second injection.'
+    [void]$guiProcess.CloseMainWindow()
+    if(-not $guiProcess.WaitForExit(15000)) { throw 'The GUI loader did not exit after closing.' }
+    Wait-Until {
+        $modules = Get-Process -Id $hostProcess.Id -Module -ErrorAction SilentlyContinue
+        -not ($modules.ModuleName -contains 'gta6master.dll')
+    } 'Closing the GUI loader did not unload gta6master.'
 } finally {
     if($guiProcess) {
         $guiProcess.Refresh()

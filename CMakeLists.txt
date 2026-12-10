@@ -71,10 +71,10 @@ add_compile_options($<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 add_library(gta6master_i18n STATIC src/i18n.cpp)
 target_link_libraries(gta6master_i18n PRIVATE advapi32)
 
-add_executable(gta6master_app WIN32 src/loader_gui.cpp)
+add_executable(gta6master_app WIN32 src/loader_gui.cpp src/app_icon.rc)
 set_target_properties(gta6master_app PROPERTIES OUTPUT_NAME gta6master)
 target_link_libraries(gta6master_app PRIVATE comctl32 gta6master_i18n)
-add_executable(gta6master_cli src/loader.cpp)
+add_executable(gta6master_cli src/loader.cpp src/app_icon.rc)
 set_target_properties(gta6master_cli PROPERTIES OUTPUT_NAME gta6master-cli)
 add_library(gta6master_module SHARED src/app.cpp src/native_invoker.cpp src/game_features.cpp src/logger.cpp src/lua_scripts.cpp
     src/process_memory.cpp src/saved_locations.cpp src/world_features.cpp src/trainer_features.cpp src/player_progress.cpp

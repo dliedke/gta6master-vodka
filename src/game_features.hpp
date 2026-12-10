@@ -27,6 +27,8 @@ struct Position {
 enum class PositionStep { Forward, Up, Down };
 
 bool queue_action(i18n::Text queued_status, std::function<i18n::Text()> action);
+// True while queue_action would reject a new request (one player action runs at a time).
+[[nodiscard]] bool queue_busy() noexcept;
 void report_status(i18n::Text value);
 void tick();
 bool shutdown();

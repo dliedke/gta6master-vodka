@@ -8,7 +8,9 @@
 #include <atomic>
 #include <filesystem>
 #include <format>
+#include <map>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -29,6 +31,7 @@ constexpr int ID_QQ_GROUP = 106;
 constexpr int ID_LANGUAGE_SYSTEM = 107;
 constexpr int ID_LANGUAGE_ENGLISH = 108;
 constexpr int ID_LANGUAGE_CHINESE = 109;
+constexpr int ID_AUTO_ATTACH = 110;
 constexpr UINT TIMER_REFRESH = 1;
 constexpr UINT WM_OPERATION_COMPLETE = WM_APP + 2;
 
@@ -37,6 +40,7 @@ HWND target_list{};
 HWND refresh_button{};
 HWND attach_button{};
 HWND detach_button{};
+HWND auto_attach_check{};
 HWND status_text{};
 HWND qq_group_text{};
 HWND log_text{};
@@ -46,6 +50,14 @@ UINT dpi = USER_DEFAULT_SCREEN_DPI;
 Preference preference = Preference::System;
 Language language = Language::English;
 bool busy{};
+bool auto_attach_enabled = true;
+// vodka.exe must have been running this long before auto-injection, so the game image is mapped.
+constexpr ULONGLONG auto_attach_min_age_ms = 15000;
+// Windows already auto-injected (or found loaded). A manual unload is never undone, but a new
+// game window in the same process (e.g. after the runner restarts the game) is injected again.
+std::map<DWORD, HWND> auto_attach_handled;
+// Processes this loader injected successfully. Closing the loader unloads the trainer from them.
+std::set<DWORD> injected_pids;
 bool attaching{};
 std::atomic<bool> closing{};
 std::atomic<bool> operation_finished{};
@@ -61,6 +73,9 @@ struct OperationResult {
 OperationResult completed_operation;
 OperationResult last_operation;
 std::mutex operation_mutex;
+
+// Starts an inject (attach) or unload on a worker thread; pid 0 means the selected row.
+void begin_operation(bool attach, DWORD pid = 0);
 
 const wchar_t* text(Text key) {
     return i18n::wide(language, key);
@@ -196,16 +211,79 @@ void update_selection() {
     }
 }
 
+constexpr wchar_t settings_key[] = L"Software\\gta6master";
+constexpr wchar_t auto_attach_value[] = L"AutoAttachVodka";
+
+void load_auto_attach_preference() {
+    DWORD value{};
+    DWORD size = sizeof(value);
+    if (RegGetValueW(HKEY_CURRENT_USER, settings_key, auto_attach_value, RRF_RT_REG_DWORD,
+            nullptr, &value, &size) == ERROR_SUCCESS)
+        auto_attach_enabled = value != 0;
+}
+
+void save_auto_attach_preference() {
+    const DWORD value = auto_attach_enabled ? 1 : 0;
+    RegSetKeyValueW(HKEY_CURRENT_USER, settings_key, auto_attach_value, REG_DWORD, &value, sizeof(value));
+}
+
+// Milliseconds since the process started, or 0 when it cannot be read.
+ULONGLONG process_age_ms(DWORD pid) {
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return 0;
+    FILETIME created{}, exited{}, kernel{}, user{};
+    const BOOL ok = GetProcessTimes(process, &created, &exited, &kernel, &user);
+    CloseHandle(process);
+    if (!ok) return 0;
+    FILETIME now_time{};
+    GetSystemTimeAsFileTime(&now_time);
+    const auto to_u64 = [](FILETIME time) {
+        return (static_cast<ULONGLONG>(time.dwHighDateTime) << 32) | time.dwLowDateTime;
+    };
+    const auto start = to_u64(created);
+    const auto now = to_u64(now_time);
+    return now > start ? (now - start) / 10000 : 0;
+}
+
+// Returns the row to select and inject, or -1.
+int find_auto_attach_row(const std::vector<process_windows::Target>& targets,
+                         const std::vector<bool>& loaded) {
+    for (auto it = auto_attach_handled.begin(); it != auto_attach_handled.end();) {
+        const bool alive = std::any_of(targets.begin(), targets.end(),
+            [&](const auto& target) { return target.pid == it->first; });
+        it = alive ? std::next(it) : auto_attach_handled.erase(it);
+    }
+    for (std::size_t row = 0; row < targets.size(); ++row) {
+        const auto& target = targets[row];
+        if (CompareStringOrdinal(target.process_name.c_str(), -1, L"vodka.exe", -1, TRUE) != CSTR_EQUAL)
+            continue;
+        const auto handled = auto_attach_handled.find(target.pid);
+        if (loaded[row]) {
+            auto_attach_handled[target.pid] = target.window;
+            continue;
+        }
+        if (handled != auto_attach_handled.end() && handled->second == target.window) continue;
+        if (!auto_attach_enabled || process_age_ms(target.pid) < auto_attach_min_age_ms) continue;
+        auto_attach_handled[target.pid] = target.window;
+        return static_cast<int>(row);
+    }
+    return -1;
+}
+
 void refresh_targets() {
     if (!target_list || busy) return;
     const DWORD previous_pid = selected_pid();
     ListView_DeleteAllItems(target_list);
     const auto targets = process_windows::find_targets();
+    std::vector<bool> loaded;
+    loaded.reserve(targets.size());
+    for (const auto& target : targets) loaded.push_back(gta6master_loaded(target.pid));
     int row = 0;
     int restore_selection = -1;
-    for (const auto& target : targets) {
+    for (std::size_t index = 0; index < targets.size(); ++index) {
+        const auto& target = targets[index];
         const auto pid_text = std::to_wstring(target.pid);
-        const auto state_text = text(gta6master_loaded(target.pid) ? Text::Loaded : Text::NotLoaded);
+        const auto state_text = text(loaded[index] ? Text::Loaded : Text::NotLoaded);
         LVITEMW item{};
         item.mask = LVIF_TEXT | LVIF_PARAM;
         item.iItem = row;
@@ -218,6 +296,9 @@ void refresh_targets() {
         if (target.pid == previous_pid) restore_selection = row;
         ++row;
     }
+    const int auto_attach_row = row == static_cast<int>(targets.size()) ?
+        find_auto_attach_row(targets, loaded) : -1;
+    if (auto_attach_row >= 0) restore_selection = auto_attach_row;
     if (restore_selection < 0 && row > 0) restore_selection = 0;
     if (restore_selection >= 0) {
         ListView_SetItemState(target_list, restore_selection, LVIS_SELECTED | LVIS_FOCUSED,
@@ -226,11 +307,12 @@ void refresh_targets() {
     }
     update_selection();
     if (targets.empty()) SetWindowTextW(status_text, text(Text::NoTargets));
+    if (auto_attach_row >= 0) begin_operation(true, targets[auto_attach_row].pid);
 }
 
-void begin_operation(bool attach) {
+void begin_operation(bool attach, DWORD pid) {
     if (busy || operation_thread.joinable()) return;
-    const DWORD pid = selected_pid();
+    if (!pid) pid = selected_pid();
     if (!pid) return;
     busy = true;
     attaching = attach;
@@ -268,6 +350,23 @@ std::wstring update_log() {
     return message;
 }
 
+void track_operation(const OperationResult& result) {
+    if (!result.succeeded) return;
+    if (result.attach) injected_pids.insert(result.pid);
+    else injected_pids.erase(result.pid);
+}
+
+// Runs on close, after the window is hidden. Each unload waits for the DLL to confirm (about 5 s at most).
+void unload_injected() {
+    for (const DWORD pid : injected_pids) {
+        if (!gta6master_loaded(pid)) continue;
+        std::wstring details;
+        DWORD exit_code{};
+        run_helper(false, pid, details, exit_code);
+    }
+    injected_pids.clear();
+}
+
 void finish_operation() {
     if (!busy || !operation_thread.joinable()) return;
     if (operation_thread.joinable()) operation_thread.join();
@@ -276,6 +375,7 @@ void finish_operation() {
         std::lock_guard lock(operation_mutex);
         last_operation = std::move(completed_operation);
     }
+    track_operation(last_operation);
     busy = false;
     EnableWindow(refresh_button, TRUE);
     const auto message = update_log();
@@ -311,6 +411,7 @@ void change_language(Preference selected) {
     SetWindowTextW(refresh_button, text(Text::Refresh));
     SetWindowTextW(attach_button, text(Text::Attach));
     SetWindowTextW(detach_button, text(Text::Detach));
+    SetWindowTextW(auto_attach_check, text(Text::AutoAttachVodka));
     SetWindowTextW(qq_group_text, text(Text::QqGroup));
     LVCOLUMNW column{};
     column.mask = LVCF_TEXT;
@@ -344,6 +445,8 @@ void layout(int width, int height) {
     MoveWindow(refresh_button, margin, button_y, scale(110), button_height, TRUE);
     MoveWindow(attach_button, margin + scale(120), button_y, scale(130), button_height, TRUE);
     MoveWindow(detach_button, margin + scale(260), button_y, scale(130), button_height, TRUE);
+    MoveWindow(auto_attach_check, margin + scale(404), button_y,
+        std::max(scale(120), content_width - scale(404)), button_height, TRUE);
     MoveWindow(status_text, margin, button_y + button_height + scale(10),
         content_width, scale(26), TRUE);
     MoveWindow(qq_group_text, margin, button_y + button_height + scale(36),
@@ -363,7 +466,8 @@ void apply_font() {
         font = CreateFontIndirectW(&metrics.lfMessageFont);
     }
     if (!font) return;
-    for (HWND child : {target_list, refresh_button, attach_button, detach_button, status_text, qq_group_text, log_text}) {
+    for (HWND child : {target_list, refresh_button, attach_button, detach_button, auto_attach_check,
+             status_text, qq_group_text, log_text}) {
         SendMessageW(child, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
     }
     if (ui_font) DeleteObject(ui_font);
@@ -414,6 +518,10 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
             refresh_button = control(0, L"BUTTON", text(Text::Refresh), WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, ID_REFRESH);
             attach_button = control(0, L"BUTTON", text(Text::Attach), WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, ID_ATTACH);
             detach_button = control(0, L"BUTTON", text(Text::Detach), WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, ID_DETACH);
+            auto_attach_check = control(0, L"BUTTON", text(Text::AutoAttachVodka),
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX, ID_AUTO_ATTACH);
+            load_auto_attach_preference();
+            SendMessageW(auto_attach_check, BM_SETCHECK, auto_attach_enabled ? BST_CHECKED : BST_UNCHECKED, 0);
             status_text = control(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_LEFT, ID_STATUS);
             qq_group_text = control(0, L"STATIC", text(Text::QqGroup), WS_CHILD | WS_VISIBLE | SS_LEFT, ID_QQ_GROUP);
             log_text = control(WS_EX_CLIENTEDGE, L"EDIT", text(Text::AttachPrompt),
@@ -460,6 +568,11 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
                     case ID_REFRESH: refresh_targets(); return 0;
                     case ID_ATTACH: begin_operation(true); return 0;
                     case ID_DETACH: begin_operation(false); return 0;
+                    case ID_AUTO_ATTACH:
+                        auto_attach_enabled = SendMessageW(auto_attach_check, BM_GETCHECK, 0, 0) == BST_CHECKED;
+                        save_auto_attach_preference();
+                        if (auto_attach_enabled) refresh_targets();
+                        return 0;
                     case ID_LANGUAGE_SYSTEM: change_language(Preference::System); return 0;
                     case ID_LANGUAGE_ENGLISH: change_language(Preference::English); return 0;
                     case ID_LANGUAGE_CHINESE: change_language(Preference::SimplifiedChinese); return 0;
@@ -472,7 +585,13 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
         case WM_CLOSE:
             closing.store(true);
             KillTimer(window, TIMER_REFRESH);
-            if (operation_thread.joinable()) operation_thread.join();
+            ShowWindow(window, SW_HIDE);
+            if (operation_thread.joinable()) {
+                operation_thread.join();
+                std::lock_guard lock(operation_mutex);
+                track_operation(completed_operation);
+            }
+            unload_injected();
             DestroyWindow(window);
             return 0;
         case WM_DESTROY:
@@ -493,6 +612,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     window_class.lpfnWndProc = window_proc;
     window_class.hInstance = instance;
     window_class.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    window_class.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(1)); // src/app_icon.rc
     window_class.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
     window_class.lpszClassName = L"gta6master.Loader";
     if (!RegisterClassW(&window_class)) return 1;

@@ -725,6 +725,11 @@ void tick_vehicle_burnout() noexcept {
 
 } // namespace
 
+bool queue_busy() noexcept {
+    return vehicle_spawn::unlock_pending() || vehicle_spawn::busy() || player_progress::cash_busy() ||
+        trainer_features::teleport_busy() || g_player_action_pending.load(std::memory_order_acquire);
+}
+
 bool queue_action(Text queued_status, std::function<Text()> action) {
     if (vehicle_spawn::unlock_pending()) {
         g_status.store(Text::VehicleUnlockPending, std::memory_order_release);
