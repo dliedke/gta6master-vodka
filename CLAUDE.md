@@ -10,7 +10,7 @@ There are three binaries:
 
 | Binary | Source | Role |
 | --- | --- | --- |
-| `gta6master.exe` | `src/loader_gui.cpp` | Win32 loader GUI. Lists runner windows, auto-injects into vodka.exe, and shells out to the CLI for inject and unload. On close it unloads the DLL from every PID it injected (`injected_pids`). |
+| `gta6master.exe` | `src/loader_gui.cpp` | Win32 loader GUI. Lists runner windows, auto-injects into vodka.exe, and shells out to the CLI for inject and unload. On close it unloads the DLL from every PID it injected (`injected_pids`). Also runs the auto-updater (`src/updater.cpp`). |
 | `gta6master-cli.exe` | `src/loader.cpp` | Does the real work. `list`, `attach [PID]`, `detach PID`. Injects with `CreateRemoteThread(LoadLibraryW)`. |
 | `gta6master.dll` | `src/app.cpp` plus most of `src/` | Injected module. Draws an ImGui/D3D11 menu in its own popup window owned by the game window, and runs game Natives on the script thread. |
 
@@ -24,7 +24,7 @@ cmd /c '"C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Auxiliary\Bui
 
 - `build/ci` is the Release tree used for releases. It is configured with `-DBUILD_TESTING=OFF` and the "Visual Studio 18 2026" generator. Outputs go to `build/ci/bin/Release/`.
 - For tests, configure a separate tree with `-DBUILD_TESTING=ON` (for example `build/test`) and run `ctest --test-dir build/test -C Release --output-on-failure`. `BUILD_TESTING` defines `GTA6MASTER_TESTING`, which compiles test-only hooks into the DLL. Never ship a testing DLL.
-- Tests: unit tests (`tests/native_context.cpp`, `tests/focus_lock.cpp`, `tests/fault_guard.cpp`), plus `tests/smoke.ps1` (CLI injects into `tests/host.cpp` and runs `tests/*.lua`) and `tests/gui_smoke.ps1` (drives the loader GUI). There is no game in CI, so game behaviour is only verified by playing.
+- Tests: unit tests (`tests/native_context.cpp`, `tests/focus_lock.cpp`, `tests/fault_guard.cpp`, `tests/updater.cpp`, which is offline and covers tag ordering, release JSON parsing, install, rollback and backup cleanup), plus `tests/smoke.ps1` (CLI injects into `tests/host.cpp` and runs `tests/*.lua`) and `tests/gui_smoke.ps1` (drives the loader GUI). There is no game in CI, so game behaviour is only verified by playing.
 - Linux cross-check: `tools/mingw-check.sh [--smoke]` (MinGW-w64 and Wine).
 - CI (`.github/workflows/build.yml`) builds Release with VS 2022 and checks the exact ZIP file list. If you add a file to `install()`, update the workflow's `$packageFiles` too.
 - Dependencies come from FetchContent (Dear ImGui 1.92.6, MinHook 1.3.4, Lua 5.4.8, all statically linked, static CRT `/MT`).
@@ -53,7 +53,7 @@ cmd /c '"C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Auxiliary\Bui
 ### The menu (`src/app.cpp`, class `Menu`)
 
 - Tabs are drawn by `draw_*_tab()` methods. The tab bar is near the end of `draw()`. The Favorites tab is first and only shown when `favorites_` is not empty.
-- Preferences are stored in `HKCU\Software\gta6master`: `Language`, `MenuHotkeyPrimary`, `MenuHotkeySecondary`, `WaypointHotkey`, `VehicleSpeedUnit`, `VehicleSpeedometerOverlay`, `Favorites` (REG_SZ, comma-separated option ids), `FavoritesAutostart`, and `AutoAttachVodka` (loader).
+- Preferences are stored in `HKCU\Software\gta6master`: `Language`, `MenuHotkeyPrimary`, `MenuHotkeySecondary`, `WaypointHotkey`, `VehicleSpeedUnit`, `VehicleSpeedometerOverlay`, `Favorites` (REG_SZ, comma-separated option ids), `FavoritesAutostart`, `AutoAttachVodka` and `AutoPauseGame` (both set from the loader's Options menu; the DLL reads `AutoPauseGame` each time the menu opens, sends Esc to the game first, and sends Esc again when the menu closes), `AutoUpdateCheck` (loader, default on) and `SkippedUpdate` (REG_SZ, the release tag the user declined; automatic checks skip it, manual checks still offer it).
 - **Favorites registry:** `enum class Option` plus `option_specs[]` (built with the `TRAINER_TOGGLE`, `POLICY_TOGGLE` and `RANDOM_WORLD_TOGGLE` macros) list every on/off option that can be a favorite. Each entry has a stable string id (persisted, so never rename it), a label, and `available` / `enabled` / `set` function pointers. A `static_assert` checks that the array order matches the enum.
 - **Adding a new on/off option:** add an `Option` value before `Count`, add a matching `option_specs` row in the same position, and draw it with `option_checkbox(Option::X)`. That one call gives you the favorite star, the disabled state and autostart support. Only use a plain `ImGui::Checkbox` for menu settings that are not game options.
 - Autostart (`apply_autostart`, called every loop iteration) waits for `native_invoker::ready()` plus 3 s. It switches on one pending favorite per pass, skips passes while `game_features::queue_busy()` is true, retries each option up to 5 times, and gives up 180 s after the game is ready.
@@ -61,6 +61,8 @@ cmd /c '"C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Auxiliary\Bui
 ## Conventions
 
 - **i18n:** every user-visible string is a `MESSAGE(Key, "English", "简体中文")` line in `src/translations.inc`. It becomes `i18n::Text::Key`. Both the DLL and the loader have a `text(Text::Key)` helper: the DLL's returns UTF-8 for ImGui, and the loader's returns a wide string. Text after `###` is the ImGui ID: keep it identical in both languages and never change it, because it keeps widget state stable. Keep format placeholders consistent. Append new entries at the end.
+- **Other languages:** German, French, Spanish, Italian, Brazilian Portuguese, Dutch, Japanese and Arabic live in `src/lang/<tag>.inc` as `TRANSLATION(Key, "text")` lines. Missing keys fall back to English. Generate them from a `Key<TAB>text` TSV with `python tools/translations.py build <tag> <file.tsv>`, list untranslated keys with `missing <tag>`, and validate placeholders with `check` (set `PYTHONIOENCODING=utf-8`). A TSV cannot contain `\n`, so build multi-line messages in code. The `System` preference (default) picks the language from `GetUserDefaultUILanguage`. The DLL loads Japanese and Arabic fonts when present and falls back to English when the script's font is missing; Arabic is shaped and reordered for ImGui in `i18n.cpp`.
+- **Auto-update (`src/updater.*`):** the loader queries `https://api.github.com/repos/dliedke/gta6master-vodka/releases/latest` over WinHTTP, compares the date tag with `updater::current_version`, downloads `gta6master-vodka-x64.zip` only from this repo's release URL, checks its size and the asset's SHA-256 digest, extracts it with Windows PowerShell 5.1 `[IO.Compression.ZipFile]` (tar.exe cannot read the Chinese file name), unloads every injected game, renames the old files to `*.gta6update-<tick>.old`, moves the new ones in (rolling back on failure), and restarts with `--updated <tag>`. The new loader deletes the `.old` backups. `GTA6MASTER_NO_UPDATE_CHECK=1` disables the startup check (used by `tests/gui_smoke.ps1`).
 - Wrap game work in `native_invoker::queue` or `game_features::queue_action`. Never call Natives from the menu thread.
 - Temporary switches must restore what they changed when disabled, when the character or vehicle changes, and on unload (`game_features::shutdown`).
 - Report outcomes with `game_features::report_status(Text::...)` (the menu footer) and the log.
@@ -70,4 +72,4 @@ cmd /c '"C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Auxiliary\Bui
 
 ## Release workflow
 
-Releases are built locally from `build/ci`: build, then `cmake --install build/ci --config Release --prefix build/install`, then zip the CI package file list into `build/gta6master-vodka-x64.zip`. Tags are dates (`2026-12-09`, with `.2` for a second release the same day). Use `gh release create --target <full SHA>`. Only commit, push or release when the user asks.
+Releases are built locally from `build/ci`: first set `updater::current_version` in `src/updater.hpp` to the new tag (otherwise the release offers itself as an update forever), build, then `cmake --install build/ci --config Release --prefix build/install`, then zip the CI package file list into `build/gta6master-vodka-x64.zip`. Tags are dates (`2026-12-09`, with `.2` for a second release the same day). Use `gh release create --target <full SHA>`. Only commit, push or release when the user asks.

@@ -8,7 +8,7 @@ A single-player GTA VI trainer for Windows x64 that runs with the [vodka](https:
 
 1. Start `vodka.exe` and load Story Mode.
 2. Run `gta6master.exe`. Keep `gta6master.dll` and `gta6master-cli.exe` in the same folder.
-3. The trainer injects itself into `vodka.exe` automatically. To pick a window yourself, turn off **Auto-inject into vodka.exe**, select the window, and click **Inject DLL**.
+3. The trainer injects itself into `vodka.exe` automatically. To pick a window yourself, turn off **Options > Auto-inject into vodka.exe**, select the window, and click **Inject DLL**.
 4. In the game, press **Insert** or **Home** to open the menu. **Esc** closes it.
 5. To remove the trainer without closing the game, click **Unload DLL** or just close `gta6master.exe`. Closing the loader unloads the trainer from every game it injected.
 
@@ -19,6 +19,9 @@ Inject into `vodka.exe`, not `vodka-launcher.exe`. While the menu is open, the g
 - **Favorites.** Click the ☆ star next to an option to add it to favorites. A **Favorites** tab appears once you have at least one.
 - **Turn on favorites at startup.** In the Favorites tab, check **Turn on favorite options automatically when the trainer starts**. After the game is ready, your favorite options switch on one at a time.
 - **Auto-inject.** The loader injects into `vodka.exe` as soon as it finds it. It waits until the game has been running for about 15 seconds. If you unload the trainer manually, it is not injected again into the same game window.
+- **Pause while the menu is open.** Turn on **Options > Pause the game (Esc) before showing the trainer** in the loader. Opening the trainer with its hotkey presses Esc in the game first, and closing the menu presses Esc again to resume. Use it only when the game is not already paused, or the Esc resumes it.
+- **Automatic updates.** The loader checks GitHub for a new release when it starts. If one is available it asks before installing. It checks the download, unloads the trainer, replaces its files and restarts. Turn this off with **Options > Check for updates at startup**, or check by hand with **Options > Check for updates now**. If you decline a version, it is not offered again at startup.
+- **More languages.** English, Simplified Chinese, German, French, Spanish, Italian, Brazilian Portuguese, Dutch, Japanese and Arabic.
 - **Unload on close.** Closing `gta6master.exe` unloads the trainer from the games it injected.
 - **Trainer icon.** The programs use the GTA VI icon with a red "T" badge.
 - The menu keys avoid vodka's F5–F10 hotkeys: **Insert**/**Home** open the menu and **End** teleports to the waypoint. You can change them in **Settings**.
@@ -37,7 +40,7 @@ Inject into `vodka.exe`, not `vodka-launcher.exe`. While the menu is open, the g
 | Scripts | Your own Lua tabs and automations |
 | Settings | Language, menu keys and the waypoint key |
 
-The interface is available in English and Simplified Chinese. Pick **Language** in the loader. Your choice, favorites and settings are saved for your Windows account.
+The interface is available in English, Simplified Chinese, German, French, Spanish, Italian, Brazilian Portuguese, Dutch, Japanese and Arabic. By default it follows your Windows display language and falls back to English. To pick another one, use **Language** in the loader. Your choice, favorites and settings are saved for your Windows account.
 
 ## Lua scripts
 

@@ -124,6 +124,8 @@ function Send-ButtonClick {
     }
 }
 
+# The loader checks GitHub for updates at startup; an update prompt would block the test.
+$env:GTA6MASTER_NO_UPDATE_CHECK = '1'
 $hostProcess = Start-Process -FilePath $TestHost -PassThru
 $guiProcess = $null
 try {

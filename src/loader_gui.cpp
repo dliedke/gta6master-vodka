@@ -1,7 +1,9 @@
 #include "i18n.hpp"
 #include "process_windows.hpp"
+#include "updater.hpp"
 
 #include <commctrl.h>
+#include <shellapi.h>
 #include <tlhelp32.h>
 
 #include <algorithm>
@@ -10,6 +12,7 @@
 #include <format>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 #include <thread>
@@ -29,28 +32,43 @@ constexpr int ID_STATUS = 104;
 constexpr int ID_LOG = 105;
 constexpr int ID_QQ_GROUP = 106;
 constexpr int ID_LANGUAGE_SYSTEM = 107;
-constexpr int ID_LANGUAGE_ENGLISH = 108;
-constexpr int ID_LANGUAGE_CHINESE = 109;
 constexpr int ID_AUTO_ATTACH = 110;
+constexpr int ID_AUTO_PAUSE = 111;
+constexpr int ID_CHECK_UPDATES = 112;
+constexpr int ID_AUTO_UPDATE = 113;
+// One menu item per i18n::Language, in enum order.
+constexpr int ID_LANGUAGE_FIRST = 200;
+constexpr int ID_LANGUAGE_LAST = ID_LANGUAGE_FIRST + static_cast<int>(i18n::language_count) - 1;
 constexpr UINT TIMER_REFRESH = 1;
+constexpr UINT TIMER_HINT = 2;
+constexpr UINT hint_duration_ms = 8000;
 constexpr UINT WM_OPERATION_COMPLETE = WM_APP + 2;
+constexpr UINT WM_SHOW_HINT = WM_APP + 3;
+constexpr UINT WM_UPDATE_CHECKED = WM_APP + 4;
+constexpr UINT WM_UPDATE_DOWNLOADED = WM_APP + 5;
 
 HWND main_window{};
 HWND target_list{};
 HWND refresh_button{};
 HWND attach_button{};
 HWND detach_button{};
-HWND auto_attach_check{};
 HWND status_text{};
 HWND qq_group_text{};
 HWND log_text{};
+HWND hint_tooltip{};
+std::wstring hint_text;
+// An injection succeeded while the loader was in the background: show the hint once it is activated.
+bool hint_pending{};
 HMENU language_menu{};
+HMENU options_menu{};
 HFONT ui_font{};
 UINT dpi = USER_DEFAULT_SCREEN_DPI;
 Preference preference = Preference::System;
 Language language = Language::English;
 bool busy{};
 bool auto_attach_enabled = true;
+// Read by the DLL each time the trainer opens: press Esc in the game first so it pauses.
+bool auto_pause_enabled{};
 // vodka.exe must have been running this long before auto-injection, so the game image is mapped.
 constexpr ULONGLONG auto_attach_min_age_ms = 15000;
 // Windows already auto-injected (or found loaded). A manual unload is never undone, but a new
@@ -70,9 +88,27 @@ struct OperationResult {
     std::wstring details;
 };
 
+// Self-update (src/updater.hpp). One check or download runs at a time on update_thread; the
+// results below are written by that thread and read on the UI thread after joining it.
+enum class UpdateStage { Idle, Checking, Downloading, Installing };
+UpdateStage update_stage = UpdateStage::Idle;
+bool update_manual{};
+bool auto_update_enabled = true;
+std::thread update_thread;
+std::optional<updater::Release> update_release;
+std::optional<std::filesystem::path> update_package;
+std::wstring update_error;
+
+// No inject or unload may start while an update replaces the files.
+bool locked() {
+    return busy || update_stage == UpdateStage::Downloading || update_stage == UpdateStage::Installing;
+}
+
 OperationResult completed_operation;
 OperationResult last_operation;
 std::mutex operation_mutex;
+
+int scale(int value);
 
 // Starts an inject (attach) or unload on a worker thread; pid 0 means the selected row.
 void begin_operation(bool attach, DWORD pid = 0);
@@ -83,6 +119,67 @@ const wchar_t* text(Text key) {
 
 std::wstring pid_message(Text key, DWORD pid) {
     return std::vformat(text(key), std::make_wformat_args(pid));
+}
+
+// The trainer's menu key, as saved by the DLL's Settings tab (Insert by default).
+const wchar_t* menu_hotkey_name() {
+    constexpr std::pair<DWORD, const wchar_t*> names[]{
+        {VK_INSERT, L"Insert"}, {VK_F5, L"F5"}, {VK_HOME, L"Home"}, {VK_F6, L"F6"}, {VK_F7, L"F7"},
+        {VK_F8, L"F8"}, {VK_F9, L"F9"}, {VK_F10, L"F10"}, {VK_END, L"End"}, {VK_DELETE, L"Delete"}};
+    DWORD stored{};
+    DWORD size = sizeof(stored);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"MenuHotkeyPrimary",
+            RRF_RT_REG_DWORD, nullptr, &stored, &size) == ERROR_SUCCESS) {
+        for (const auto& [key, name] : names)
+            if (key == stored) return name;
+    }
+    return L"Insert";
+}
+
+std::wstring injected_hint() {
+    const wchar_t* key = menu_hotkey_name();
+    return std::vformat(text(Text::InjectedHint), std::make_wformat_args(key));
+}
+
+void hide_injected_hint() {
+    if (!hint_tooltip) return;
+    KillTimer(main_window, TIMER_HINT);
+    TTTOOLINFOW tool{};
+    tool.cbSize = sizeof(tool);
+    tool.hwnd = main_window;
+    tool.uId = reinterpret_cast<UINT_PTR>(main_window);
+    SendMessageW(hint_tooltip, TTM_TRACKACTIVATE, FALSE, reinterpret_cast<LPARAM>(&tool));
+}
+
+// A short balloon under the inject button telling the user which key opens the trainer in game.
+void show_injected_hint() {
+    if (!IsWindowVisible(main_window) || IsIconic(main_window) || GetForegroundWindow() != main_window) return;
+    hint_pending = false;
+    TTTOOLINFOW tool{};
+    tool.cbSize = sizeof(tool);
+    tool.uFlags = TTF_TRACK | TTF_ABSOLUTE | TTF_IDISHWND;
+    tool.hwnd = main_window;
+    tool.uId = reinterpret_cast<UINT_PTR>(main_window);
+    if (!hint_tooltip) {
+        hint_tooltip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr,
+            WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP | TTS_BALLOON, CW_USEDEFAULT, CW_USEDEFAULT,
+            CW_USEDEFAULT, CW_USEDEFAULT, main_window, nullptr, GetModuleHandleW(nullptr), nullptr);
+        if (!hint_tooltip) return;
+        tool.lpszText = const_cast<wchar_t*>(L"");
+        SendMessageW(hint_tooltip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
+    }
+    hide_injected_hint();
+    hint_text = injected_hint();
+    tool.lpszText = hint_text.data();
+    SendMessageW(hint_tooltip, TTM_SETMAXTIPWIDTH, 0, scale(360));
+    SendMessageW(hint_tooltip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&tool));
+    SendMessageW(hint_tooltip, TTM_SETTITLEW, TTI_INFO, reinterpret_cast<LPARAM>(text(Text::InjectedHintTitle)));
+    RECT button{};
+    GetWindowRect(attach_button, &button);
+    SendMessageW(hint_tooltip, TTM_TRACKPOSITION, 0,
+        MAKELPARAM((button.left + button.right) / 2, button.bottom));
+    SendMessageW(hint_tooltip, TTM_TRACKACTIVATE, TRUE, reinterpret_cast<LPARAM>(&tool));
+    SetTimer(main_window, TIMER_HINT, hint_duration_ms, nullptr);
 }
 
 std::wstring module_path() {
@@ -200,9 +297,9 @@ DWORD selected_pid() {
 void update_selection() {
     const DWORD pid = selected_pid();
     const bool loaded = pid && gta6master_loaded(pid);
-    EnableWindow(attach_button, pid && !loaded && !busy);
-    EnableWindow(detach_button, pid && loaded && !busy);
-    if (busy) return;
+    EnableWindow(attach_button, pid && !loaded && !locked());
+    EnableWindow(detach_button, pid && loaded && !locked());
+    if (locked()) return;
     if (!pid) {
         SetWindowTextW(status_text, text(Text::SelectTarget));
     } else {
@@ -213,18 +310,36 @@ void update_selection() {
 
 constexpr wchar_t settings_key[] = L"Software\\gta6master";
 constexpr wchar_t auto_attach_value[] = L"AutoAttachVodka";
+constexpr wchar_t auto_pause_value[] = L"AutoPauseGame";
+constexpr wchar_t auto_update_value[] = L"AutoUpdateCheck";
+// A release tag that automatic update checks no longer offer (declined, or already installed).
+constexpr wchar_t skipped_update_value[] = L"SkippedUpdate";
 
-void load_auto_attach_preference() {
+bool load_flag(const wchar_t* name, bool fallback) {
     DWORD value{};
     DWORD size = sizeof(value);
-    if (RegGetValueW(HKEY_CURRENT_USER, settings_key, auto_attach_value, RRF_RT_REG_DWORD,
-            nullptr, &value, &size) == ERROR_SUCCESS)
-        auto_attach_enabled = value != 0;
+    if (RegGetValueW(HKEY_CURRENT_USER, settings_key, name, RRF_RT_REG_DWORD,
+            nullptr, &value, &size) != ERROR_SUCCESS)
+        return fallback;
+    return value != 0;
 }
 
-void save_auto_attach_preference() {
-    const DWORD value = auto_attach_enabled ? 1 : 0;
-    RegSetKeyValueW(HKEY_CURRENT_USER, settings_key, auto_attach_value, REG_DWORD, &value, sizeof(value));
+void save_flag(const wchar_t* name, bool enabled) {
+    const DWORD value = enabled ? 1 : 0;
+    RegSetKeyValueW(HKEY_CURRENT_USER, settings_key, name, REG_DWORD, &value, sizeof(value));
+}
+
+std::wstring load_string(const wchar_t* name) {
+    wchar_t value[64]{};
+    DWORD size = sizeof(value);
+    if (RegGetValueW(HKEY_CURRENT_USER, settings_key, name, RRF_RT_REG_SZ, nullptr, value, &size) != ERROR_SUCCESS)
+        return {};
+    return value;
+}
+
+void save_string(const wchar_t* name, const std::wstring& value) {
+    RegSetKeyValueW(HKEY_CURRENT_USER, settings_key, name, REG_SZ, value.c_str(),
+        static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t)));
 }
 
 // Milliseconds since the process started, or 0 when it cannot be read.
@@ -311,7 +426,7 @@ void refresh_targets() {
 }
 
 void begin_operation(bool attach, DWORD pid) {
-    if (busy || operation_thread.joinable()) return;
+    if (locked() || operation_thread.joinable()) return;
     if (!pid) pid = selected_pid();
     if (!pid) return;
     busy = true;
@@ -345,6 +460,7 @@ std::wstring update_log() {
         ? (last_operation.succeeded ? Text::AttachSucceeded : Text::AttachFailed)
         : (last_operation.succeeded ? Text::DetachSucceeded : Text::DetachFailed);
     auto message = pid_message(heading, last_operation.pid);
+    if (last_operation.attach && last_operation.succeeded) message += L"\r\n" + injected_hint();
     if (!last_operation.details.empty()) message += L"\r\n" + last_operation.details;
     SetWindowTextW(log_text, message.c_str());
     return message;
@@ -381,6 +497,137 @@ void finish_operation() {
     const auto message = update_log();
     refresh_targets();
     SetWindowTextW(status_text, message.c_str());
+    hide_injected_hint();
+    hint_pending = last_operation.attach && last_operation.succeeded;
+    if (!hint_pending) return;
+    if (GetForegroundWindow() == main_window && !IsIconic(main_window)) {
+        show_injected_hint();
+    } else {
+        // Auto-inject usually happens while the game is in front: flash the taskbar button
+        // until the loader is activated, then show the hint.
+        FLASHWINFO flash{sizeof(flash), main_window, FLASHW_TRAY | FLASHW_TIMERNOFG, 0, 0};
+        FlashWindowEx(&flash);
+    }
+}
+
+int message_box(const std::wstring& body, UINT flags) {
+    if (language == Language::Arabic) flags |= MB_RTLREADING | MB_RIGHT;
+    return MessageBoxW(main_window, body.c_str(), text(Text::AppTitle), flags);
+}
+
+std::wstring tag_message(Text key, const std::wstring& tag) {
+    return std::vformat(text(key), std::make_wformat_args(tag));
+}
+
+void start_update_check(bool manual) {
+    if (update_stage == UpdateStage::Checking) update_manual = update_manual || manual;
+    if (update_stage != UpdateStage::Idle || update_thread.joinable()) return;
+    update_stage = UpdateStage::Checking;
+    update_manual = manual;
+    update_release.reset();
+    update_error.clear();
+    if (manual) SetWindowTextW(status_text, text(Text::UpdateChecking));
+    update_thread = std::thread([] {
+        std::wstring error;
+        update_release = updater::fetch_latest(error);
+        update_error = std::move(error);
+        if (!closing.load()) PostMessageW(main_window, WM_UPDATE_CHECKED, 0, 0);
+    });
+}
+
+void update_failed(Text key) {
+    update_stage = UpdateStage::Idle;
+    update_selection();
+    message_box(std::wstring(text(key)) + L"\n\n" + update_error, MB_OK | MB_ICONWARNING);
+}
+
+void start_update_download() {
+    update_stage = UpdateStage::Downloading;
+    update_package.reset();
+    update_error.clear();
+    update_selection();
+    SetWindowTextW(status_text, tag_message(Text::UpdateDownloading, update_release->tag).c_str());
+    update_thread = std::thread([release = *update_release] {
+        std::wstring error;
+        update_package = updater::download(release, error);
+        update_error = std::move(error);
+        if (!closing.load()) PostMessageW(main_window, WM_UPDATE_DOWNLOADED, 0, 0);
+    });
+}
+
+void finish_update_check() {
+    if (!update_thread.joinable()) return;
+    update_thread.join();
+    update_stage = UpdateStage::Idle;
+    const bool manual = update_manual;
+    update_selection();
+    if (!update_release) {
+        if (manual) update_failed(Text::UpdateCheckFailed);
+        return;
+    }
+    const std::wstring tag = update_release->tag;
+    const std::wstring installed = updater::current_version;
+    if (!updater::is_newer(tag, installed)) {
+        if (manual) message_box(tag_message(Text::UpToDate, installed), MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+    if (!manual && load_string(skipped_update_value) == tag) return;
+    const auto prompt = std::vformat(text(Text::UpdateAvailable), std::make_wformat_args(tag, installed)) +
+        L"\n\n" + text(Text::UpdateAvailableQuestion);
+    const int answer = message_box(prompt, MB_YESNO | MB_ICONQUESTION);
+    if (closing.load()) return;
+    if (answer != IDYES) {
+        save_string(skipped_update_value, tag); // Automatic checks stop offering this version.
+        return;
+    }
+    start_update_download();
+}
+
+// Unloads the old DLL, swaps the files, starts the new loader and closes this one.
+void finish_update_download() {
+    if (!update_thread.joinable()) return;
+    update_thread.join();
+    if (!update_package) {
+        update_failed(Text::UpdateFailed);
+        return;
+    }
+    update_stage = UpdateStage::Installing;
+    const std::wstring tag = update_release->tag;
+    SetWindowTextW(status_text, tag_message(Text::UpdateInstalling, tag).c_str());
+    UpdateWindow(main_window);
+    hide_injected_hint();
+    hint_pending = false;
+    if (operation_thread.joinable()) {
+        operation_thread.join();
+        std::lock_guard lock(operation_mutex);
+        track_operation(completed_operation);
+        operation_finished.store(false);
+        busy = false;
+    }
+    unload_injected();
+    const std::filesystem::path exe = module_path();
+    std::wstring error;
+    if (!updater::install(*update_package, exe.parent_path(), error)) {
+        update_error = error;
+        update_failed(Text::UpdateFailed);
+        refresh_targets();
+        return;
+    }
+    std::error_code ignored;
+    std::filesystem::remove_all(updater::work_directory(), ignored);
+    std::wstring command = L"\"" + exe.wstring() + L"\" --updated " + tag;
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION process{};
+    const auto folder = exe.parent_path().wstring();
+    if (CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, folder.c_str(),
+            &startup, &process)) {
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+    } else {
+        message_box(tag_message(Text::UpdateRestartFailed, tag), MB_OK | MB_ICONINFORMATION);
+    }
+    PostMessageW(main_window, WM_CLOSE, 0, 0);
 }
 
 void set_menu_label(HMENU menu, UINT item, bool by_position, Text key) {
@@ -391,13 +638,42 @@ void set_menu_label(HMENU menu, UINT item, bool by_position, Text key) {
     SetMenuItemInfoW(menu, item, by_position, &info);
 }
 
+// Menu bar positions.
+constexpr UINT options_menu_position = 0;
+constexpr UINT language_menu_position = 1;
+
+void update_options_menu() {
+    CheckMenuItem(options_menu, ID_AUTO_ATTACH, MF_BYCOMMAND | (auto_attach_enabled ? MF_CHECKED : MF_UNCHECKED));
+    CheckMenuItem(options_menu, ID_AUTO_PAUSE, MF_BYCOMMAND | (auto_pause_enabled ? MF_CHECKED : MF_UNCHECKED));
+    set_menu_label(GetMenu(main_window), options_menu_position, true, Text::OptionsMenu);
+    set_menu_label(options_menu, ID_AUTO_ATTACH, false, Text::AutoAttachVodka);
+    set_menu_label(options_menu, ID_AUTO_PAUSE, false, Text::AutoPauseGame);
+    CheckMenuItem(options_menu, ID_AUTO_UPDATE, MF_BYCOMMAND | (auto_update_enabled ? MF_CHECKED : MF_UNCHECKED));
+    set_menu_label(options_menu, ID_AUTO_UPDATE, false, Text::AutoUpdateCheck);
+    set_menu_label(options_menu, ID_CHECK_UPDATES, false, Text::CheckUpdatesNow);
+    DrawMenuBar(main_window);
+}
+
 void update_language_menu() {
-    const auto checked = preference == Preference::System ? ID_LANGUAGE_SYSTEM :
-        preference == Preference::English ? ID_LANGUAGE_ENGLISH : ID_LANGUAGE_CHINESE;
-    CheckMenuRadioItem(language_menu, ID_LANGUAGE_SYSTEM, ID_LANGUAGE_CHINESE, checked, MF_BYCOMMAND);
-    set_menu_label(GetMenu(main_window), 0, true, Text::LanguageMenu);
+    // Positions: 0 System default, 1 separator, 2.. one item per Language. Preference is
+    // Language + 1, so the item for a pinned language sits at position preference + 1.
+    const UINT last = static_cast<UINT>(i18n::language_count) + 1;
+    const UINT checked = preference == Preference::System ? 0 : static_cast<UINT>(preference) + 1;
+    CheckMenuRadioItem(language_menu, 0, last, checked, MF_BYPOSITION);
+    set_menu_label(GetMenu(main_window), language_menu_position, true, Text::LanguageMenu);
     set_menu_label(language_menu, ID_LANGUAGE_SYSTEM, false, Text::FollowSystem);
     DrawMenuBar(main_window);
+}
+
+// Language names are shown in their own language and never translated.
+bool append_language_items() {
+    for (std::size_t index = 0; index < i18n::language_count; ++index) {
+        if (!AppendMenuW(language_menu, MF_STRING, ID_LANGUAGE_FIRST + static_cast<UINT_PTR>(index),
+                i18n::native_name(static_cast<Language>(index)))) {
+            return false;
+        }
+    }
+    return true;
 }
 
 void change_language(Preference selected) {
@@ -408,10 +684,10 @@ void change_language(Preference selected) {
     preference = selected;
     language = i18n::resolve(preference);
     update_language_menu();
+    update_options_menu();
     SetWindowTextW(refresh_button, text(Text::Refresh));
     SetWindowTextW(attach_button, text(Text::Attach));
     SetWindowTextW(detach_button, text(Text::Detach));
-    SetWindowTextW(auto_attach_check, text(Text::AutoAttachVodka));
     SetWindowTextW(qq_group_text, text(Text::QqGroup));
     LVCOLUMNW column{};
     column.mask = LVCF_TEXT;
@@ -445,8 +721,6 @@ void layout(int width, int height) {
     MoveWindow(refresh_button, margin, button_y, scale(110), button_height, TRUE);
     MoveWindow(attach_button, margin + scale(120), button_y, scale(130), button_height, TRUE);
     MoveWindow(detach_button, margin + scale(260), button_y, scale(130), button_height, TRUE);
-    MoveWindow(auto_attach_check, margin + scale(404), button_y,
-        std::max(scale(120), content_width - scale(404)), button_height, TRUE);
     MoveWindow(status_text, margin, button_y + button_height + scale(10),
         content_width, scale(26), TRUE);
     MoveWindow(qq_group_text, margin, button_y + button_height + scale(36),
@@ -466,7 +740,7 @@ void apply_font() {
         font = CreateFontIndirectW(&metrics.lfMessageFont);
     }
     if (!font) return;
-    for (HWND child : {target_list, refresh_button, attach_button, detach_button, auto_attach_check,
+    for (HWND child : {target_list, refresh_button, attach_button, detach_button,
              status_text, qq_group_text, log_text}) {
         SendMessageW(child, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
     }
@@ -518,10 +792,6 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
             refresh_button = control(0, L"BUTTON", text(Text::Refresh), WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, ID_REFRESH);
             attach_button = control(0, L"BUTTON", text(Text::Attach), WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, ID_ATTACH);
             detach_button = control(0, L"BUTTON", text(Text::Detach), WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, ID_DETACH);
-            auto_attach_check = control(0, L"BUTTON", text(Text::AutoAttachVodka),
-                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX, ID_AUTO_ATTACH);
-            load_auto_attach_preference();
-            SendMessageW(auto_attach_check, BM_SETCHECK, auto_attach_enabled ? BST_CHECKED : BST_UNCHECKED, 0);
             status_text = control(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_LEFT, ID_STATUS);
             qq_group_text = control(0, L"STATIC", text(Text::QqGroup), WS_CHILD | WS_VISIBLE | SS_LEFT, ID_QQ_GROUP);
             log_text = control(WS_EX_CLIENTEDGE, L"EDIT", text(Text::AttachPrompt),
@@ -529,11 +799,24 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
                 ID_LOG);
             apply_font();
             update_language_menu();
+            update_options_menu();
             SetTimer(window, TIMER_REFRESH, 2500, nullptr);
             refresh_targets();
             return 0;
         }
+        case WM_ACTIVATE:
+            if (LOWORD(wparam) == WA_INACTIVE) hide_injected_hint();
+            else if (hint_pending) PostMessageW(window, WM_SHOW_HINT, 0, 0);
+            break;
+        case WM_SHOW_HINT:
+            if (hint_pending) show_injected_hint();
+            return 0;
+        case WM_MOVE:
+            hide_injected_hint();
+            break;
         case WM_SIZE:
+            hide_injected_hint();
+            if (hint_pending && wparam != SIZE_MINIMIZED) PostMessageW(window, WM_SHOW_HINT, 0, 0);
             if (target_list) layout(LOWORD(lparam), HIWORD(lparam));
             return 0;
         case WM_GETMINMAXINFO: {
@@ -548,7 +831,9 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
             if (target_list) change_dpi(HIWORD(wparam), *reinterpret_cast<const RECT*>(lparam));
             return 0;
         case WM_TIMER:
-            if (wparam == TIMER_REFRESH) {
+            if (wparam == TIMER_HINT) {
+                hide_injected_hint();
+            } else if (wparam == TIMER_REFRESH) {
                 if (operation_finished.load()) finish_operation();
                 else refresh_targets();
             }
@@ -569,28 +854,50 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
                     case ID_ATTACH: begin_operation(true); return 0;
                     case ID_DETACH: begin_operation(false); return 0;
                     case ID_AUTO_ATTACH:
-                        auto_attach_enabled = SendMessageW(auto_attach_check, BM_GETCHECK, 0, 0) == BST_CHECKED;
-                        save_auto_attach_preference();
+                        auto_attach_enabled = !auto_attach_enabled;
+                        save_flag(auto_attach_value, auto_attach_enabled);
+                        update_options_menu();
                         if (auto_attach_enabled) refresh_targets();
                         return 0;
+                    case ID_AUTO_PAUSE:
+                        auto_pause_enabled = !auto_pause_enabled;
+                        save_flag(auto_pause_value, auto_pause_enabled);
+                        update_options_menu();
+                        return 0;
+                    case ID_AUTO_UPDATE:
+                        auto_update_enabled = !auto_update_enabled;
+                        save_flag(auto_update_value, auto_update_enabled);
+                        update_options_menu();
+                        return 0;
+                    case ID_CHECK_UPDATES: start_update_check(true); return 0;
                     case ID_LANGUAGE_SYSTEM: change_language(Preference::System); return 0;
-                    case ID_LANGUAGE_ENGLISH: change_language(Preference::English); return 0;
-                    case ID_LANGUAGE_CHINESE: change_language(Preference::SimplifiedChinese); return 0;
+                }
+                if (LOWORD(wparam) >= ID_LANGUAGE_FIRST && LOWORD(wparam) <= ID_LANGUAGE_LAST) {
+                    change_language(i18n::preference_for(static_cast<Language>(LOWORD(wparam) - ID_LANGUAGE_FIRST)));
+                    return 0;
                 }
             }
             return 0;
         case WM_OPERATION_COMPLETE:
             finish_operation();
             return 0;
+        case WM_UPDATE_CHECKED:
+            finish_update_check();
+            return 0;
+        case WM_UPDATE_DOWNLOADED:
+            finish_update_download();
+            return 0;
         case WM_CLOSE:
             closing.store(true);
             KillTimer(window, TIMER_REFRESH);
+            hide_injected_hint();
             ShowWindow(window, SW_HIDE);
             if (operation_thread.joinable()) {
                 operation_thread.join();
                 std::lock_guard lock(operation_mutex);
                 track_operation(completed_operation);
             }
+            if (update_thread.joinable()) update_thread.join();
             unload_injected();
             DestroyWindow(window);
             return 0;
@@ -619,19 +926,39 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
 
     preference = i18n::load_preference();
     language = i18n::resolve(preference);
+    auto_attach_enabled = load_flag(auto_attach_value, true);
+    auto_pause_enabled = load_flag(auto_pause_value, false);
+    auto_update_enabled = load_flag(auto_update_value, true);
+    // Started by a finished update: gta6master.exe --updated <tag>
+    std::wstring updated_to;
+    int argument_count{};
+    if (LPWSTR* arguments = CommandLineToArgvW(GetCommandLineW(), &argument_count)) {
+        for (int i = 1; i + 1 < argument_count; ++i)
+            if (std::wstring_view(arguments[i]) == L"--updated") updated_to = arguments[i + 1];
+        LocalFree(arguments);
+    }
     const HMENU menu_bar = CreateMenu();
+    options_menu = CreatePopupMenu();
     language_menu = CreatePopupMenu();
-    if (!menu_bar || !language_menu ||
+    if (!menu_bar || !options_menu || !language_menu ||
+        !AppendMenuW(options_menu, MF_STRING, ID_AUTO_ATTACH, text(Text::AutoAttachVodka)) ||
+        !AppendMenuW(options_menu, MF_STRING, ID_AUTO_PAUSE, text(Text::AutoPauseGame)) ||
+        !AppendMenuW(options_menu, MF_SEPARATOR, 0, nullptr) ||
+        !AppendMenuW(options_menu, MF_STRING, ID_AUTO_UPDATE, text(Text::AutoUpdateCheck)) ||
+        !AppendMenuW(options_menu, MF_STRING, ID_CHECK_UPDATES, text(Text::CheckUpdatesNow)) ||
+        !AppendMenuW(menu_bar, MF_POPUP, reinterpret_cast<UINT_PTR>(options_menu), text(Text::OptionsMenu)) ||
         !AppendMenuW(language_menu, MF_STRING, ID_LANGUAGE_SYSTEM, text(Text::FollowSystem)) ||
-        !AppendMenuW(language_menu, MF_STRING, ID_LANGUAGE_ENGLISH, text(Text::English)) ||
-        !AppendMenuW(language_menu, MF_STRING, ID_LANGUAGE_CHINESE, text(Text::SimplifiedChinese)) ||
+        !AppendMenuW(language_menu, MF_SEPARATOR, 0, nullptr) ||
+        !append_language_items() ||
         !AppendMenuW(menu_bar, MF_POPUP, reinterpret_cast<UINT_PTR>(language_menu), text(Text::LanguageMenu))) {
+        if (options_menu) DestroyMenu(options_menu);
         if (language_menu) DestroyMenu(language_menu);
         if (menu_bar) DestroyMenu(menu_bar);
         return 1;
     }
+    const std::wstring title = std::wstring(text(Text::AppTitle)) + L" " + updater::current_version;
     main_window = CreateWindowExW(0, window_class.lpszClassName,
-        text(Text::AppTitle), WS_OVERLAPPEDWINDOW,
+        title.c_str(), WS_OVERLAPPEDWINDOW,
         CW_USEDEFAULT, CW_USEDEFAULT, 820, 580, nullptr, menu_bar, instance, nullptr);
     if (!main_window) {
         DestroyMenu(menu_bar);
@@ -644,6 +971,21 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
     ShowWindow(main_window, show);
     UpdateWindow(main_window);
+
+    const auto install_dir = std::filesystem::path(module_path()).parent_path();
+    if (!updated_to.empty()) {
+        // This build reports an older version than the tag it was installed as (a release built
+        // without bumping updater::current_version): do not offer that tag again.
+        if (updater::is_newer(updated_to, updater::current_version)) save_string(skipped_update_value, updated_to);
+        SetWindowTextW(log_text, tag_message(Text::UpdateInstalled, updated_to).c_str());
+    }
+    // Backups of the replaced files; the old loader may still be exiting, so retry for a while.
+    std::thread([install_dir] {
+        for (int attempt = 0; attempt < 30 && !updater::remove_leftovers(install_dir); ++attempt) Sleep(1000);
+    }).detach();
+    wchar_t no_check[2]{};
+    if (auto_update_enabled && !GetEnvironmentVariableW(L"GTA6MASTER_NO_UPDATE_CHECK", no_check, 2))
+        start_update_check(false);
     MSG message{};
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
         TranslateMessage(&message);

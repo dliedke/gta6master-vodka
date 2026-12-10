@@ -18,6 +18,7 @@
 #include <optional>
 #include <string_view>
 #include <cstdio>
+#include <initializer_list>
 #include <iterator>
 #include <string>
 #include <vector>
@@ -45,12 +46,13 @@ constexpr WeaponPreset weapon_presets[]{
 #include "weapon_catalog.inc"
 };
 
-constexpr const char* weapon_categories[][2]{
-    {"Pistols", "手枪"}, {"Revolvers", "左轮手枪"}, {"Submachine Guns", "冲锋枪"},
-    {"Shotguns", "霰弹枪"}, {"Assault Rifles", "突击步枪"}, {"Tactical Rifles", "战术步枪"},
-    {"Sniper Rifles", "狙击步枪"}, {"Machine Guns", "机枪"}, {"Launchers", "发射器"},
-    {"Explosives", "爆炸物"}, {"Special", "特殊武器"}, {"Melee", "近战武器"},
-    {"Sports", "运动装备"}, {"Equipment", "装备"},
+// Indexed by WeaponPreset::category (weapon_catalog.inc).
+constexpr Text weapon_categories[]{
+    Text::WeaponCategoryPistols, Text::WeaponCategoryRevolvers, Text::WeaponCategorySubmachineGuns,
+    Text::WeaponCategoryShotguns, Text::WeaponCategoryAssaultRifles, Text::WeaponCategoryTacticalRifles,
+    Text::WeaponCategorySniperRifles, Text::WeaponCategoryMachineGuns, Text::WeaponCategoryLaunchers,
+    Text::WeaponCategoryExplosives, Text::WeaponCategorySpecial, Text::WeaponCategoryMelee,
+    Text::WeaponCategorySports, Text::WeaponCategoryEquipment,
 };
 constexpr int weapon_explosive_category = 9;
 constexpr UINT menu_hotkey_options[]{VK_INSERT, VK_F5, VK_HOME, VK_F6, VK_F7, VK_F8, VK_F9, VK_F10, VK_END, VK_DELETE};
@@ -269,6 +271,10 @@ bool favorite_star(bool favorite, const char* tooltip) {
 std::atomic<bool> test_visibility_override{};
 #endif
 
+// Client rectangle of the menu's X button. The header strip is a drag area (HTCAPTION),
+// so the button has to be excluded or it never receives the click.
+RECT close_button_rect{};
+
 LRESULT CALLBACK menu_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
 #if defined(GTA6MASTER_TESTING)
     // Let the desktop smoke test toggle visibility without stealing the user's focus.
@@ -290,6 +296,7 @@ LRESULT CALLBACK menu_proc(HWND window, UINT message, WPARAM wparam, LPARAM lpar
             static_cast<short>(HIWORD(lparam)),
         };
         if (!ScreenToClient(window, &point)) return hit;
+        if (PtInRect(&close_button_rect, point)) return hit;
         const int drag_height = MulDiv(48, static_cast<int>(GetDpiForWindow(window)),
             USER_DEFAULT_SCREEN_DPI);
         if (point.y >= 0 && point.y < drag_height) return HTCAPTION;
@@ -375,19 +382,30 @@ public:
             windows_directory.data(), static_cast<UINT>(windows_directory.size()));
         if (windows_directory_length > 0 && windows_directory_length < windows_directory.size()) {
             windows_directory.resize(windows_directory_length);
-            ImFontConfig font_config{};
-            font_config.Flags |= ImFontFlags_NoLoadError;
-            for (const auto* file : {L"msyh.ttc", L"simsun.ttc"}) {
-                const auto font_path = utf8(windows_directory + L"\\Fonts\\" + file);
-                if (io.Fonts->AddFontFromFileTTF(font_path.c_str(), 16.0f, &font_config)) {
-                    chinese_font_available_ = true;
-                    gta6master_log::write("Loaded menu font: " + utf8(file));
-                    break;
+            // ImGui 1.92 looks glyphs up in each merged source in order, so the first font sets the
+            // look and later ones only fill in missing scripts. Japanese prefers a Japanese font
+            // first, because Chinese fonts draw shared kanji with Chinese glyph shapes.
+            const auto load_first = [&](std::initializer_list<const wchar_t*> files) {
+                for (const auto* file : files) {
+                    ImFontConfig font_config{};
+                    font_config.Flags |= ImFontFlags_NoLoadError;
+                    font_config.MergeMode = !io.Fonts->Sources.empty();
+                    const auto font_path = utf8(windows_directory + L"\\Fonts\\" + file);
+                    if (io.Fonts->AddFontFromFileTTF(font_path.c_str(), 16.0f, &font_config)) {
+                        gta6master_log::write("Loaded menu font: " + utf8(file));
+                        return true;
+                    }
                 }
-            }
+                return false;
+            };
+            const bool japanese_first = i18n::resolve(i18n::load_preference()) == i18n::Language::Japanese;
+            if (japanese_first) japanese_font_available_ = load_first({L"YuGothM.ttc", L"meiryo.ttc", L"msgothic.ttc"});
+            chinese_font_available_ = load_first({L"msyh.ttc", L"simsun.ttc"});
+            if (!japanese_first) japanese_font_available_ = load_first({L"YuGothM.ttc", L"meiryo.ttc", L"msgothic.ttc"});
+            arabic_font_available_ = load_first({L"segoeui.ttf", L"tahoma.ttf", L"arial.ttf"});
         }
-        if (!chinese_font_available_) {
-            gta6master_log::write("No Chinese menu font was found. ImGui will use its default font and English labels.");
+        if (io.Fonts->Sources.empty()) {
+            gta6master_log::write("No system menu font was found. ImGui will use its default font and English labels.");
         }
         refresh_language();
         ImGui::StyleColorsDark();
@@ -478,6 +496,7 @@ public:
 
             if (IsWindowVisible(window_) && overlay_active_) {
                 if (menu_pressed && foreground == game) {
+                    if (pause_game_before_menu(game)) previous_escape = true;
                     open(game);
                 } else if (IsIconic(game) || foreground != game) {
                     ShowWindow(window_, SW_HIDE);
@@ -491,7 +510,8 @@ public:
                 constexpr bool test_override = false;
 #endif
                 if ((menu_pressed && (foreground == window_ || foreground == game)) ||
-                    (escape_pressed && foreground == window_)) {
+                    (escape_pressed && foreground == window_) || close_requested_) {
+                    close_requested_ = false;
                     close(game);
                 } else if (!test_override &&
                            (IsIconic(game) || (foreground != window_ && foreground != game))) {
@@ -504,6 +524,7 @@ public:
                     show_speedometer_overlay(game);
                     if (FAILED(draw())) break;
                 } else if (menu_pressed) {
+                    if (pause_game_before_menu(game)) previous_escape = true;
                     open(game);
                 } else if (waypoint_pressed) {
                     game_features::teleport_to_waypoint();
@@ -514,8 +535,67 @@ public:
     }
 
 private:
+    // "Pause the game before showing the trainer" is set in the loader's Options menu
+    // (HKCU\Software\gta6master\AutoPauseGame). Read on every open so it applies at once.
+    static bool auto_pause_enabled() {
+        DWORD value{};
+        DWORD size = sizeof(value);
+        return RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"AutoPauseGame",
+                   RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value != 0;
+    }
+
+    // Taps Esc in the foreground window (the game). Held for a few frames because some games
+    // poll the keyboard instead of reading messages.
+    static bool send_escape() {
+        INPUT input{};
+        input.type = INPUT_KEYBOARD;
+        input.ki.wVk = VK_ESCAPE;
+        input.ki.wScan = static_cast<WORD>(MapVirtualKeyW(VK_ESCAPE, MAPVK_VK_TO_VSC));
+        if (SendInput(1, &input, sizeof(input)) != 1) return false;
+        Sleep(60);
+        input.ki.dwFlags = KEYEVENTF_KEYUP;
+        SendInput(1, &input, sizeof(input));
+        return true;
+    }
+
+    // Presses Esc in the game so it opens its pause menu, then lets the game see it before the
+    // trainer takes focus. Returns true when Esc was sent.
+    bool pause_game_before_menu(HWND game) {
+        paused_by_menu_ = false;
+        if (!auto_pause_enabled() || GetForegroundWindow() != game) return false;
+        if (!send_escape()) {
+            gta6master_log::write("Auto-pause: could not send Esc to the game.");
+            return false;
+        }
+        Sleep(120);
+        paused_by_menu_ = true;
+        gta6master_log::write("Auto-pause: sent Esc to the game before showing the menu.");
+        return true;
+    }
+
+    // Undoes pause_game_before_menu when the menu closes: Esc again once the game has focus.
+    void resume_game_after_menu(HWND game) {
+        if (!paused_by_menu_) return;
+        paused_by_menu_ = false;
+        if (!IsWindow(game) || IsIconic(game)) return;
+        Sleep(120); // Give the game a moment to take focus.
+        if (GetForegroundWindow() != game) {
+            gta6master_log::write("Auto-pause: the game is not in front after closing the menu, so it was not resumed.");
+            return;
+        }
+        if (send_escape()) gta6master_log::write("Auto-pause: sent Esc to resume the game after closing the menu.");
+        else gta6master_log::write("Auto-pause: could not send Esc to resume the game.");
+    }
+
+    // Falls back to English when the language's script has no loaded font. Latin languages also
+    // need a system font: the ImGui default font lacks some accented letters (ő, ş and so on).
     void refresh_language() {
-        if (chinese_font_available_) language_ = i18n::resolve(i18n::load_preference());
+        const auto wanted = i18n::resolve(i18n::load_preference());
+        bool drawable = !ImGui::GetIO().Fonts->Sources.empty();
+        if (wanted == i18n::Language::SimplifiedChinese) drawable = chinese_font_available_;
+        else if (wanted == i18n::Language::Japanese) drawable = japanese_font_available_ || chinese_font_available_;
+        else if (wanted == i18n::Language::Arabic) drawable = arabic_font_available_;
+        language_ = drawable ? wanted : i18n::Language::English;
     }
 
     void load_preferences() {
@@ -699,6 +779,7 @@ private:
 
     void open(HWND game) {
         trainer_features::set_menu_window(window_);
+        close_requested_ = false;
         const bool was_open = IsWindowVisible(window_) && !overlay_active_;
         overlay_active_ = false;
         RemovePropW(window_, L"gta6master.speedometer.overlay");
@@ -723,13 +804,20 @@ private:
     void close(HWND game, bool allow_overlay = true) {
         const bool was_open = IsWindowVisible(window_) && !overlay_active_;
         if (was_open) lua_scripts::emit_event("menu.close");
+        const bool had_focus = GetForegroundWindow() == window_;
+        // Closed with Esc: wait (briefly) for the key to be released before the game gets focus
+        // back, so the game does not read it as a press of its own.
+        if (was_open && had_focus)
+            for (int i = 0; i < 50 && (GetAsyncKeyState(VK_ESCAPE) & 0x8000); ++i) Sleep(10);
         if (allow_overlay && overlay_enabled_ && IsWindow(game) && !IsIconic(game)) {
             show_speedometer_overlay(game);
-            return;
+            if (had_focus) SetForegroundWindow(game);
+        } else {
+            overlay_active_ = false;
+            if (had_focus && IsWindow(game)) SetForegroundWindow(game);
+            ShowWindow(window_, SW_HIDE);
         }
-        overlay_active_ = false;
-        if (GetForegroundWindow() == window_ && IsWindow(game)) SetForegroundWindow(game);
-        ShowWindow(window_, SW_HIDE);
+        if (was_open) resume_game_after_menu(game);
     }
 
     void set_window_interactive(bool interactive) {
@@ -771,13 +859,12 @@ private:
     void draw_weapon_acquisition() {
         const auto text = [this](Text key) { return i18n::utf8(language_, key); };
         ImGui::SeparatorText(text(Text::WeaponAcquireSection));
-        const auto language_column = language_ == i18n::Language::English ? 0 : 1;
         const char* all_categories = text(Text::SpawnAllCategories);
         if (ImGui::BeginCombo(text(Text::WeaponCategory),
-                weapon_category_ < 0 ? all_categories : weapon_categories[weapon_category_][language_column])) {
+                weapon_category_ < 0 ? all_categories : text(weapon_categories[weapon_category_]))) {
             if (ImGui::Selectable(all_categories, weapon_category_ < 0)) weapon_category_ = -1;
             for (int i = 0; i < static_cast<int>(std::size(weapon_categories)); ++i) {
-                if (ImGui::Selectable(weapon_categories[i][language_column], weapon_category_ == i))
+                if (ImGui::Selectable(text(weapon_categories[i]), weapon_category_ == i))
                     weapon_category_ = i;
             }
             ImGui::EndCombo();
@@ -1757,9 +1844,26 @@ private:
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.43f, 0.85f, 0.87f, 1.0f));
         ImGui::TextUnformatted(text(Text::AppTitle));
         ImGui::PopStyleColor();
-        ImGui::SameLine(ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x -
+        // Close button in the top-right corner, with the hotkey hint to its left.
+        const float close_size = ImGui::GetFrameHeight();
+        const float close_x = ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x - close_size;
+        ImGui::SameLine(close_x - ImGui::GetStyle().ItemSpacing.x -
             ImGui::CalcTextSize(text(Text::MenuHotkeys)).x);
+        ImGui::AlignTextToFramePadding();
         ImGui::TextDisabled("%s", text(Text::MenuHotkeys));
+        ImGui::SameLine(close_x);
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.75f, 0.20f, 0.20f, 0.85f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.60f, 0.12f, 0.12f, 1.0f));
+        if (ImGui::Button("X###CloseMenu", ImVec2(close_size, close_size))) close_requested_ = true;
+        ImGui::PopStyleColor(3);
+        {
+            const ImVec2 min = ImGui::GetItemRectMin();
+            const ImVec2 max = ImGui::GetItemRectMax();
+            close_button_rect = {static_cast<LONG>(min.x), static_cast<LONG>(min.y),
+                static_cast<LONG>(max.x) + 1, static_cast<LONG>(max.y) + 1};
+        }
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", text(Text::CloseMenu));
         ImGui::Separator();
         const float footer_height = 38.0f * dpi_scale_;
         const float page_height = std::max(140.0f,
@@ -1897,6 +2001,8 @@ private:
     bool spawn_unlocked_{};
     int speed_unit_{1};
     UINT menu_hotkey_primary_{VK_INSERT};
+    bool close_requested_{}; // Set by the X button in draw(), handled by run().
+    bool paused_by_menu_{};  // The menu sent Esc to pause the game when it opened.
     UINT menu_hotkey_secondary_{VK_HOME};
     UINT waypoint_hotkey_{VK_END};
     const WeaponPreset* selected_weapon_{};
@@ -1927,6 +2033,8 @@ private:
     bool win32_ready_{};
     bool dx11_ready_{};
     bool chinese_font_available_{};
+    bool japanese_font_available_{};
+    bool arabic_font_available_{};
     i18n::Language language_{i18n::Language::English};
     int width_{};
     int height_{};
