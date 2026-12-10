@@ -41,6 +41,8 @@ HWND status_text{};
 HWND qq_group_text{};
 HWND log_text{};
 HMENU language_menu{};
+HFONT ui_font{};
+UINT dpi = USER_DEFAULT_SCREEN_DPI;
 Preference preference = Preference::System;
 Language language = Language::English;
 bool busy{};
@@ -326,24 +328,61 @@ void change_language(Preference selected) {
     }
 }
 
+// Layout sizes are in 96-DPI units; scale() converts them to pixels for the window's monitor.
+int scale(int value) {
+    return MulDiv(value, static_cast<int>(dpi), USER_DEFAULT_SCREEN_DPI);
+}
+
 void layout(int width, int height) {
-    constexpr int margin = 16;
-    constexpr int button_height = 34;
-    constexpr int row_gap = 10;
-    const int list_height = std::max(150, height * 53 / 100);
-    MoveWindow(target_list, margin, margin, std::max(300, width - margin * 2),
-        list_height, TRUE);
+    const int margin = scale(16);
+    const int button_height = scale(34);
+    const int row_gap = scale(10);
+    const int content_width = std::max(scale(300), width - margin * 2);
+    const int list_height = std::max(scale(150), height * 53 / 100);
+    MoveWindow(target_list, margin, margin, content_width, list_height, TRUE);
     const int button_y = margin + list_height + row_gap;
-    MoveWindow(refresh_button, margin, button_y, 110, button_height, TRUE);
-    MoveWindow(attach_button, margin + 120, button_y, 130, button_height, TRUE);
-    MoveWindow(detach_button, margin + 260, button_y, 130, button_height, TRUE);
-    MoveWindow(status_text, margin, button_y + button_height + 10,
-        std::max(300, width - margin * 2), 26, TRUE);
-    MoveWindow(qq_group_text, margin, button_y + button_height + 36,
-        std::max(300, width - margin * 2), 22, TRUE);
-    const int log_y = button_y + button_height + 64;
-    MoveWindow(log_text, margin, log_y, std::max(300, width - margin * 2),
-        std::max(45, height - log_y - margin), TRUE);
+    MoveWindow(refresh_button, margin, button_y, scale(110), button_height, TRUE);
+    MoveWindow(attach_button, margin + scale(120), button_y, scale(130), button_height, TRUE);
+    MoveWindow(detach_button, margin + scale(260), button_y, scale(130), button_height, TRUE);
+    MoveWindow(status_text, margin, button_y + button_height + scale(10),
+        content_width, scale(26), TRUE);
+    MoveWindow(qq_group_text, margin, button_y + button_height + scale(36),
+        content_width, scale(22), TRUE);
+    const int log_y = button_y + button_height + scale(64);
+    MoveWindow(log_text, margin, log_y, content_width,
+        std::max(scale(45), height - log_y - margin), TRUE);
+}
+
+// The stock DEFAULT_GUI_FONT is fixed at the system DPI from sign-in, so build the message
+// font for the window's current DPI instead and swap it into every child control.
+void apply_font() {
+    NONCLIENTMETRICSW metrics{};
+    metrics.cbSize = sizeof(metrics);
+    HFONT font{};
+    if (SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0, dpi)) {
+        font = CreateFontIndirectW(&metrics.lfMessageFont);
+    }
+    if (!font) return;
+    for (HWND child : {target_list, refresh_button, attach_button, detach_button, status_text, qq_group_text, log_text}) {
+        SendMessageW(child, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
+    }
+    if (ui_font) DeleteObject(ui_font);
+    ui_font = font;
+}
+
+void change_dpi(UINT new_dpi, const RECT& suggested) {
+    const UINT old_dpi = dpi;
+    dpi = new_dpi;
+    apply_font();
+    // Keep any column widths the user dragged, just rescaled for the new monitor.
+    for (int i = 0; i < 4; ++i) {
+        const int width = ListView_GetColumnWidth(target_list, i);
+        ListView_SetColumnWidth(target_list, i,
+            MulDiv(width, static_cast<int>(new_dpi), static_cast<int>(old_dpi)));
+    }
+    SetWindowPos(main_window, nullptr, suggested.left, suggested.top,
+        suggested.right - suggested.left, suggested.bottom - suggested.top,
+        SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 HWND control(DWORD ex_style, const wchar_t* class_name, const wchar_t* text,
@@ -357,6 +396,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
     switch (message) {
         case WM_CREATE: {
             main_window = window;
+            dpi = GetDpiForWindow(window);
             target_list = control(WS_EX_CLIENTEDGE, WC_LISTVIEWW, L"",
                 WS_CHILD | WS_VISIBLE | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS, ID_TARGETS);
             ListView_SetExtendedListViewStyle(target_list,
@@ -367,7 +407,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
                 LVCOLUMNW column{};
                 column.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
                 column.pszText = const_cast<wchar_t*>(headers[i]);
-                column.cx = widths[i];
+                column.cx = scale(widths[i]);
                 column.iSubItem = i;
                 ListView_InsertColumn(target_list, i, &column);
             }
@@ -379,10 +419,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
             log_text = control(WS_EX_CLIENTEDGE, L"EDIT", text(Text::AttachPrompt),
                 WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL,
                 ID_LOG);
-            const HFONT font = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
-            for (HWND child : {target_list, refresh_button, attach_button, detach_button, status_text, qq_group_text, log_text}) {
-                SendMessageW(child, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
-            }
+            apply_font();
             update_language_menu();
             SetTimer(window, TIMER_REFRESH, 2500, nullptr);
             refresh_targets();
@@ -392,11 +429,16 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
             if (target_list) layout(LOWORD(lparam), HIWORD(lparam));
             return 0;
         case WM_GETMINMAXINFO: {
+            // Can arrive before WM_CREATE, so ask the window for its DPI directly.
+            const int window_dpi = static_cast<int>(GetDpiForWindow(window));
             auto* info = reinterpret_cast<MINMAXINFO*>(lparam);
-            info->ptMinTrackSize.x = 620;
-            info->ptMinTrackSize.y = 410;
+            info->ptMinTrackSize.x = MulDiv(620, window_dpi, USER_DEFAULT_SCREEN_DPI);
+            info->ptMinTrackSize.y = MulDiv(410, window_dpi, USER_DEFAULT_SCREEN_DPI);
             return 0;
         }
+        case WM_DPICHANGED:
+            if (target_list) change_dpi(HIWORD(wparam), *reinterpret_cast<const RECT*>(lparam));
+            return 0;
         case WM_TIMER:
             if (wparam == TIMER_REFRESH) {
                 if (operation_finished.load()) finish_operation();
@@ -475,6 +517,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         DestroyMenu(menu_bar);
         return 1;
     }
+    // CreateWindowExW takes the size in physical pixels; scale it to the monitor it opened on.
+    const int window_dpi = static_cast<int>(GetDpiForWindow(main_window));
+    SetWindowPos(main_window, nullptr, 0, 0,
+        MulDiv(820, window_dpi, USER_DEFAULT_SCREEN_DPI), MulDiv(580, window_dpi, USER_DEFAULT_SCREEN_DPI),
+        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
     ShowWindow(main_window, show);
     UpdateWindow(main_window);
     MSG message{};
@@ -482,5 +529,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
+    // The child controls are gone once the loop ends, so the font is no longer in use.
+    if (ui_font) DeleteObject(ui_font);
     return static_cast<int>(message.wParam);
 }
