@@ -41,7 +41,10 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $packageFiles = @(
             'gta6master.exe', 'gta6master-cli.exe', 'gta6master.dll',
-            '使用说明.txt', 'README.md', 'README.zh-CN.md',
+            '使用说明.txt', 'README.md',
+            'docs/README.zh-CN.md', 'docs/README.de.md', 'docs/README.fr.md', 'docs/README.es.md',
+            'docs/README.it.md', 'docs/README.pt-BR.md', 'docs/README.nl.md', 'docs/README.ja.md',
+            'docs/README.ar.md', 'docs/lua-scripting.md', 'docs/lua-scripting.zh-CN.md',
             'LICENSE', 'LICENSE-Dear-ImGui.txt', 'LICENSE-MinHook.txt', 'LICENSE-Lua-5.4.txt',
             'examples/quick_actions.lua', 'examples/native_invoke.lua', 'examples/position_probe.lua',
             'examples/trainer_options.lua'
@@ -54,6 +57,7 @@ jobs:
           $inputs = @(
             Get-ChildItem -LiteralPath build/install -File | Where-Object { $_.Name -in $packageFiles }
             Get-Item -LiteralPath build/install/examples
+            Get-Item -LiteralPath build/install/docs
           )
           Compress-Archive -LiteralPath $inputs.FullName -DestinationPath build/GTAVI-Master-x64.zip -CompressionLevel Optimal
 

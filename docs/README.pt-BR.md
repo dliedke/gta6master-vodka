@@ -1,0 +1,79 @@
+# GTAVI Master para vodka
+
+[English](../README.md) | [简体中文](README.zh-CN.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Español](README.es.md) | [Italiano](README.it.md) | **Português (Brasil)** | [Nederlands](README.nl.md) | [日本語](README.ja.md) | [العربية](README.ar.md)
+
+Um trainer para o modo single-player de GTA VI no Windows x64, que funciona com os runners [vodka](https://github.com/skuza-oss/vodka) (larp) e [VIctory](https://github.com/Marvisak/VIctory). Ele é feito para a build Scarlett `1.0.2.1`. É um fork do [oakboat/gta6master](https://github.com/oakboat/gta6master) adaptado para o vodka.
+
+## Início rápido
+
+1. Abra o `vodka.exe` e carregue o modo História.
+2. Execute o `gta6master.exe`. Mantenha `gta6master.dll` e `gta6master-cli.exe` na mesma pasta.
+3. O trainer se injeta sozinho no `vodka.exe`. Para escolher a janela você mesmo, desmarque **Opções > Injetar automaticamente no vodka.exe**, selecione a janela e clique em **Injetar DLL**.
+4. No jogo, aperte **Insert** ou **Home** para abrir o menu. Aperte **Esc** ou clique no **X** para fechar.
+5. Para remover o trainer sem fechar o jogo, clique em **Descarregar DLL** ou simplesmente feche o `gta6master.exe`. Ao fechar, o loader descarrega o trainer de todos os jogos em que ele foi injetado.
+
+Injete no `vodka.exe`, não no `vodka-launcher.exe`. Enquanto o menu está aberto, o jogo não lê o teclado nem o mouse.
+
+## Novidades deste fork
+
+- **Favoritos.** Clique na estrela ☆ ao lado de uma opção para adicioná-la aos favoritos. A aba **Favoritos** aparece quando você tem pelo menos um.
+- **Ativar favoritos ao iniciar.** Na aba Favoritos, marque **Ativar automaticamente as opções favoritas ao iniciar o trainer**. Quando o jogo estiver pronto, seus favoritos são ativados um de cada vez.
+- **Injeção automática.** O loader se injeta no `vodka.exe` assim que o encontra. Ele espera o jogo estar rodando há uns 15 segundos. Se você descarregar o trainer manualmente, ele não é injetado de novo na mesma janela do jogo.
+- **Pausa enquanto o menu está aberto.** Marque **Opções > Pausar o jogo (Esc) antes de mostrar o trainer** no loader. Ao abrir o trainer pela tecla de atalho, ele aperta Esc no jogo primeiro, e ao fechar o menu aperta Esc de novo para continuar. Use só quando o jogo não estiver pausado, senão o Esc tira a pausa.
+- **Atualizações automáticas.** Ao abrir, o loader procura uma versão nova no GitHub e pergunta antes de instalar. Ele confere o download, descarrega o trainer, troca os arquivos e reinicia. Desative com **Opções > Procurar atualizações ao iniciar**, ou verifique na hora com **Opções > Procurar atualizações agora**. Uma versão recusada não é oferecida de novo ao iniciar.
+- **Mais idiomas.** Inglês, chinês simplificado, alemão, francês, espanhol, italiano, português do Brasil, holandês, japonês e árabe.
+- **Descarregar ao fechar.** Fechar o `gta6master.exe` descarrega o trainer dos jogos em que ele foi injetado.
+- **Ícone do trainer.** Os programas usam o ícone do GTA VI com um selo “T” vermelho.
+- As teclas do menu não conflitam com os atalhos F5–F10 do vodka: **Insert**/**Home** abrem o menu e **End** teleporta para o waypoint. Você pode trocá-las em **Configurações**.
+- Caixa **Modo deus** na aba **Jogador** e **Munição infinita (todas as armas)** na aba **Armas**.
+
+## Recursos
+
+| Aba | Destaques |
+| --- | --- |
+| Jogador | Modo deus, vida e colete, fôlego infinito, nível de procurado e nunca procurado, noclip, corrida rápida, invisibilidade, sem ragdoll, morte com um tiro, arma de teleporte |
+| Atributos | Níveis do personagem, ficha criminal, relacionamentos e dinheiro |
+| Veículo | Gerar entre 329 modelos, reparo e reparo automático, boost, nitro, pneus à prova de balas, combustível infinito, portas, luzes, extras, velocímetro na tela |
+| Armas | Pegar e equipar armas, coleções de armas, recarga de munição e munição infinita |
+| Mapa | Teleporte para o waypoint e automático, locais salvos, coordenadas, desfazer teleporte |
+| Mundo | Hora e clima, câmera lenta, densidade de trânsito e pedestres, apagão, ações na área próxima |
+| Scripts | Suas próprias abas e automações em Lua |
+| Configurações | Idioma, teclas do menu e tecla do waypoint |
+
+A interface está disponível em inglês, chinês simplificado, alemão, francês, espanhol, italiano, português do Brasil, holandês, japonês e árabe. Por padrão ela segue o idioma de exibição do Windows e, se não houver, usa inglês. Para escolher outro, use **Idioma** no loader. Sua escolha, seus favoritos e suas configurações ficam salvos na sua conta do Windows.
+
+## Scripts Lua
+
+Coloque arquivos `.lua` em `%LOCALAPPDATA%\gta6master\scripts` e clique em **Recarregar scripts** na aba **Scripts**. Os scripts podem adicionar abas, ligar e desligar opções do trainer, chamar Natives do jogo e ler a memória. Veja a [referência de Lua](lua-scripting.md) (em inglês) e os [exemplos](../examples/).
+
+## Linha de comando
+
+```powershell
+.\gta6master-cli.exe list
+.\gta6master-cli.exe attach <PID>
+.\gta6master-cli.exe detach <PID>
+```
+
+## Solução de problemas
+
+- Os logs ficam em `%LOCALAPPDATA%\gta6master\logs\gta6master-<PID>.log`. A aba **Logs** mostra as mensagens mais recentes.
+- Se as opções continuarem cinza, o jogo ainda está carregando. Espere um pouco. O trainer continua tentando por alguns minutos depois da injeção.
+- Muitos recursos ainda não foram totalmente testados no jogo. Por favor, avise sobre qualquer coisa que não funcione direito.
+
+## Compilação
+
+Você precisa do Visual Studio com a carga de trabalho “Desenvolvimento para desktop com C++” e do CMake 3.24 ou mais recente.
+
+```powershell
+cmake -S . -B build -A x64
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure
+```
+
+Os programas são gerados em `build\bin\Release`. O GitHub Actions também gera um ZIP de Release a cada push no `main`.
+
+## Créditos
+
+- **[oakboat/gta6master](https://github.com/oakboat/gta6master)**, de oakboat e colaboradores, é o trainer original. Quase tudo aqui vem desse projeto. Deixe uma estrela e apoie.
+- **[vodka](https://github.com/skuza-oss/vodka)** e **[VIctory](https://github.com/Marvisak/VIctory)** são os runners com que o trainer funciona.
+- **[Dear ImGui](https://github.com/ocornut/imgui)**, **[MinHook](https://github.com/TsudaKageyu/minhook)** e **[Lua](https://www.lua.org/)** são usados sob suas próprias licenças, que vêm no ZIP da release.

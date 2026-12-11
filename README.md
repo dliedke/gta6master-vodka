@@ -1,6 +1,6 @@
 # GTAVI Master for vodka
 
-English | [简体中文](README.zh-CN.md)
+**English** | [简体中文](docs/README.zh-CN.md) | [Deutsch](docs/README.de.md) | [Français](docs/README.fr.md) | [Español](docs/README.es.md) | [Italiano](docs/README.it.md) | [Português (Brasil)](docs/README.pt-BR.md) | [Nederlands](docs/README.nl.md) | [日本語](docs/README.ja.md) | [العربية](docs/README.ar.md)
 
 A single-player GTA VI trainer for Windows x64 that runs with the [vodka](https://github.com/skuza-oss/vodka) (larp) and [VIctory](https://github.com/Marvisak/VIctory) runners. It targets the Scarlett `1.0.2.1` build. This is a fork of [oakboat/gta6master](https://github.com/oakboat/gta6master), adapted for vodka.
 
@@ -9,7 +9,7 @@ A single-player GTA VI trainer for Windows x64 that runs with the [vodka](https:
 1. Start `vodka.exe` and load Story Mode.
 2. Run `gta6master.exe`. Keep `gta6master.dll` and `gta6master-cli.exe` in the same folder.
 3. The trainer injects itself into `vodka.exe` automatically. To pick a window yourself, turn off **Options > Auto-inject into vodka.exe**, select the window, and click **Inject DLL**.
-4. In the game, press **Insert** or **Home** to open the menu. **Esc** closes it.
+4. In the game, press **Insert** or **Home** to open the menu. Press **Esc** or click **X** to close it.
 5. To remove the trainer without closing the game, click **Unload DLL** or just close `gta6master.exe`. Closing the loader unloads the trainer from every game it injected.
 
 Inject into `vodka.exe`, not `vodka-launcher.exe`. While the menu is open, the game stops reading your keyboard and mouse.

@@ -2,7 +2,7 @@
 
 核查日期：2026-12-05。检查本仓库源码、目录数据、已有静态分析和用户提供的 Xbox 包，并用发行方和平台方的一手资料核对外部事实。没有启动真实游戏；自动化测试使用合成计量对象和测试宿主。
 
-用户提供的 `GTA6.Xbox.v1.0.2.1-CYBERLEEK` 中，`MicrosoftGame.Config` 第 6–9 行声明 Scarlett `1.0.2.1` 和目标 `game_scarlett_master.exe`。实际文件 SHA-256 为 `e95020b2fa4a721db3df59fdecf75621730ac559d8835252f6c3b658d5a08993`，与[项目记录](../README.zh-CN.md#L105)一致。此检查只确认文件与已有分析来自同一构建，不验证实机效果。
+用户提供的 `GTA6.Xbox.v1.0.2.1-CYBERLEEK` 中，`MicrosoftGame.Config` 第 6–9 行声明 Scarlett `1.0.2.1` 和目标 `game_scarlett_master.exe`。实际文件 SHA-256 为 `e95020b2fa4a721db3df59fdecf75621730ac559d8835252f6c3b658d5a08993`，与[项目记录](../docs/README.zh-CN.md)一致。此检查只确认文件与已有分析来自同一构建，不验证实机效果。
 
 ## 项目身份
 

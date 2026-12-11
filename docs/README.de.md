@@ -1,0 +1,79 @@
+# GTAVI Master für vodka
+
+[English](../README.md) | [简体中文](README.zh-CN.md) | **Deutsch** | [Français](README.fr.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português (Brasil)](README.pt-BR.md) | [Nederlands](README.nl.md) | [日本語](README.ja.md) | [العربية](README.ar.md)
+
+Ein Einzelspieler-Trainer für GTA VI unter Windows x64, der mit den Runnern [vodka](https://github.com/skuza-oss/vodka) (larp) und [VIctory](https://github.com/Marvisak/VIctory) läuft. Er unterstützt den Build Scarlett `1.0.2.1`. Dies ist ein Fork von [oakboat/gta6master](https://github.com/oakboat/gta6master), angepasst an vodka.
+
+## Schnellstart
+
+1. Starte `vodka.exe` und lade den Story-Modus.
+2. Starte `gta6master.exe`. Lass `gta6master.dll` und `gta6master-cli.exe` im selben Ordner.
+3. Der Trainer injiziert sich automatisch in `vodka.exe`. Um selbst ein Fenster zu wählen, schalte **Optionen > Automatisch in vodka.exe injizieren** aus, wähle das Fenster und klicke auf **DLL injizieren**.
+4. Drücke im Spiel **Einfg** (Insert) oder **Pos1** (Home), um das Menü zu öffnen. Mit **Esc** oder einem Klick auf **X** schließt du es.
+5. Um den Trainer zu entfernen, ohne das Spiel zu beenden, klicke auf **DLL entladen** oder schließe einfach `gta6master.exe`. Beim Schließen entlädt der Loader den Trainer aus allen Spielen, in die er injiziert hat.
+
+Injiziere in `vodka.exe`, nicht in `vodka-launcher.exe`. Solange das Menü geöffnet ist, liest das Spiel weder Tastatur noch Maus.
+
+## Neu in diesem Fork
+
+- **Favoriten.** Klicke auf den ☆-Stern neben einer Option, um sie zu den Favoriten hinzuzufügen. Sobald es mindestens einen Favoriten gibt, erscheint der Tab **Favoriten**.
+- **Favoriten beim Start einschalten.** Aktiviere im Tab Favoriten **Favorisierte Optionen beim Start des Trainers automatisch einschalten**. Sobald das Spiel bereit ist, werden deine Favoriten nacheinander eingeschaltet.
+- **Automatisches Injizieren.** Der Loader injiziert in `vodka.exe`, sobald er es findet. Er wartet, bis das Spiel etwa 15 Sekunden läuft. Wenn du den Trainer manuell entlädst, wird er nicht erneut in dasselbe Spielfenster injiziert.
+- **Pause, solange das Menü offen ist.** Schalte im Loader **Optionen > Spiel vor dem Anzeigen des Trainers pausieren (Esc)** ein. Beim Öffnen des Trainers per Hotkey wird im Spiel zuerst Esc gedrückt und beim Schließen des Menüs erneut, damit das Spiel weiterläuft. Nutze das nur, wenn das Spiel nicht schon pausiert ist, sonst setzt Esc es fort.
+- **Automatische Updates.** Der Loader sucht beim Start auf GitHub nach einer neuen Version und fragt vor der Installation nach. Er prüft den Download, entlädt den Trainer, ersetzt seine Dateien und startet neu. Abschalten kannst du das mit **Optionen > Beim Start nach Updates suchen**, manuell prüfen mit **Optionen > Jetzt nach Updates suchen**. Eine abgelehnte Version wird beim Start nicht erneut angeboten.
+- **Mehr Sprachen.** Englisch, vereinfachtes Chinesisch, Deutsch, Französisch, Spanisch, Italienisch, brasilianisches Portugiesisch, Niederländisch, Japanisch und Arabisch.
+- **Entladen beim Schließen.** Das Schließen von `gta6master.exe` entlädt den Trainer aus den Spielen, in die er injiziert hat.
+- **Trainer-Symbol.** Die Programme verwenden das GTA-VI-Symbol mit einem roten „T“.
+- Die Menütasten kollidieren nicht mit den F5–F10-Hotkeys von vodka: **Insert**/**Home** öffnen das Menü, **End** teleportiert zum Wegpunkt. Du kannst sie unter **Einstellungen** ändern.
+- Checkbox **Gottmodus** im Tab **Spieler** und **Unbegrenzte Munition (alle Waffen)** im Tab **Waffen**.
+
+## Funktionen
+
+| Tab | Highlights |
+| --- | --- |
+| Spieler | Gottmodus, Gesundheit und Panzerung, unbegrenzte Ausdauer, Fahndungslevel und nie gesucht, Noclip, schnelles Laufen, Unsichtbarkeit, kein Ragdoll, One-Shot-Kill, Teleport-Waffe |
+| Attribute | Charakterränge, Strafregister, Beziehungen und Geld |
+| Fahrzeug | Spawnen aus 329 Modellen, Reparatur und Auto-Reparatur, Boost, Nitro, kugelsichere Reifen, unbegrenzter Treibstoff, Türen, Lichter, Extras, Tacho-Overlay |
+| Waffen | Waffen erhalten und ausrüsten, Waffensammlungen, Munition auffüllen und unbegrenzte Munition |
+| Karte | Teleport zum Wegpunkt und Auto-Teleport, gespeicherte Orte, Koordinaten, Teleport rückgängig machen |
+| Welt | Zeit und Wetter, Zeitlupe, Verkehrs- und Fußgängerdichte, Stromausfall, Aktionen in der Umgebung |
+| Skripte | Eigene Lua-Tabs und Automatisierungen |
+| Einstellungen | Sprache, Menütasten und Wegpunkt-Taste |
+
+Die Oberfläche gibt es auf Englisch, vereinfachtem Chinesisch, Deutsch, Französisch, Spanisch, Italienisch, brasilianischem Portugiesisch, Niederländisch, Japanisch und Arabisch. Standardmäßig folgt sie der Anzeigesprache von Windows und fällt sonst auf Englisch zurück. Eine andere Sprache wählst du im Loader unter **Sprache**. Deine Auswahl, Favoriten und Einstellungen werden für dein Windows-Konto gespeichert.
+
+## Lua-Skripte
+
+Lege `.lua`-Dateien in `%LOCALAPPDATA%\gta6master\scripts` ab und klicke im Tab **Skripte** auf **Skripte neu laden**. Skripte können Tabs hinzufügen, Trainer-Optionen schalten, Natives des Spiels aufrufen und Speicher lesen. Siehe die [Lua-Referenz](lua-scripting.md) (auf Englisch) und die [Beispiele](../examples/).
+
+## Kommandozeile
+
+```powershell
+.\gta6master-cli.exe list
+.\gta6master-cli.exe attach <PID>
+.\gta6master-cli.exe detach <PID>
+```
+
+## Fehlerbehebung
+
+- Die Logs liegen in `%LOCALAPPDATA%\gta6master\logs\gta6master-<PID>.log`. Der Tab **Logs** zeigt die neuesten Meldungen.
+- Wenn Optionen ausgegraut bleiben, lädt das Spiel noch. Warte einen Moment. Der Trainer versucht es nach dem Injizieren noch einige Minuten lang weiter.
+- Viele Funktionen wurden im Spiel noch nicht vollständig getestet. Bitte melde alles, was nicht richtig funktioniert.
+
+## Bauen
+
+Du brauchst Visual Studio mit der Workload „Desktopentwicklung mit C++“ und CMake 3.24 oder neuer.
+
+```powershell
+cmake -S . -B build -A x64
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure
+```
+
+Die Programme landen in `build\bin\Release`. GitHub Actions baut außerdem bei jedem Push auf `main` ein Release-ZIP.
+
+## Danksagung
+
+- **[oakboat/gta6master](https://github.com/oakboat/gta6master)** von oakboat und Mitwirkenden ist der ursprüngliche Trainer. Fast alles hier stammt aus diesem Projekt. Bitte gib ihm einen Stern und unterstütze es.
+- **[vodka](https://github.com/skuza-oss/vodka)** und **[VIctory](https://github.com/Marvisak/VIctory)** sind die Runner, mit denen der Trainer funktioniert.
+- **[Dear ImGui](https://github.com/ocornut/imgui)**, **[MinHook](https://github.com/TsudaKageyu/minhook)** und **[Lua](https://www.lua.org/)** werden unter ihren eigenen Lizenzen verwendet, die dem Release-ZIP beiliegen.

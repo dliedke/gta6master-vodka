@@ -1,6 +1,6 @@
 # GTAVI Master for vodka
 
-[English](README.md) | 简体中文
+[English](../README.md) | **简体中文** | [Deutsch](README.de.md) | [Français](README.fr.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português (Brasil)](README.pt-BR.md) | [Nederlands](README.nl.md) | [日本語](README.ja.md) | [العربية](README.ar.md)
 
 适用于 Windows x64 的 GTA VI 单机修改器，配合 [vodka](https://github.com/skuza-oss/vodka)（larp）和 [VIctory](https://github.com/Marvisak/VIctory) runner 使用，目标游戏版本为 Scarlett `1.0.2.1`。本项目 fork 自 [oakboat/gta6master](https://github.com/oakboat/gta6master)，并针对 vodka 做了适配。
 
@@ -9,12 +9,12 @@
 1. 启动 `vodka.exe` 并进入单机剧情。
 2. 运行 `gta6master.exe`，`gta6master.dll` 和 `gta6master-cli.exe` 需放在同一目录。
 3. 修改器会自动注入 `vodka.exe`。如需手动选择窗口，在 **选项** 菜单中取消勾选 **自动注入 vodka.exe**，选中窗口后点 **注入 DLL**。
-4. 在游戏中按 **Insert** 或 **Home** 打开菜单，**Esc** 关闭。
+4. 在游戏中按 **Insert** 或 **Home** 打开菜单，按 **Esc** 或点 **X** 关闭。
 5. 不关闭游戏而移除修改器：点 **卸载 DLL**，或直接关闭 `gta6master.exe`。关闭加载器会从它注入过的所有游戏中卸载修改器。
 
 请注入 `vodka.exe`，不要注入 `vodka-launcher.exe`。菜单打开时，游戏不会读取键盘和鼠标输入。
 
-发行包附带的 [使用说明](使用说明.txt) 包含更详细的操作步骤和常见问题。
+发行包附带的 [使用说明](../使用说明.txt) 包含更详细的操作步骤和常见问题。
 
 ## 本 fork 的新功能
 
@@ -46,7 +46,7 @@
 
 ## Lua 脚本
 
-将 `.lua` 文件放入 `%LOCALAPPDATA%\gta6master\scripts`，然后在 **脚本** 页点 **重新加载脚本**。脚本可以添加页面、开关修改器选项、调用游戏 Native 和读写内存。详见 [Lua 脚本参考](docs/lua-scripting.zh-CN.md) 和 [示例](examples/)。
+将 `.lua` 文件放入 `%LOCALAPPDATA%\gta6master\scripts`，然后在 **脚本** 页点 **重新加载脚本**。脚本可以添加页面、开关修改器选项、调用游戏 Native 和读写内存。详见 [Lua 脚本参考](lua-scripting.zh-CN.md) 和 [示例](../examples/)。
 
 ## 命令行
 

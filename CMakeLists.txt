@@ -97,7 +97,11 @@ if(BUILD_TESTING)
 endif()
 
 install(TARGETS gta6master_app gta6master_cli gta6master_module RUNTIME DESTINATION .)
-install(FILES README.md README.zh-CN.md 使用说明.txt LICENSE DESTINATION .)
+install(FILES README.md 使用说明.txt LICENSE DESTINATION .)
+install(FILES docs/README.zh-CN.md docs/README.de.md docs/README.fr.md docs/README.es.md
+    docs/README.it.md docs/README.pt-BR.md docs/README.nl.md docs/README.ja.md docs/README.ar.md
+    docs/lua-scripting.md docs/lua-scripting.zh-CN.md
+    DESTINATION docs)
 install(FILES analysis/pc-modifier-review.md analysis/pc-config-xrefs.tsv
     analysis/native-analysis-scarlett-1.0.2.1.md
     analysis/menu-feature-comparison.md
