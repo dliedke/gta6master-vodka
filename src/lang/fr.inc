@@ -677,5 +677,5 @@ TRANSLATION(GameSpeedRejected, "Le jeu n’a pas accepté cette vitesse et a enr
 TRANSLATION(GameSpeedRestored, "Vitesse du jeu désactivée. La vitesse précédente a été restaurée.")
 TRANSLATION(GameSpeedFastApplied, "Vitesse du jeu appliquée. Au-delà de 1x, le trainer accélère le minuteur du jeu.")
 TRANSLATION(GameSpeedFastFailed, "Les vitesses au-delà de 1x n'ont pas pu être appliquées, la vitesse a donc été remise à 1x. Le journal contient les détails.")
-TRANSLATION(GameSpeedHelp, "En dessous de 1x, le ralenti du jeu est utilisé. Au-delà de 1x, le trainer accélère le minuteur du jeu, mais le jeu limite chaque image à 1/15 s : avec peu d'images par seconde, la vitesse réelle est plus faible (environ 2x à 30 FPS). Au-delà de 1x, la physique, les animations et les missions peuvent se comporter bizarrement.")
+TRANSLATION(GameSpeedHelp, "En dessous de 1x, le ralenti du jeu est utilisé. Au-delà de 1x, le trainer accélère le minuteur du jeu. Sous 15 FPS, le jeu tourne plus lentement que le temps réel, quelle que soit la vitesse. Au-delà de 1x, la physique, les animations et les missions peuvent se comporter bizarrement.")
 TRANSLATION(GameSpeedFastUnavailable, "Les vitesses au-delà de 1x ne sont pas disponibles, car le code du minuteur d'images du jeu ne correspond pas à la version prise en charge. Le ralenti fonctionne toujours.")

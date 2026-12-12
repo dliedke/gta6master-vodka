@@ -50,12 +50,17 @@ constexpr std::array<std::uintptr_t, 4> kGameTimers{0x0AB5D010, 0x0ABBEF40, 0x07
 
 using UpdateTimer = void (*)(std::uintptr_t, float, float, std::uint8_t);
 std::uintptr_t g_base{};
-std::uint8_t* g_trampoline{};
+std::uint8_t* g_trampoline{};         // The original limit: real-time timers and factor 1.
+std::uint8_t* g_scaled_trampoline{};  // The limit times the factor: game timers above 1x.
+constexpr std::size_t kScaledTrampolineOffset = 0x80;
 std::array<std::uint8_t, kPatchSize> g_saved{};
 bool g_hook_enabled{};
 const char* g_last_error = "";
 std::atomic<bool> g_available{};
 std::atomic<float> g_factor{1.0f};
+// Read by the scaled trampoline as a plain float, so it must be one.
+std::atomic<float> g_scaled_max_step{1.0f / 15.0f};
+static_assert(std::atomic<float>::is_always_lock_free && sizeof(std::atomic<float>) == sizeof(float));
 std::atomic<unsigned> g_active_calls{};
 
 template <std::size_t N>
@@ -73,16 +78,20 @@ bool signatures_match(std::uintptr_t base) noexcept {
 
 void hooked_update_timer(std::uintptr_t timer, float delta, float scale, std::uint8_t clamp) {
     g_active_calls.fetch_add(1, std::memory_order_acq_rel);
+    auto* trampoline = g_trampoline;
     const auto factor = g_factor.load(std::memory_order_acquire);
     if (factor > 1.0f) {
         for (const auto rva : kGameTimers) {
             if (timer != g_base + rva) continue;
-            // The game still limits each clamped step to 1/15 s.
+            // With the clamp flag the game limits the scaled step to 1/15 s, which at 20 FPS
+            // would turn 2x into 1.33x. The scaled trampoline raises that limit by the same
+            // factor, so the speed holds down to 15 FPS, where the game itself slows down.
             scale *= factor;
+            trampoline = g_scaled_trampoline;
             break;
         }
     }
-    reinterpret_cast<UpdateTimer>(g_trampoline)(timer, delta, scale, clamp);
+    reinterpret_cast<UpdateTimer>(trampoline)(timer, delta, scale, clamp);
     g_active_calls.fetch_sub(1, std::memory_order_acq_rel);
 }
 
@@ -103,12 +112,13 @@ std::size_t put_jump(std::uint8_t* out, std::size_t at, std::uintptr_t target) n
 }
 
 // The replaced instructions with absolute operands, then a jump back. RAX is free here:
-// the original overwrites it on every path before returning.
-std::size_t build_trampoline(std::uint8_t* out, std::uintptr_t base) noexcept {
+// the original overwrites it on every path before returning. `max_step` is the float the
+// function uses both to limit the real delta and, with the clamp flag, the scaled step.
+std::size_t build_trampoline(std::uint8_t* out, std::uintptr_t base, std::uintptr_t max_step) noexcept {
     auto at = put(out, 0, std::array<std::uint8_t, 5>{0x45, 0x84, 0xC9, 0x75, 0x0E});  // test r9b, r9b; jnz +14
     at = put_jump(out, at, base + kUnclampedPath);
     at = put(out, at, std::array<std::uint8_t, 2>{0x48, 0xB8});                          // mov rax, imm64
-    at = put_address(out, at, base + kMaxStep);
+    at = put_address(out, at, max_step);
     at = put(out, at, std::array<std::uint8_t, 4>{0xC5, 0xFA, 0x10, 0x18});              // vmovss xmm3, [rax]
     at = put(out, at, std::array<std::uint8_t, 2>{0x48, 0xB8});                          // mov rax, imm64
     at = put_address(out, at, base + kClampMode);
@@ -192,7 +202,9 @@ bool install() noexcept {
             g_last_error = "no memory for the trampoline";
             return false;
         }
-        build_trampoline(memory, g_base);
+        build_trampoline(memory, g_base, g_base + kMaxStep);
+        static_assert(kScaledTrampolineOffset >= 64);
+        build_trampoline(memory + kScaledTrampolineOffset, g_base, reinterpret_cast<std::uintptr_t>(&g_scaled_max_step));
         if (!VirtualProtect(memory, 0x1000, PAGE_EXECUTE_READ, &protection)) {
             VirtualFree(memory, 0, MEM_RELEASE);
             g_last_error = "the trampoline could not be made executable";
@@ -200,6 +212,7 @@ bool install() noexcept {
         }
         FlushInstructionCache(GetCurrentProcess(), memory, 0x1000);
         g_trampoline = memory;
+        g_scaled_trampoline = memory + kScaledTrampolineOffset;
     }
     std::memcpy(g_saved.data(), reinterpret_cast<const void*>(target), kPatchSize);
     std::array<std::uint8_t, kPatchSize> patch{};
@@ -234,6 +247,10 @@ bool set_factor(float value) noexcept {
         return false;
     }
     if (!g_hook_enabled && !install()) return false;
+    float max_step{};
+    std::memcpy(&max_step, reinterpret_cast<const void*>(g_base + kMaxStep), sizeof(max_step));
+    if (!std::isfinite(max_step) || max_step <= 0.0f) max_step = 1.0f / 15.0f;
+    g_scaled_max_step.store(max_step * value, std::memory_order_release);
     g_factor.store(value, std::memory_order_release);
     return true;
 }
@@ -253,6 +270,7 @@ bool remove_hook() noexcept {
     if (g_hook_enabled) return false;
     if (g_trampoline) VirtualFree(g_trampoline, 0, MEM_RELEASE);
     g_trampoline = nullptr;
+    g_scaled_trampoline = nullptr;
     g_base = 0;
     return true;
 }

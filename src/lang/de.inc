@@ -679,5 +679,5 @@ TRANSLATION(GameSpeedRejected, "Das Spiel hat dieses Tempo nicht übernommen und
 TRANSLATION(GameSpeedRestored, "Spieltempo ausgeschaltet. Das vorherige Tempo wurde wiederhergestellt.")
 TRANSLATION(GameSpeedFastApplied, "Spieltempo übernommen. Über 1x beschleunigt der Trainer den Spieltimer.")
 TRANSLATION(GameSpeedFastFailed, "Tempi über 1x konnten nicht übernommen werden, daher wurde das Tempo auf 1x zurückgesetzt. Details stehen im Log.")
-TRANSLATION(GameSpeedHelp, "Unter 1x wird die Zeitlupe des Spiels verwendet. Über 1x beschleunigt der Trainer den Spieltimer, aber das Spiel begrenzt jeden Frame auf 1/15 s, daher ist das echte Tempo bei niedriger Bildrate geringer (etwa 2x bei 30 FPS). Über 1x können sich Physik, Animationen und Missionen seltsam verhalten.")
+TRANSLATION(GameSpeedHelp, "Unter 1x wird die Zeitlupe des Spiels verwendet. Über 1x beschleunigt der Trainer den Spieltimer. Unter 15 FPS läuft das Spiel bei jedem Tempo langsamer als in Echtzeit. Über 1x können sich Physik, Animationen und Missionen seltsam verhalten.")
 TRANSLATION(GameSpeedFastUnavailable, "Tempi über 1x sind nicht verfügbar, weil der Frame-Timer-Code des Spiels nicht zur unterstützten Version passt. Zeitlupe funktioniert weiterhin.")

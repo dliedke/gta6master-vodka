@@ -677,5 +677,5 @@ TRANSLATION(GameSpeedRejected, "Il gioco non ha accettato questa velocità e ha 
 TRANSLATION(GameSpeedRestored, "Velocità di gioco disattivata. È stata ripristinata la velocità precedente.")
 TRANSLATION(GameSpeedFastApplied, "Velocità di gioco applicata. Sopra 1x il trainer accelera il timer del gioco.")
 TRANSLATION(GameSpeedFastFailed, "Non è stato possibile applicare velocità sopra 1x, quindi la velocità è tornata a 1x. Il log contiene i dettagli.")
-TRANSLATION(GameSpeedHelp, "Sotto 1x si usa il rallentatore del gioco. Sopra 1x il trainer accelera il timer del gioco, ma il gioco limita ogni fotogramma a 1/15 s, quindi con pochi FPS la velocità reale è inferiore (circa 2x a 30 FPS). Sopra 1x fisica, animazioni e missioni possono comportarsi in modo strano.")
+TRANSLATION(GameSpeedHelp, "Sotto 1x si usa il rallentatore del gioco. Sopra 1x il trainer accelera il timer del gioco. Sotto 15 FPS il gioco va più lento del tempo reale a qualsiasi velocità. Sopra 1x fisica, animazioni e missioni possono comportarsi in modo strano.")
 TRANSLATION(GameSpeedFastUnavailable, "Le velocità sopra 1x non sono disponibili perché il codice del timer dei fotogrammi del gioco non corrisponde alla versione supportata. Il rallentatore funziona ancora.")

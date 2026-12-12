@@ -677,5 +677,5 @@ TRANSLATION(GameSpeedRejected, "O jogo não aceitou essa velocidade e salvou out
 TRANSLATION(GameSpeedRestored, "Velocidade do jogo desativada. A velocidade anterior foi restaurada.")
 TRANSLATION(GameSpeedFastApplied, "Velocidade do jogo aplicada. Acima de 1x o trainer acelera o relógio do jogo.")
 TRANSLATION(GameSpeedFastFailed, "Não foi possível aplicar velocidades acima de 1x, então a velocidade voltou para 1x. O log tem os detalhes.")
-TRANSLATION(GameSpeedHelp, "Abaixo de 1x é usada a câmera lenta do próprio jogo. Acima de 1x o trainer acelera o relógio do jogo, mas o jogo limita cada frame a 1/15 s, então com poucos FPS a velocidade real é menor (cerca de 2x a 30 FPS). Acima de 1x a física, as animações e as missões podem se comportar de forma estranha.")
+TRANSLATION(GameSpeedHelp, "Abaixo de 1x é usada a câmera lenta do próprio jogo. Acima de 1x o trainer acelera o relógio do jogo. Abaixo de 15 FPS o jogo fica mais lento que o tempo real em qualquer velocidade. Acima de 1x a física, as animações e as missões podem se comportar de forma estranha.")
 TRANSLATION(GameSpeedFastUnavailable, "Velocidades acima de 1x não estão disponíveis porque o código do relógio de frames do jogo não corresponde à versão suportada. A câmera lenta continua funcionando.")

@@ -677,5 +677,5 @@ TRANSLATION(GameSpeedRejected, "ゲームがこの速度を受け付けず別の
 TRANSLATION(GameSpeedRestored, "ゲーム速度をオフにし、以前の速度に戻しました。")
 TRANSLATION(GameSpeedFastApplied, "ゲーム速度を適用しました。1x を超える場合はトレーナーがゲームタイマーを加速します。")
 TRANSLATION(GameSpeedFastFailed, "1x を超える速度を適用できなかったため、速度を 1x に戻しました。詳細はログを参照してください。")
-TRANSLATION(GameSpeedHelp, "1x 未満ではゲーム自体のスローモーションを使います。1x を超えるとトレーナーがゲームタイマーを加速しますが、ゲームは 1 フレームを 1/15 秒に制限するため、フレームレートが低いと実際の速度は下がります（30 FPS で約 2x）。1x を超えると物理、アニメーション、ミッションがおかしくなることがあります。")
+TRANSLATION(GameSpeedHelp, "1x 未満ではゲーム自体のスローモーションを使います。1x を超えるとトレーナーがゲームタイマーを加速します。15 FPS 未満では、どの速度でもゲームは実時間より遅くなります。1x を超えると物理、アニメーション、ミッションがおかしくなることがあります。")
 TRANSLATION(GameSpeedFastUnavailable, "ゲームのフレームタイマーのコードが対応バージョンと一致しないため、1x を超える速度は使用できません。スローモーションは引き続き使えます。")

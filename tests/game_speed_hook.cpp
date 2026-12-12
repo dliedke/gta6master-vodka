@@ -114,23 +114,28 @@ int main() {
     CHECK(game_speed_hook::factor() == 2.0f);
     CHECK(code[0x40] == 0xFF && code[0x41] == 0x25);
 
-    // Game timers get the factor on every path; other timers keep their scale.
+    // Game timers get the factor on every path, and the step limit grows with it; other
+    // timers keep their scale and the game's limit.
     call = run(kGameTimer, 0);
     CHECK(call.path == 1 && call.timer == base + kGameTimer && call.delta == 0.02f && call.scale == 1.0f);
     call = run(kGameTimer, 1);
-    CHECK(call.path == 2 && call.scale == 1.0f && call.max_step == limit);
+    CHECK(call.path == 2 && call.scale == 1.0f && call.max_step == limit * 2.0f);
     reservation[kClampMode - kPageRva] = 1;
     call = run(kGameTimer, 1);
-    CHECK(call.path == 3 && call.scale == 1.0f && call.max_step == limit);
+    CHECK(call.path == 3 && call.scale == 1.0f && call.max_step == limit * 2.0f);
+    call = run(kCameraTimer, 1);
+    CHECK(call.path == 3 && call.timer == base + kCameraTimer && call.scale == 0.5f && call.max_step == limit);
     reservation[kClampMode - kPageRva] = 0;
     call = run(kCameraTimer, 1);
-    CHECK(call.path == 2 && call.timer == base + kCameraTimer && call.scale == 0.5f);
+    CHECK(call.path == 2 && call.timer == base + kCameraTimer && call.scale == 0.5f && call.max_step == limit);
 
     CHECK(game_speed_hook::set_factor(1.5f));
-    CHECK(run(kGameTimer, 1).scale == 0.75f);
+    call = run(kGameTimer, 1);
+    CHECK(call.scale == 0.75f && call.max_step == limit * 1.5f);
     CHECK(game_speed_hook::set_factor(1.0f));
     CHECK(game_speed_hook::factor() == 1.0f);
-    CHECK(run(kGameTimer, 1).scale == 0.5f);
+    call = run(kGameTimer, 1);
+    CHECK(call.scale == 0.5f && call.max_step == limit);
     CHECK(code[0x40] == 0xFF);  // 1x keeps the patch, only the factor changes
 
     // Unload restores the original code.

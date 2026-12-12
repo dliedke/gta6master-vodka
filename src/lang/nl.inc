@@ -677,5 +677,5 @@ TRANSLATION(GameSpeedRejected, "Het spel accepteerde deze snelheid niet en sloeg
 TRANSLATION(GameSpeedRestored, "Spelsnelheid uitgeschakeld. De vorige snelheid is hersteld.")
 TRANSLATION(GameSpeedFastApplied, "Spelsnelheid toegepast. Boven 1x versnelt de trainer de speltimer.")
 TRANSLATION(GameSpeedFastFailed, "Snelheden boven 1x konden niet worden toegepast, dus de snelheid is teruggezet naar 1x. Het log bevat de details.")
-TRANSLATION(GameSpeedHelp, "Onder 1x wordt de eigen slow motion van het spel gebruikt. Boven 1x versnelt de trainer de speltimer, maar het spel beperkt elk frame tot 1/15 s, dus bij een lage framerate is de echte snelheid lager (ongeveer 2x bij 30 FPS). Boven 1x kunnen fysica, animaties en missies zich vreemd gedragen.")
+TRANSLATION(GameSpeedHelp, "Onder 1x wordt de eigen slow motion van het spel gebruikt. Boven 1x versnelt de trainer de speltimer. Onder 15 FPS loopt het spel bij elke snelheid trager dan de echte tijd. Boven 1x kunnen fysica, animaties en missies zich vreemd gedragen.")
 TRANSLATION(GameSpeedFastUnavailable, "Snelheden boven 1x zijn niet beschikbaar omdat de frametimercode van het spel niet overeenkomt met de ondersteunde versie. Slow motion werkt nog steeds.")

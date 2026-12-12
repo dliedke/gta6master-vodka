@@ -4,7 +4,8 @@
 
 // Speeds above 1x. The game caps its own time scale at 1, so this patches the function that
 // advances the game's frame timers and multiplies the scale it passes to the game timers.
-// Camera and UI timers are left alone. MinHook cannot relocate this function (its third
+// The game limits each scaled step to 1/15 s, so for those timers the limit is raised by the
+// same factor. Camera and UI timers are left alone. MinHook cannot relocate this function (its third
 // instruction is VEX encoded), so the entry is patched directly with all other threads
 // suspended. The patch is installed the first time a factor above 1 is set and is removed
 // on unload.
