@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <initializer_list>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <vector>
 #include <thread>
@@ -548,22 +549,42 @@ private:
                    RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value != 0;
     }
 
-    // Taps Esc in the foreground window (the game). Held for a few frames because some games
-    // poll the keyboard instead of reading messages.
+    // Waits until the game has run `frames` script frames, but at least `min_ms` and at most
+    // `max_ms`. The runner turns keys into pad input that the game samples once per frame, so a
+    // fixed delay can end before the game has seen a key. Without the Native runtime (or when
+    // the script thread stalls) this falls back to the time limits.
+    static void wait_game_frames(int frames, DWORD min_ms, DWORD max_ms) {
+        const auto start = GetTickCount64();
+        int seen = 0;
+        while (seen < frames && GetTickCount64() - start < max_ms) {
+            auto done = std::make_shared<std::atomic<bool>>(false);
+            if (!native_invoker::queue([done] { done->store(true, std::memory_order_release); })) break;
+            while (!done->load(std::memory_order_acquire) && GetTickCount64() - start < max_ms) Sleep(5);
+            if (done->load(std::memory_order_acquire)) ++seen;
+        }
+        const auto elapsed = GetTickCount64() - start;
+        if (elapsed < min_ms) Sleep(static_cast<DWORD>(min_ms - elapsed));
+    }
+
+    // Taps Esc in the foreground window (the game). The key stays down until the game has run
+    // a few frames, and the caller waits again after the release, because the game reads the
+    // pad emulated by the runner on its own frame clock.
     static bool send_escape() {
         INPUT input{};
         input.type = INPUT_KEYBOARD;
         input.ki.wVk = VK_ESCAPE;
         input.ki.wScan = static_cast<WORD>(MapVirtualKeyW(VK_ESCAPE, MAPVK_VK_TO_VSC));
         if (SendInput(1, &input, sizeof(input)) != 1) return false;
-        Sleep(60);
+        wait_game_frames(3, 80, 400);
         input.ki.dwFlags = KEYEVENTF_KEYUP;
         SendInput(1, &input, sizeof(input));
         return true;
     }
 
-    // Presses Esc in the game so it opens its pause menu, then lets the game see it before the
-    // trainer takes focus. Returns true when Esc was sent.
+    // Presses Esc in the game so it opens its pause menu, then keeps the game in front until it
+    // has run a few frames after the release. If the trainer took focus earlier, the runner
+    // stopped passing input to the game before the pause menu opened. Returns true when Esc
+    // was sent.
     bool pause_game_before_menu(HWND game) {
         paused_by_menu_ = false;
         if (!auto_pause_enabled() || GetForegroundWindow() != game) return false;
@@ -571,7 +592,7 @@ private:
             gta6master_log::write("Auto-pause: could not send Esc to the game.");
             return false;
         }
-        Sleep(120);
+        wait_game_frames(6, 200, 800);
         paused_by_menu_ = true;
         gta6master_log::write("Auto-pause: sent Esc to the game before showing the menu.");
         return true;
