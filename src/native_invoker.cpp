@@ -3,6 +3,7 @@
 #include "process_memory.hpp"
 #include "game_features.hpp"
 #include "focus_lock.hpp"
+#include "game_speed_hook.hpp"
 #include "fault_guard.hpp"
 
 #include <Windows.h>
@@ -442,6 +443,9 @@ bool initialize() {
         return false;
     }
     focus_lock::prepare(image_base, g_runtime.text_start, g_runtime.text_end);
+    game_speed_hook::prepare(image_base, g_runtime.text_start, g_runtime.text_end);
+    gta6master_log::write(game_speed_hook::available() ? "Frame timer code verified; game speeds above 1x are available." :
+        "Frame timer code did not match; game speeds above 1x are unavailable.");
     g_ready.store(true, std::memory_order_release);
     set_status(L"Native runtime ready. " + std::to_wstring(handlers) + L" handlers.");
     return true;
@@ -462,6 +466,10 @@ bool shutdown() {
         set_status(L"The Focus hook could not be disabled. The DLL must remain loaded.");
         return false;
     }
+    if (!game_speed_hook::disable_hook()) {
+        set_status(L"The game speed hook could not be disabled. The DLL must remain loaded.");
+        return false;
+    }
     if (g_runtime.hook_installed) {
         const auto disabled = MH_DisableHook(reinterpret_cast<void*>(g_runtime.update_all));
         if (disabled != MH_OK) {
@@ -471,7 +479,8 @@ bool shutdown() {
         g_hook_active.store(false, std::memory_order_release);
         unsigned idle_samples = 0;
         while (idle_samples < 10) {
-            if (g_active_hook_calls.load(std::memory_order_acquire) == 0 && focus_lock::idle()) {
+            if (g_active_hook_calls.load(std::memory_order_acquire) == 0 && focus_lock::idle() &&
+                game_speed_hook::idle()) {
                 ++idle_samples;
             } else {
                 idle_samples = 0;
@@ -486,6 +495,10 @@ bool shutdown() {
         }
         if (!focus_lock::remove_hook()) {
             set_status(L"The Focus hook could not be removed. The DLL must remain loaded.");
+            return false;
+        }
+        if (!game_speed_hook::remove_hook()) {
+            set_status(L"The game speed hook could not be removed. The DLL must remain loaded.");
             return false;
         }
         g_runtime.hook_installed = false;

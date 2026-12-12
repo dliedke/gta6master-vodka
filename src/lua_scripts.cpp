@@ -1096,6 +1096,8 @@ constexpr TrainerOption kTrainerOptions[]{
         world_features::set_far_lights_disabled},
     {"random_peds_flee", game_features::random_peds_flee_available, game_features::random_peds_flee_enabled,
         game_features::set_random_peds_flee_enabled},
+    {"game_speed", world_features::time_scale_available, world_features::time_scale_enabled,
+        world_features::set_time_scale_enabled},
     world_density<WorldDensity::Traffic>("traffic_density"),
     world_density<WorldDensity::Pedestrians>("pedestrian_density"),
     world_density<WorldDensity::AmbientPedestrians>("ambient_density"),
@@ -1422,9 +1424,13 @@ constexpr TrainerAction kTrainerActions[]{
     {"set_clock_speed", "multiplier 0.1-30", WF::clock_speed_available, [](ActionArgs& a) {
         const auto speed = a.real("multiplier", 0.1, 30); return !a.failed() && WF::set_clock_speed(speed); }},
     SIMPLE("restore_clock_speed", WF::clock_speed_available, WF::restore_clock_speed()),
-    {"set_time_scale", "scale 0.1-1", WF::time_scale_available, [](ActionArgs& a) {
-        const auto scale = a.real("scale", 0.1, 1); return !a.failed() && WF::set_time_scale(scale); }},
-    SIMPLE("restore_time_scale", WF::time_scale_available, WF::restore_time_scale()),
+    {"set_time_scale", "scale 0.1-2 (sets the game speed and turns game_speed on)", WF::time_scale_available,
+        [](ActionArgs& a) {
+            const auto scale = a.real("scale", WF::kMinTimeScale, WF::kMaxTimeScale);
+            if (a.failed()) return false;
+            WF::set_time_scale_target(static_cast<float>(scale));
+            return WF::set_time_scale_enabled(true); }},
+    SIMPLE("restore_time_scale", WF::time_scale_available, WF::set_time_scale_enabled(false)),
     {"set_traffic_density", "multiplier 0-3 (used while traffic_density is on)",
         [] { return WF::world_density_available(WorldDensity::Traffic); }, [](ActionArgs& a) {
             const auto value = a.real("multiplier", 0, 3);

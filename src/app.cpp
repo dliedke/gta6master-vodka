@@ -78,7 +78,7 @@ enum class Option {
     AutoRepair, InfiniteFuel, AutoUpright, VehicleNoGravity, VehicleInvisible, BulletproofTyres,
     VehicleInvincible, Nitro, InfiniteAmmoAllWeapons, KeepWeaponsOnDeath, AutoRefillAmmo,
     InfiniteAmmoClip, InfiniteAmmo, AutoWaypoint, FollowSystemClock, ClockPause, RandomPedsFlee,
-    NoRandomPolice, NoRandomTrains, NoRandomBoats, PauseGame, Blackout, Count
+    NoRandomPolice, NoRandomTrains, NoRandomBoats, PauseGame, Blackout, GameSpeed, Count
 };
 
 struct OptionSpec {
@@ -211,6 +211,8 @@ constexpr OptionSpec option_specs[]{
         [] { return wf::game_paused(); }, [](bool value) { return wf::set_game_paused(value); }},
     {Option::Blackout, "blackout", Text::Blackout, [] { return wf::far_lights_available(); },
         [] { return wf::far_lights_disabled(); }, [](bool value) { return wf::set_far_lights_disabled(value); }},
+    {Option::GameSpeed, "game_speed", Text::GameSpeedEnabled, [] { return wf::time_scale_available(); },
+        [] { return wf::time_scale_enabled(); }, [](bool value) { return wf::set_time_scale_enabled(value); }},
 };
 
 #undef TRAINER_TOGGLE
@@ -479,6 +481,8 @@ public:
             }
             // Infinite Focus switched by a Lua script: the hook belongs to this thread.
             if (!focus_lock::apply_request()) game_features::report_status(Text::InfiniteFocusFailed);
+            // Game speeds above 1x: the frame timer hook also belongs to this thread.
+            if (!world_features::sync_time_scale_hook()) game_features::report_status(Text::GameSpeedFastFailed);
             apply_autostart();
             const auto foreground = GetForegroundWindow();
             const bool menu_primary = (GetAsyncKeyState(menu_hotkey_primary_) & 0x8000) != 0;
@@ -609,6 +613,11 @@ private:
         if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"VehicleSpeedometerOverlay",
                 RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS)
             overlay_enabled_ = value != 0;
+        value = 0;
+        size = sizeof(value);
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"GameSpeed",
+                RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value >= 10 && value <= 200)
+            world_features::set_time_scale_target(static_cast<float>(value) / 100.0f);
 
         const auto load_hotkey = [](const wchar_t* name, UINT fallback) {
             DWORD stored{};
@@ -647,6 +656,11 @@ private:
         RegCloseKey(key);
         if (result != ERROR_SUCCESS)
             gta6master_log::write("Could not save preference " + utf8(name) + ".");
+    }
+
+    // Stored as a percentage (10-200) so the registry value is easy to read.
+    void save_game_speed() {
+        save_preference(L"GameSpeed", static_cast<DWORD>(std::lround(world_features::time_scale_target() * 100.0f)));
     }
 
     void load_favorites() {
@@ -1049,12 +1063,20 @@ private:
         if (ImGui::Button(text(Text::RestoreClockSpeed))) world_features::restore_clock_speed();
         ImGui::EndDisabled();
         ImGui::SeparatorText(text(Text::TimeScale));
-        ImGui::SliderFloat(text(Text::TimeScale), &time_scale_, 0.1f, 1.0f, "%.2fx");
-        ImGui::BeginDisabled(!world_features::time_scale_available());
-        if (ImGui::Button(text(Text::ApplyTimeScale))) world_features::set_time_scale(time_scale_);
+        option_checkbox(Option::GameSpeed);
+        // The slider changes the speed live while the switch is on; Ctrl+click to type a value.
+        float game_speed = world_features::time_scale_target();
+        if (ImGui::SliderFloat(text(Text::GameSpeedMultiplier), &game_speed, world_features::kMinTimeScale,
+                world_features::time_scale_max(), "%.2fx", ImGuiSliderFlags_AlwaysClamp))
+            world_features::set_time_scale_target(game_speed);
+        if (ImGui::IsItemDeactivatedAfterEdit()) save_game_speed();
         ImGui::SameLine();
-        if (ImGui::Button(text(Text::RestoreTimeScale))) world_features::restore_time_scale();
-        ImGui::EndDisabled();
+        if (ImGui::Button(text(Text::GameSpeedNormal))) {
+            world_features::set_time_scale_target(1.0f);
+            save_game_speed();
+        }
+        ImGui::TextWrapped("%s", text(!native_invoker::ready() || world_features::time_scale_max() > 1.0f ?
+            Text::GameSpeedHelp : Text::GameSpeedFastUnavailable));
         ImGui::SeparatorText(text(Text::WorldDensitySection));
         ImGui::SliderFloat(text(Text::TrafficDensity), &traffic_density_, 0.0f, 3.0f, "%.1f");
         world_features::set_world_density_multiplier(world_features::WorldDensity::Traffic, traffic_density_);
@@ -1965,7 +1987,6 @@ private:
         Text::ClockPresetNoon, Text::ClockPresetAfternoon, Text::ClockPresetDusk, Text::ClockPresetMidnight};
     float wind_direction_{};
     float clock_speed_{1.0f};
-    float time_scale_{1.0f};
     float world_area_radius_{30.0f};
     float teleport_step_{5.0f};
     float coordinate_x_{};

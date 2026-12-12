@@ -36,7 +36,7 @@ Injectez dans `vodka.exe`, pas dans `vodka-launcher.exe`. Tant que le menu est o
 | Véhicule | Apparition parmi 329 modèles, réparation et réparation automatique, boost, nitro, pneus pare-balles, carburant infini, portes, phares, extras, compteur de vitesse en surimpression |
 | Armes | Obtenir et équiper des armes, collections d’armes, recharge et munitions infinies |
 | Carte | Téléportation au point de passage et automatique, lieux enregistrés, coordonnées, annulation de téléportation |
-| Monde | Heure et météo, ralenti, densité de la circulation et des piétons, panne de courant, actions sur la zone proche |
+| Monde | Heure et météo, vitesse du jeu (0.1x-2x), densité de la circulation et des piétons, panne de courant, actions sur la zone proche |
 | Scripts | Vos propres onglets et automatisations Lua |
 | Paramètres | Langue, touches du menu et touche du point de passage |
 

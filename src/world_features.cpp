@@ -1,4 +1,5 @@
 #include "world_features.hpp"
+#include "game_speed_hook.hpp"
 
 #include "game_features.hpp"
 #include "logger.hpp"
@@ -11,7 +12,9 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstdio>
 #include <mutex>
+#include <string>
 
 namespace world_features {
 namespace {
@@ -46,7 +49,10 @@ constexpr std::uint64_t kSetScenarioPedDensity = 0x5E3FC76785AA9EBC;
 constexpr std::uint64_t kSetAmbientPedDensity = 0x1DF591DA54F2AAC0;
 
 // Globals read by the verified Scarlett clock/weather workers.
+// SET_TIME_SCALE stores the script request in one of six request slots; every frame the game
+// writes min(slots, 1.0) to the effective scale that the frame timer uses.
 constexpr std::uintptr_t kTimeScaleRequestRva = 0x06DD88F4;
+constexpr std::uintptr_t kTimeScaleEffectiveRva = 0x06DF5B80;
 constexpr std::uintptr_t kWeatherCountRva = 0x0AB45E80;
 constexpr std::uintptr_t kWeatherTableRva = 0x0AB45EB8;
 constexpr std::uintptr_t kWeatherFrozenRva = 0x0AB461D0;
@@ -65,6 +71,11 @@ std::atomic<bool> g_clock_pause_requested{};
 std::uint64_t g_world_tick{};
 std::uint64_t g_time_scale_next_tick{};
 unsigned int g_time_scale_failures{};
+std::atomic<bool> g_time_scale_requested{};
+std::atomic<float> g_time_scale_target{0.5f};
+// A new target is logged and reported once the slider has stopped moving for a moment.
+std::optional<ULONGLONG> g_time_scale_report_after;
+std::optional<float> g_time_scale_reported_request;
 std::optional<std::int32_t> g_original_clock_interval;
 std::optional<std::int32_t> g_applied_clock_interval;
 std::optional<WeatherState> g_original_weather;
@@ -166,71 +177,133 @@ bool read_time_scale(float& value) noexcept {
     return base && read_value(base + kTimeScaleRequestRva, value) && std::isfinite(value) && value > 0.0f;
 }
 
+bool read_effective_time_scale(float& value) noexcept {
+    const auto base = native_invoker::game_image_base();
+    return base && read_value(base + kTimeScaleEffectiveRva, value) && std::isfinite(value) && value > 0.0f;
+}
+
+std::string format_scale(float value) {
+    char buffer[32]{};
+    std::snprintf(buffer, sizeof(buffer), "%.3f", value);
+    return buffer;
+}
+
+void release_time_scale() noexcept {
+    g_original_time_scale.reset();
+    g_applied_time_scale.reset();
+    g_time_scale_next_tick = 0;
+    g_time_scale_failures = 0;
+    g_time_scale_report_after.reset();
+    g_time_scale_reported_request.reset();
+}
+
+// Restores the value the game had before the first override, but only while the game still
+// holds the value this feature applied. Always releases ownership.
+bool restore_time_scale_if_owned() noexcept {
+    if (!g_original_time_scale || !g_applied_time_scale) {
+        release_time_scale();
+        return true;
+    }
+    const auto original = *g_original_time_scale;
+    const auto applied = *g_applied_time_scale;
+    release_time_scale();
+
+    float current{};
+    if (!read_time_scale(current)) return false;
+    if (!time_scale_matches(current, applied)) {
+        gta6master_log::write("Game speed was changed by the game (" + format_scale(current) +
+            "); its value was kept instead of restoring " + format_scale(original) + ".");
+        return true;
+    }
+    native_invoker::invoke<void>(kSetTimeScale, original);
+    return read_time_scale(current) && time_scale_matches(current, original);
+}
+
+void stop_time_scale(Text status) noexcept {
+    g_time_scale_requested.store(false, std::memory_order_release);
+    restore_time_scale_if_owned();
+    game_features::report_status(status);
+}
+
 void tick_time_scale() noexcept {
     ++g_world_tick;
-    if (!g_original_time_scale || !g_applied_time_scale || g_world_tick < g_time_scale_next_tick) return;
+    if (!g_time_scale_requested.load(std::memory_order_acquire)) {
+        if (!g_original_time_scale) return;
+        const bool restored = restore_time_scale_if_owned();
+        gta6master_log::write(restored ? "Game speed turned off; the previous value was restored when still owned." :
+            "Game speed turned off, but restoring the previous value could not be confirmed.");
+        game_features::report_status(restored ? Text::GameSpeedRestored : Text::ActionFailed);
+        return;
+    }
+    if (!time_scale_available()) return;
+
+    // Above 1 the game time scale stays at 1; the menu thread applies the rest through the hook.
+    const auto requested = std::clamp(g_time_scale_target.load(std::memory_order_acquire), kMinTimeScale, time_scale_max());
+    const auto target = std::min(requested, kMaxNativeTimeScale);
+    const bool target_changed = !g_applied_time_scale || !time_scale_matches(*g_applied_time_scale, target);
+    const auto now = GetTickCount64();
+    if (!g_time_scale_reported_request || !time_scale_matches(*g_time_scale_reported_request, requested)) {
+        g_time_scale_reported_request = requested;
+        g_time_scale_report_after = now + 500;
+    }
+    if (g_time_scale_report_after && now >= *g_time_scale_report_after && !target_changed) {
+        g_time_scale_report_after.reset();
+        float effective{};
+        const bool effective_read = read_effective_time_scale(effective);
+        gta6master_log::write("Game speed set to " + format_scale(requested) + "x (game time scale " +
+            format_scale(target) + "x, original " + format_scale(g_original_time_scale.value_or(0.0f)) +
+            "x; frame timer factor " + format_scale(std::max(requested, 1.0f)) + "x); effective time scale " +
+            (effective_read ? format_scale(effective) + "x." : "could not be read."));
+        if (effective_read && effective + 0.004f < target)
+            gta6master_log::write("Another game system holds a slower speed, so the game uses that one.");
+        game_features::report_status(requested > kMaxNativeTimeScale ? Text::GameSpeedFastApplied : Text::TimeScaleApplied);
+    }
+    if (!target_changed && g_world_tick < g_time_scale_next_tick) return;
     g_time_scale_next_tick = g_world_tick + 30;
 
     const auto fail = [] {
         if (++g_time_scale_failures < 64) return;
-        g_original_time_scale.reset();
-        g_applied_time_scale.reset();
-        g_time_scale_next_tick = 0;
-        g_time_scale_failures = 0;
-        gta6master_log::write("Time-scale hold stopped after 64 consecutive readback failures.");
+        gta6master_log::write("Game speed turned off after 64 consecutive readback failures.");
+        stop_time_scale(Text::ActionFailed);
     };
-
-    if (!time_scale_available()) {
-        fail();
-        return;
-    }
 
     float current{};
     if (!read_time_scale(current)) {
         fail();
         return;
     }
-    if (time_scale_matches(current, *g_applied_time_scale)) {
+    if (!target_changed && time_scale_matches(current, target)) {
         g_time_scale_failures = 0;
         return;
     }
 
-    native_invoker::invoke<void>(kSetTimeScale, *g_applied_time_scale);
-    if (!read_time_scale(current) || !time_scale_matches(current, *g_applied_time_scale)) {
+    // A value above 1 is a leftover (the game ignores it), so restore normal speed instead.
+    if (!g_original_time_scale) g_original_time_scale = std::min(current, 1.0f);
+    native_invoker::invoke<void>(kSetTimeScale, target);
+    float stored{};
+    if (!read_time_scale(stored)) {
         fail();
         return;
     }
+    if (!time_scale_matches(stored, target)) {
+        if (!target_changed) {
+            fail();
+            return;
+        }
+        // The game's worker clamps the request: it stored a different value than asked for.
+        gta6master_log::write("Game speed request was not accepted by the game: requested " + format_scale(target) +
+            "x, stored " + format_scale(stored) + "x. Game speed turned off.");
+        g_applied_time_scale = stored;
+        stop_time_scale(Text::GameSpeedRejected);
+        return;
+    }
     g_time_scale_failures = 0;
+    if (target_changed) {
+        g_applied_time_scale = target;
+        return;
+    }
     g_time_scale_next_tick = g_world_tick + 300;
-    gta6master_log::write("Time-scale re-applied after the game changed its value.");
-}
-
-bool restore_time_scale_if_owned() noexcept {
-    if (!g_original_time_scale || !g_applied_time_scale) {
-        g_original_time_scale.reset();
-        g_applied_time_scale.reset();
-        g_time_scale_next_tick = 0;
-        g_time_scale_failures = 0;
-        return true;
-    }
-
-    float current{};
-    if (!read_time_scale(current)) return false;
-    if (!time_scale_matches(current, *g_applied_time_scale)) {
-        g_original_time_scale.reset();
-        g_applied_time_scale.reset();
-        g_time_scale_next_tick = 0;
-        g_time_scale_failures = 0;
-        return true;
-    }
-
-    native_invoker::invoke<void>(kSetTimeScale, *g_original_time_scale);
-    if (!read_time_scale(current) || !time_scale_matches(current, *g_original_time_scale)) return false;
-    g_original_time_scale.reset();
-    g_applied_time_scale.reset();
-    g_time_scale_next_tick = 0;
-    g_time_scale_failures = 0;
-    return true;
+    gta6master_log::write("Game speed re-applied after the game changed its value to " + format_scale(current) + "x.");
 }
 
 bool restore_clock_pause_if_owned() noexcept {
@@ -584,50 +657,49 @@ bool restore_clock_speed() {
     });
 }
 
-bool set_time_scale(float scale) {
-    if (!time_scale_available() || !std::isfinite(scale) || scale < 0.1f || scale > 1.0f) return false;
-    return game_features::queue_action(Text::ActionQueued, [scale] {
-        float current{};
-        if (!read_time_scale(current)) return Text::ActionFailed;
-        if (g_applied_time_scale && !time_scale_matches(current, *g_applied_time_scale)) {
-            g_original_time_scale.reset();
-            g_applied_time_scale.reset();
-            g_time_scale_next_tick = 0;
-            g_time_scale_failures = 0;
-            return Text::TimeScaleChangedByGame;
-        }
-        if (!g_original_time_scale) g_original_time_scale = current;
-        native_invoker::invoke<void>(kSetTimeScale, scale);
-        if (!read_time_scale(current) || !time_scale_matches(current, scale)) {
-            native_invoker::invoke<void>(kSetTimeScale, *g_original_time_scale);
-            g_original_time_scale.reset();
-            g_applied_time_scale.reset();
-            g_time_scale_next_tick = 0;
-            g_time_scale_failures = 0;
-            return Text::ActionFailed;
-        }
-        g_applied_time_scale = scale;
-        g_time_scale_next_tick = g_world_tick + 30;
-        g_time_scale_failures = 0;
-        return Text::TimeScaleApplied;
-    });
+bool time_scale_enabled() noexcept {
+    return g_time_scale_requested.load(std::memory_order_acquire);
 }
 
-bool restore_time_scale() {
-    if (!time_scale_available()) return false;
-    return game_features::queue_action(Text::ActionQueued, [] {
-        if (!g_original_time_scale) return Text::ModifiersRestored;
-        float current{};
-        if (!read_time_scale(current)) return Text::ActionFailed;
-        if (g_applied_time_scale && !time_scale_matches(current, *g_applied_time_scale)) {
-            g_original_time_scale.reset();
-            g_applied_time_scale.reset();
-            g_time_scale_next_tick = 0;
-            g_time_scale_failures = 0;
-            return Text::TimeScaleChangedByGame;
-        }
-        return restore_time_scale_if_owned() ? Text::ModifiersRestored : Text::ActionFailed;
-    });
+bool set_time_scale_enabled(bool enabled) noexcept {
+    if (enabled && !time_scale_available()) return false;
+    const bool previous = g_time_scale_requested.exchange(enabled, std::memory_order_acq_rel);
+    if (previous != enabled)
+        gta6master_log::write(std::string("Game speed ") + (enabled ? "requested at " +
+            format_scale(time_scale_target()) + "x." : "switch turned off."));
+    return true;
+}
+
+float time_scale_target() noexcept {
+    return g_time_scale_target.load(std::memory_order_acquire);
+}
+
+void set_time_scale_target(float scale) noexcept {
+    if (!std::isfinite(scale)) return;
+    // Clamped to the hook's limit at use, so a saved speed above 1 survives until the hook is ready.
+    g_time_scale_target.store(std::clamp(scale, kMinTimeScale, kMaxTimeScale), std::memory_order_release);
+}
+
+float time_scale_max() noexcept {
+    return native_invoker::ready() && game_speed_hook::available() ? kMaxTimeScale : kMaxNativeTimeScale;
+}
+
+bool sync_time_scale_hook() noexcept {
+    float factor = 1.0f;
+    if (time_scale_enabled() && native_invoker::ready() && game_speed_hook::available())
+        factor = std::clamp(time_scale_target(), 1.0f, kMaxTimeScale);
+    const auto previous = game_speed_hook::factor();
+    if (factor == previous) return true;
+    if (game_speed_hook::set_factor(factor)) {
+        if ((previous > 1.0f) != (factor > 1.0f))
+            gta6master_log::write(factor > 1.0f ? "Frame timer hook active for game speeds above 1x." :
+                "Frame timer hook back at 1x.");
+        return true;
+    }
+    gta6master_log::write(std::string("The frame timer hook could not be installed (") + game_speed_hook::last_error() +
+        "); game speed reset to 1x.");
+    set_time_scale_target(1.0f);
+    return false;
 }
 
 bool set_weather(std::uint32_t hash) {
@@ -847,6 +919,7 @@ void restore_temporary_settings() {
     restore_clock_pause_if_owned();
     g_clock_pause_requested.store(false, std::memory_order_release);
     restore_clock_speed_if_owned();
+    g_time_scale_requested.store(false, std::memory_order_release);
     restore_time_scale_if_owned();
     if (g_original_weather) {
         const auto& original = *g_original_weather;

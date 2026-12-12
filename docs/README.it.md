@@ -36,7 +36,7 @@ Inietta in `vodka.exe`, non in `vodka-launcher.exe`. Mentre il menu è aperto, i
 | Veicolo | Generazione tra 329 modelli, riparazione e riparazione automatica, boost, nitro, gomme antiproiettile, carburante infinito, portiere, luci, extra, tachimetro in sovrimpressione |
 | Armi | Ottieni ed equipaggia armi, collezioni di armi, ricarica e munizioni infinite |
 | Mappa | Teletrasporto al waypoint e automatico, posizioni salvate, coordinate, annulla teletrasporto |
-| Mondo | Ora e meteo, rallentatore, densità di traffico e pedoni, blackout, azioni nella zona vicina |
+| Mondo | Ora e meteo, velocità di gioco (0.1x-2x), densità di traffico e pedoni, blackout, azioni nella zona vicina |
 | Script | Le tue schede e automazioni Lua |
 | Impostazioni | Lingua, tasti del menu e tasto del waypoint |
 

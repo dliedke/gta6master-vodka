@@ -24,6 +24,24 @@ bool clock_pause_available() noexcept;
 bool clock_pause_enabled() noexcept;
 bool clock_speed_available() noexcept;
 bool time_scale_available() noexcept;
+// Game speed (SET_TIME_SCALE). The menu slider and Lua set the target at any time; while the
+// switch is on, the script-thread tick applies it, verifies it by readback and re-applies it
+// when the game changes it. Turning it off restores the value the game had before.
+inline constexpr float kMinTimeScale = 0.1f;
+// The game takes the minimum of its time-scale requests and caps the result at 1.0, so
+// SET_TIME_SCALE only covers slow motion. Above 1 the game time scale stays at 1 and
+// game_speed_hook multiplies the scale of the game timers instead.
+inline constexpr float kMaxNativeTimeScale = 1.0f;
+inline constexpr float kMaxTimeScale = 2.0f;
+[[nodiscard]] bool time_scale_enabled() noexcept;
+// The slider's upper limit: 2 when game_speed_hook is available, otherwise 1.
+[[nodiscard]] float time_scale_max() noexcept;
+// Menu thread, every loop iteration: sets the game_speed_hook factor from the switch and the
+// target. Returns false when a speed above 1 could not be applied (the target is reset to 1).
+bool sync_time_scale_hook() noexcept;
+bool set_time_scale_enabled(bool enabled) noexcept;
+[[nodiscard]] float time_scale_target() noexcept;
+void set_time_scale_target(float scale) noexcept;
 bool weather_available() noexcept;
 void refresh();
 std::optional<WorldState> state();
@@ -36,8 +54,6 @@ bool set_clock_paused(bool paused);
 bool set_clock_speed(float multiplier);
 bool restore_clock_speed();
 void tick();
-bool set_time_scale(float scale);
-bool restore_time_scale();
 bool set_weather(std::uint32_t hash);
 bool restore_weather();
 [[nodiscard]] bool weather_hold_available() noexcept;
