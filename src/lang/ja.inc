@@ -671,7 +671,7 @@ TRANSLATION(UpdateFailed, "更新をインストールできませんでした�
 TRANSLATION(UpdateInstalled, "バージョン {} に更新しました。")
 TRANSLATION(UpdateRestartFailed, "バージョン {} をインストールしましたが、ローダーを再起動できませんでした。gta6master.exe をもう一度起動してください。")
 TRANSLATION(GameSpeedEnabled, "ゲーム速度を変更")
-TRANSLATION(GameSpeedMultiplier, "速度###game_speed_multiplier")
+TRANSLATION(GameSpeedMultiplier, "ゲーム速度###game_speed_multiplier")
 TRANSLATION(GameSpeedNormal, "標準###game_speed_normal")
 TRANSLATION(GameSpeedRejected, "ゲームがこの速度を受け付けず別の値を保存したため、ゲーム速度をオフにしました。詳細はログを確認してください。")
 TRANSLATION(GameSpeedRestored, "ゲーム速度をオフにし、以前の速度に戻しました。")

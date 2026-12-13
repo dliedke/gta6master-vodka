@@ -102,6 +102,29 @@ Handler find_handler(std::uint64_t hash) noexcept;
 // Runs a handler under fault_guard: a Native fed a stale or half-built entity (a pool slot being
 // created or freed) faults inside the game; this turns that into a failed call, not a crash.
 bool call_guarded(Handler handler, CallContext* context, std::uint64_t hash) noexcept;
+// Hardware exception code of this thread's most recent guarded Native call, or 0 if it returned.
+[[nodiscard]] std::uint32_t last_call_fault() noexcept;
+
+// Natives that create script-owned entities (CREATE_PED) register the entity with the game's
+// active script thread, read from the TLS block at +0x1478. The UpdateAll hook runs between
+// scripts, where that slot is null, so those Natives fault. This scope does what the game's
+// own call path at RVA 0x3DE2041 does: save the slot, point it at a running script thread for
+// the scope, and restore it. Use it only inside queued callbacks (the game script thread).
+class ScriptThreadScope {
+public:
+    ScriptThreadScope() noexcept;
+    ~ScriptThreadScope();
+    ScriptThreadScope(const ScriptThreadScope&) = delete;
+    ScriptThreadScope& operator=(const ScriptThreadScope&) = delete;
+    // False when no registered script thread passed validation; the slot is unchanged then.
+    [[nodiscard]] bool active() const noexcept { return slot_ != nullptr; }
+    [[nodiscard]] std::uint32_t thread_id() const noexcept { return thread_id_; }
+
+private:
+    std::uintptr_t* slot_{};
+    std::uintptr_t previous_{};
+    std::uint32_t thread_id_{};
+};
 
 bool initialize();
 bool shutdown();

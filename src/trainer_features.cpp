@@ -11,6 +11,7 @@
 #include <atomic>
 #include <charconv>
 #include <cmath>
+#include <cstdio>
 #include <limits>
 #include <optional>
 #include <string>
@@ -89,6 +90,9 @@ struct PedSpawnWork {
 } ped_spawn_work;
 std::vector<Ped> spawned_peds;
 std::atomic<bool> ped_spawn_pending_state{};
+// Set when CREATE_PED faulted inside the game. The handler stopped part-way, so the Ped pool or
+// model state may be inconsistent; further creation attempts stay blocked for this session.
+std::atomic<bool> ped_spawn_faulted_state{};
 std::atomic<std::size_t> spawned_ped_count_state{};
 constexpr std::size_t max_spawned_peds = 8;
 std::atomic<float> noclip_speed{10.0f};
@@ -559,6 +563,7 @@ void release_ped_spawn_model() noexcept {
     ped_spawn_pending_state.store(false, std::memory_order_release);
 }
 Text begin_ped_spawn(std::uint64_t model, Ped ped) {
+    if (ped_spawn_faulted_state.load(std::memory_order_acquire)) return Text::PedSpawnFaulted;
     if (ped_spawn_pending_state.load(std::memory_order_acquire) || ped_spawn_work.active)
         return Text::PedSpawnBusy;
     spawned_peds.erase(std::remove_if(spawned_peds.begin(), spawned_peds.end(),
@@ -584,6 +589,8 @@ void remove_tracked_peds() noexcept {
     std::vector<Ped> remaining;
     remaining.reserve(spawned_peds.size());
     std::size_t removed{};
+    // The Peds belong to the script thread that created them; delete them from a script context.
+    native_invoker::ScriptThreadScope script;
     for (const auto ped : spawned_peds) {
         if (!invoke<bool>(exists, ped)) {
             ++removed;
@@ -616,8 +623,38 @@ void ped_spawn_tick() {
     if (!invoke<bool>(model_loaded, static_cast<std::uint64_t>(ped_spawn_work.model))) return;
 
     const auto model = ped_spawn_work.model;
-    const auto ped = invoke<Ped>(create_ped, static_cast<std::uint64_t>(model),
-        ped_spawn_work.position, ped_spawn_work.heading);
+    {
+        char details[192];
+        std::snprintf(details, sizeof(details),
+            "Submitting CREATE_PED. model=0x%016llX position=(%.2f, %.2f, %.2f) heading=%.2f",
+            static_cast<unsigned long long>(model), ped_spawn_work.position.x,
+            ped_spawn_work.position.y, ped_spawn_work.position.z, ped_spawn_work.heading);
+        gta6master_log::write(details);
+    }
+    Ped ped{};
+    std::uint32_t create_fault{};
+    {
+        // CREATE_PED registers the Ped with the active script thread; outside one it faults.
+        native_invoker::ScriptThreadScope script;
+        if (!script.active()) {
+            release_ped_spawn_model();
+            game_features::report_status(Text::PedSpawnNoScriptThread);
+            return;
+        }
+        gta6master_log::write("CREATE_PED runs as script thread " + std::to_string(script.thread_id()) + ".");
+        ped = invoke<Ped>(create_ped, static_cast<std::uint64_t>(model),
+            ped_spawn_work.position, ped_spawn_work.heading);
+        create_fault = native_invoker::last_call_fault();
+    }
+    if (create_fault) {
+        ped_spawn_faulted_state.store(true, std::memory_order_release);
+        ped_spawn_work = {};
+        ped_spawn_pending_state.store(false, std::memory_order_release);
+        gta6master_log::write("CREATE_PED faulted inside the game. The model was not released, "
+            "and person spawning is blocked until the trainer is injected into a restarted game.");
+        game_features::report_status(Text::PedSpawnFaulted);
+        return;
+    }
     release_ped_spawn_model();
     if (!ped.IsValid() || !invoke<bool>(exists, ped)) {
         game_features::report_status(Text::PedSpawnUnconfirmed);
@@ -625,7 +662,10 @@ void ped_spawn_tick() {
         return;
     }
     if (!invoke<bool>(is_entity_a_ped, ped)) {
-        invoke<void>(delete_entity, ped);
+        {
+            native_invoker::ScriptThreadScope script;
+            invoke<void>(delete_entity, ped);
+        }
         gta6master_log::write("CREATE_PED returned an entity that failed the Ped-type check. model=" +
             std::to_string(model) + ", deleted=" +
             (invoke<bool>(exists, ped) ? "not confirmed" : "yes"));
@@ -801,6 +841,9 @@ bool ped_spawn_available() noexcept {
     return handlers({player, exists, coordinates, heading_get, model_is_ped, model_request,
         model_loaded, model_release, create_ped, delete_entity, is_entity_a_ped});
 }
+bool ped_spawn_blocked() noexcept {
+    return ped_spawn_faulted_state.load(std::memory_order_acquire);
+}
 bool ped_spawn_pending() noexcept {
     return ped_spawn_pending_state.load(std::memory_order_acquire);
 }
@@ -813,6 +856,10 @@ bool spawn_ped(std::string_view model_key_hex) {
         game_features::report_status(Text::PedSpawnInvalidModelKey);
         return false;
     }
+    if (ped_spawn_blocked()) {
+        game_features::report_status(Text::PedSpawnFaulted);
+        return false;
+    }
     if (!ped_spawn_available() || ped_spawn_pending()) return false;
     return game_features::queue_action(Text::ActionQueued, [model] {
         const auto ped = invoke<Ped>(player, 0);
@@ -823,6 +870,10 @@ bool spawn_player_clone_available() noexcept {
     return ped_spawn_available() && handlers({model_get});
 }
 bool spawn_player_clone() {
+    if (ped_spawn_blocked()) {
+        game_features::report_status(Text::PedSpawnFaulted);
+        return false;
+    }
     if (!spawn_player_clone_available() || ped_spawn_pending()) return false;
     return game_features::queue_action(Text::ActionQueued, [] {
         const auto ped = invoke<Ped>(player, 0);

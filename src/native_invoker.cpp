@@ -53,6 +53,7 @@ struct RuntimeState {
     std::uint32_t tls_holder_offset{};
     std::uint32_t* thread_hash_count{};
     void** thread_hash_table{};
+    std::uintptr_t image_base{};
     std::uintptr_t text_start{};
     std::uintptr_t text_end{};
     UpdateAllFunction original_update_all{};
@@ -446,6 +447,8 @@ bool initialize() {
     game_speed_hook::prepare(image_base, g_runtime.text_start, g_runtime.text_end);
     gta6master_log::write(game_speed_hook::available() ? "Frame timer code verified; game speeds above 1x are available." :
         "Frame timer code did not match; game speeds above 1x are unavailable.");
+    g_runtime.image_base = image_base;
+    gta6master_log::set_game_image(image_base, kGameImageSize);
     g_ready.store(true, std::memory_order_release);
     set_status(L"Native runtime ready. " + std::to_wstring(handlers) + L" handlers.");
     return true;
@@ -565,13 +568,137 @@ void log_native_fault(std::uint64_t hash, std::uint32_t code) {
 }
 } // namespace
 
+namespace {
+thread_local std::uint32_t t_last_call_fault{};
+} // namespace
+
 bool call_guarded(Handler handler, CallContext* context, std::uint64_t hash) noexcept {
     struct Call { Handler handler; CallContext* context; } call{handler, context};
     std::uint32_t code{};
+    t_last_call_fault = 0;
     if (fault_guard::run([](void* p) { auto* c = static_cast<Call*>(p); c->handler(c->context); },
             &call, &code)) return true;
+    t_last_call_fault = code ? code : 0xFFFFFFFFu;
     log_native_fault(hash, code);
     return false;
+}
+
+std::uint32_t last_call_fault() noexcept { return t_last_call_fault; }
+
+namespace {
+// Script thread object layout in Scarlett 1.0.2.1 (see analysis/native-analysis-scarlett-1.0.2.1.md):
+// +0x00 vtable, whose +0x20 entry returns the thread's script handler (CREATE_PED calls it at
+// RVA 0x4BEC3C2); +0x08 program context whose +0x348 is the thread id (the getter at RVA
+// 0x4F61F1D); +0x10 state byte, 2 once the thread is killed (RVA 0x3DE20BB).
+constexpr std::size_t kThreadVtableHandlerGetter = 0x20;
+constexpr std::size_t kThreadContextIdOffset = 0x348;
+constexpr std::size_t kThreadStateOffset = 0x10;
+constexpr std::uint8_t kThreadStateKilled = 2;
+
+bool in_image(std::uintptr_t address, std::size_t size = 1) noexcept {
+    const auto base = g_runtime.image_base;
+    return base && address >= base && address - base + size <= kGameImageSize;
+}
+
+// Checks a thread-table entry with guarded reads. Calls the handler getter the same way
+// CREATE_PED does, so a thread without a script handler is rejected here instead of there.
+bool valid_script_thread(std::uintptr_t thread, std::uint32_t id, std::string& reason) noexcept {
+    struct Check {
+        std::uintptr_t thread; std::uint32_t id; std::uint32_t context_id{};
+        std::uintptr_t vtable{}, getter{}, context{}, handler{}; std::uint8_t state{};
+    } c{thread, id};
+    const bool read = fault_guard::guarded([&c] {
+        c.vtable = *reinterpret_cast<const std::uintptr_t*>(c.thread);
+        c.context = *reinterpret_cast<const std::uintptr_t*>(c.thread + 8);
+        c.state = *reinterpret_cast<const std::uint8_t*>(c.thread + kThreadStateOffset);
+        if (!in_image(c.vtable, kThreadVtableHandlerGetter + 8) || !c.context) return;
+        c.getter = *reinterpret_cast<const std::uintptr_t*>(c.vtable + kThreadVtableHandlerGetter);
+        c.context_id = *reinterpret_cast<const std::uint32_t*>(c.context + kThreadContextIdOffset);
+    });
+    char text[160];
+    if (!read) { reason = "unreadable"; return false; }
+    if (!in_image(c.vtable)) { reason = "vtable outside the game image"; return false; }
+    if (c.getter < g_runtime.text_start || c.getter >= g_runtime.text_end) {
+        reason = "handler getter outside game code"; return false;
+    }
+    if (c.context_id != c.id) {
+        std::snprintf(text, sizeof(text), "context id %u does not match", c.context_id);
+        reason = text; return false;
+    }
+    if (c.state == kThreadStateKilled) { reason = "killed"; return false; }
+    if (!fault_guard::guarded([&c] {
+            c.handler = reinterpret_cast<std::uintptr_t(*)(std::uintptr_t)>(c.getter)(c.thread);
+        })) { reason = "handler getter faulted"; return false; }
+    if (!c.handler) { reason = "no script handler"; return false; }
+    return true;
+}
+
+std::uintptr_t* active_script_slot() noexcept {
+    std::uintptr_t* slot{};
+    fault_guard::guarded([&slot] {
+        // The same TLS access as the game's own code (RVA 0x4F61F00): gs:[0x58], slot 0.
+        const auto* tls = reinterpret_cast<const std::uintptr_t*>(__readgsqword(0x58));
+        if (tls && tls[0])
+            slot = reinterpret_cast<std::uintptr_t*>(tls[0] + g_runtime.tls_holder_offset);
+    });
+    return slot;
+}
+} // namespace
+
+ScriptThreadScope::ScriptThreadScope() noexcept {
+    if (!g_ready.load(std::memory_order_acquire) || !g_runtime.thread_hash_count ||
+        !g_runtime.thread_hash_table) return;
+    auto* slot = active_script_slot();
+    if (!slot) {
+        gta6master_log::write("Script thread scope: the game TLS block is not available on this thread.");
+        return;
+    }
+    std::uint32_t capacity{};
+    void* table{};
+    if (!read_integer(reinterpret_cast<std::uintptr_t>(g_runtime.thread_hash_count), &capacity) ||
+        !read_pointer(reinterpret_cast<std::uintptr_t>(g_runtime.thread_hash_table), &table) ||
+        !capacity || capacity > 4096 || !table) {
+        gta6master_log::write("Script thread scope: the script thread table is empty or unreadable.");
+        return;
+    }
+    // Prefer the lowest thread id: the earliest script started, which lives the longest.
+    std::uintptr_t chosen{};
+    std::uint32_t chosen_id{};
+    std::string rejected;
+    for (std::uint32_t i = 0; i < capacity; ++i) {
+        NativeHandlerEntry entry{};
+        if (!fault_guard::guarded([&] {
+                entry = static_cast<const NativeHandlerEntry*>(table)[i];
+            })) break;
+        if (!entry.thread_id || !entry.thread || (chosen && entry.thread_id >= chosen_id)) continue;
+        std::string reason;
+        if (valid_script_thread(reinterpret_cast<std::uintptr_t>(entry.thread), entry.thread_id, reason)) {
+            chosen = reinterpret_cast<std::uintptr_t>(entry.thread);
+            chosen_id = entry.thread_id;
+        } else if (rejected.size() < 400) {
+            rejected += " " + std::to_string(entry.thread_id) + ":" + reason + ";";
+        }
+    }
+    if (!chosen) {
+        gta6master_log::write("Script thread scope: no registered script thread passed validation." +
+            (rejected.empty() ? std::string(" The table has no entries.") : " Rejected:" + rejected));
+        return;
+    }
+    std::uintptr_t previous{};
+    if (!fault_guard::guarded([&] { previous = *slot; *slot = chosen; })) {
+        gta6master_log::write("Script thread scope: the active script slot could not be written.");
+        return;
+    }
+    slot_ = slot;
+    previous_ = previous;
+    thread_id_ = chosen_id;
+}
+
+ScriptThreadScope::~ScriptThreadScope() {
+    if (!slot_) return;
+    auto* slot = slot_;
+    const auto previous = previous_;
+    fault_guard::guarded([slot, previous] { *slot = previous; });
 }
 
 } // namespace native_invoker

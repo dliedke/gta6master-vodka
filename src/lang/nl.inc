@@ -671,7 +671,7 @@ TRANSLATION(UpdateFailed, "De update kon niet worden geïnstalleerd. Er is niets
 TRANSLATION(UpdateInstalled, "Bijgewerkt naar versie {}.")
 TRANSLATION(UpdateRestartFailed, "Versie {} is geïnstalleerd, maar de loader kon niet opnieuw starten. Start gta6master.exe opnieuw.")
 TRANSLATION(GameSpeedEnabled, "Spelsnelheid wijzigen")
-TRANSLATION(GameSpeedMultiplier, "Snelheid###game_speed_multiplier")
+TRANSLATION(GameSpeedMultiplier, "Spelsnelheid###game_speed_multiplier")
 TRANSLATION(GameSpeedNormal, "Normaal###game_speed_normal")
 TRANSLATION(GameSpeedRejected, "Het spel accepteerde deze snelheid niet en sloeg een andere waarde op, dus de spelsnelheid is uitgeschakeld. Het logboek bevat de details.")
 TRANSLATION(GameSpeedRestored, "Spelsnelheid uitgeschakeld. De vorige snelheid is hersteld.")

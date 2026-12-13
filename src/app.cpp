@@ -1436,13 +1436,16 @@ private:
         ImGui::TextWrapped("%s", text(Text::InvincibilityHelp));
         section(text(Text::PlayerActionsSection));
         section(text(Text::PedSpawnSection));
+        if (trainer_features::ped_spawn_blocked())
+            ImGui::TextWrapped("%s", text(Text::PedSpawnFaulted));
         ImGui::BeginDisabled(!trainer_features::spawn_player_clone_available() ||
-            trainer_features::ped_spawn_pending());
+            trainer_features::ped_spawn_pending() || trainer_features::ped_spawn_blocked());
         if (ImGui::Button(text(Text::PedCloneCurrent))) trainer_features::spawn_player_clone();
         ImGui::EndDisabled();
         ImGui::InputText(text(Text::PedModelName), ped_model_name_, sizeof(ped_model_name_));
         ImGui::BeginDisabled(!trainer_features::ped_spawn_available() ||
-            trainer_features::ped_spawn_pending() || ped_model_name_[0] == '\0');
+            trainer_features::ped_spawn_pending() || trainer_features::ped_spawn_blocked() ||
+            ped_model_name_[0] == '\0');
         if (ImGui::Button(text(Text::PedSpawnButton)))
             trainer_features::spawn_ped(ped_model_name_);
         ImGui::EndDisabled();
@@ -2478,6 +2481,7 @@ DWORD run_session(HINSTANCE instance) {
         return 1;
     }
     gta6master_log::write("gta6master menu initialized.");
+    gta6master_log::install_exception_reporter();
     lua_scripts::initialize();
     if (!host_input::install(menu.window()))
         gta6master_log::write("Host foreground filter unavailable; the runner may keep reading input while the menu is focused.");
@@ -2505,6 +2509,8 @@ DWORD run_session(HINSTANCE instance) {
     gta6master_log::write("gta6master menu session is stopping.");
     const bool stopped = native_invoker::shutdown() && host_input_restored;
     if (!stopped) gta6master_log::write("Hook shutdown failed; the DLL remains pinned.");
+    gta6master_log::set_game_image(0, 0);
+    gta6master_log::remove_exception_reporter();
     gta6master_log::shutdown();
     return stopped ? 0 : 2;
 }

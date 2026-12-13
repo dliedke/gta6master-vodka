@@ -671,7 +671,7 @@ TRANSLATION(UpdateFailed, "تعذر تثبيت التحديث. لم يتم تغ�
 TRANSLATION(UpdateInstalled, "تم التحديث إلى الإصدار {}.")
 TRANSLATION(UpdateRestartFailed, "تم تثبيت الإصدار {}، لكن تعذرت إعادة تشغيل المُحمّل. شغّل gta6master.exe مرة أخرى.")
 TRANSLATION(GameSpeedEnabled, "تغيير سرعة اللعبة")
-TRANSLATION(GameSpeedMultiplier, "السرعة###game_speed_multiplier")
+TRANSLATION(GameSpeedMultiplier, "سرعة اللعبة###game_speed_multiplier")
 TRANSLATION(GameSpeedNormal, "عادية###game_speed_normal")
 TRANSLATION(GameSpeedRejected, "لم تقبل اللعبة هذه السرعة وحفظت قيمة مختلفة، لذلك تم إيقاف سرعة اللعبة. التفاصيل في السجل.")
 TRANSLATION(GameSpeedRestored, "تم إيقاف سرعة اللعبة واستعادة السرعة السابقة.")

@@ -29,6 +29,8 @@ bool spawn_ped(std::string_view model_key_hex);
 bool spawn_player_clone_available() noexcept;
 bool spawn_player_clone();
 bool ped_spawn_pending() noexcept;
+// True after CREATE_PED faulted in this session; spawning stays off until the game restarts.
+bool ped_spawn_blocked() noexcept;
 std::size_t spawned_ped_count() noexcept;
 bool delete_spawned_peds();
 void set_menu_window(void* window) noexcept;

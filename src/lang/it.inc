@@ -671,7 +671,7 @@ TRANSLATION(UpdateFailed, "Impossibile installare l'aggiornamento. Non è stato 
 TRANSLATION(UpdateInstalled, "Aggiornato alla versione {}.")
 TRANSLATION(UpdateRestartFailed, "La versione {} è installata, ma il loader non è riuscito a riavviarsi. Avvia di nuovo gta6master.exe.")
 TRANSLATION(GameSpeedEnabled, "Cambia velocità di gioco")
-TRANSLATION(GameSpeedMultiplier, "Velocità###game_speed_multiplier")
+TRANSLATION(GameSpeedMultiplier, "Velocità di gioco###game_speed_multiplier")
 TRANSLATION(GameSpeedNormal, "Normale###game_speed_normal")
 TRANSLATION(GameSpeedRejected, "Il gioco non ha accettato questa velocità e ha salvato un altro valore, quindi la velocità di gioco è stata disattivata. I dettagli sono nel log.")
 TRANSLATION(GameSpeedRestored, "Velocità di gioco disattivata. È stata ripristinata la velocità precedente.")

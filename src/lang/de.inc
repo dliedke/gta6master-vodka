@@ -673,7 +673,7 @@ TRANSLATION(UpdateFailed, "Das Update konnte nicht installiert werden. Es wurde 
 TRANSLATION(UpdateInstalled, "Auf Version {} aktualisiert.")
 TRANSLATION(UpdateRestartFailed, "Version {} ist installiert, aber der Loader konnte nicht neu starten. Starte gta6master.exe erneut.")
 TRANSLATION(GameSpeedEnabled, "Spieltempo ändern")
-TRANSLATION(GameSpeedMultiplier, "Tempo###game_speed_multiplier")
+TRANSLATION(GameSpeedMultiplier, "Spieltempo###game_speed_multiplier")
 TRANSLATION(GameSpeedNormal, "Normal###game_speed_normal")
 TRANSLATION(GameSpeedRejected, "Das Spiel hat dieses Tempo nicht übernommen und einen anderen Wert gespeichert, daher wurde das Spieltempo ausgeschaltet. Details stehen im Log.")
 TRANSLATION(GameSpeedRestored, "Spieltempo ausgeschaltet. Das vorherige Tempo wurde wiederhergestellt.")
