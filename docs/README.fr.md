@@ -16,11 +16,12 @@ Injectez dans `vodka.exe`, pas dans `vodka-launcher.exe`. Tant que le menu est o
 
 ## Nouveautés de ce fork
 
+- **Recherche.** Tapez dans la zone **Rechercher (Ctrl+F)** en haut du menu pour trouver n’importe quelle option dans n’importe quel onglet. Les cases à cocher se basculent directement dans les résultats ; les autres résultats ouvrent leur onglet et mettent le contrôle en évidence. Cliquez dans la zone vide pour voir vos recherches récentes.
 - **Favoris.** Cliquez sur l’étoile ☆ à côté d’une option pour l’ajouter aux favoris. Un onglet **Favoris** apparaît dès que vous en avez au moins un.
 - **Activer les favoris au démarrage.** Dans l’onglet Favoris, cochez **Activer automatiquement les options favorites au démarrage du trainer**. Une fois le jeu prêt, vos favoris s’activent un par un.
 - **Injection automatique.** Le loader s’injecte dans `vodka.exe` dès qu’il le trouve. Il attend que le jeu tourne depuis environ 15 secondes. Si vous déchargez le trainer à la main, il n’est pas réinjecté dans la même fenêtre de jeu.
 - **Pause pendant que le menu est ouvert.** Activez **Options > Mettre le jeu en pause (Échap) avant d’afficher le trainer** dans le loader. Ouvrir le trainer avec son raccourci appuie d’abord sur Échap dans le jeu, et fermer le menu appuie de nouveau sur Échap pour reprendre. Utilisez-le seulement quand le jeu n’est pas déjà en pause, sinon Échap le relance.
-- **Mises à jour automatiques.** Au démarrage, le loader cherche une nouvelle version sur GitHub et demande avant de l’installer. Il vérifie le téléchargement, décharge le trainer, remplace ses fichiers et redémarre. Désactivez-les avec **Options > Rechercher les mises à jour au démarrage**, ou vérifiez à la main avec **Options > Rechercher les mises à jour maintenant**. Une version refusée n’est plus proposée au démarrage.
+- **Mises à jour automatiques.** Au démarrage, le loader cherche une nouvelle version sur GitHub, affiche les nouveautés et demande avant de l’installer. Il vérifie le téléchargement, décharge le trainer, remplace ses fichiers et redémarre. Désactivez-les avec **Options > Rechercher les mises à jour au démarrage**, ou vérifiez à la main avec **Options > Rechercher les mises à jour maintenant**. Une version refusée n’est plus proposée au démarrage.
 - **Plus de langues.** Anglais, chinois simplifié, allemand, français, espagnol, italien, portugais du Brésil, néerlandais, japonais et arabe.
 - **Déchargement à la fermeture.** Fermer `gta6master.exe` décharge le trainer des jeux dans lesquels il l’a injecté.
 - **Icône du trainer.** Les programmes utilisent l’icône de GTA VI avec un badge « T » rouge.

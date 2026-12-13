@@ -572,8 +572,15 @@ void finish_update_check() {
         return;
     }
     if (!manual && load_string(skipped_update_value) == tag) return;
-    const auto prompt = std::vformat(text(Text::UpdateAvailable), std::make_wformat_args(tag, installed)) +
-        L"\n\n" + text(Text::UpdateAvailableQuestion);
+    auto prompt = std::vformat(text(Text::UpdateAvailable), std::make_wformat_args(tag, installed)) + L"\n\n";
+    // The release notes are in English; their "What's new" bullets are shown as they are.
+    if (!update_release->highlights.empty()) {
+        prompt += text(Text::UpdateWhatsNew);
+        prompt += L"\n";
+        for (const auto& line : update_release->highlights) prompt += L"\u2022 " + line + L"\n";
+        prompt += L"\n";
+    }
+    prompt += text(Text::UpdateAvailableQuestion);
     const int answer = message_box(prompt, MB_YESNO | MB_ICONQUESTION);
     if (closing.load()) return;
     if (answer != IDYES) {

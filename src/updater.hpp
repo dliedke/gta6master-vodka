@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 // Loader self-update from the GitHub releases of dliedke/gta6master-vodka.
 namespace updater {
@@ -12,7 +13,7 @@ namespace updater {
 // The release tag this build ships as. Set it to the new tag before building a release (see
 // CLAUDE.md). A build that installs a newer tag but still reports an older version here would
 // offer the same update again, so the loader skips that tag after such an update.
-inline constexpr wchar_t current_version[] = L"2026-12-12.3";
+inline constexpr wchar_t current_version[] = L"2026-12-13";
 inline constexpr char package_name[] = "gta6master-vodka-x64.zip";
 
 struct Release {
@@ -20,6 +21,9 @@ struct Release {
     std::wstring download_url;
     std::string sha256; // Lowercase hex from the asset's "digest"; empty when GitHub has none.
     std::uint64_t size{};
+    // Short lines from the "What's new" section of the release notes, for the update prompt.
+    // Empty when the notes have no such section.
+    std::vector<std::wstring> highlights;
 };
 
 // Tags are dates with an optional same-day counter: 2026-12-09, 2026-12-09.2. Tags that do not
@@ -28,6 +32,12 @@ struct Release {
 // Reads the GitHub "latest release" JSON. Empty when the tag or the package asset is missing, or
 // when the asset is not hosted under this repository's release downloads.
 [[nodiscard]] std::optional<Release> parse_release(std::string_view json);
+
+// Picks the top-level bullets of the "What's new" section of Markdown release notes and shortens
+// each one to its bold lead (plus a parenthesis right after it, such as "(World tab)"), or else
+// to its first sentence, without Markdown. Returns at most `limit` lines; when there are more, the
+// last line is "…".
+[[nodiscard]] std::vector<std::wstring> highlights(std::string_view notes, std::size_t limit = 6);
 
 // The calls below block (network and disk). Run them off the UI thread. `error` gets an English
 // detail line for the log on failure.

@@ -16,11 +16,12 @@ Injete no `vodka.exe`, não no `vodka-launcher.exe`. Enquanto o menu está abert
 
 ## Novidades deste fork
 
+- **Pesquisa.** Digite na caixa **Pesquisar (Ctrl+F)** no topo do menu para achar qualquer opção em qualquer aba. As caixas de seleção podem ser ligadas direto nos resultados; os outros resultados abrem a aba e destacam o controle. Clique na caixa vazia para ver as pesquisas recentes.
 - **Favoritos.** Clique na estrela ☆ ao lado de uma opção para adicioná-la aos favoritos. A aba **Favoritos** aparece quando você tem pelo menos um.
 - **Ativar favoritos ao iniciar.** Na aba Favoritos, marque **Ativar automaticamente as opções favoritas ao iniciar o trainer**. Quando o jogo estiver pronto, seus favoritos são ativados um de cada vez.
 - **Injeção automática.** O loader se injeta no `vodka.exe` assim que o encontra. Ele espera o jogo estar rodando há uns 15 segundos. Se você descarregar o trainer manualmente, ele não é injetado de novo na mesma janela do jogo.
 - **Pausa enquanto o menu está aberto.** Marque **Opções > Pausar o jogo (Esc) antes de mostrar o trainer** no loader. Ao abrir o trainer pela tecla de atalho, ele aperta Esc no jogo primeiro, e ao fechar o menu aperta Esc de novo para continuar. Use só quando o jogo não estiver pausado, senão o Esc tira a pausa.
-- **Atualizações automáticas.** Ao abrir, o loader procura uma versão nova no GitHub e pergunta antes de instalar. Ele confere o download, descarrega o trainer, troca os arquivos e reinicia. Desative com **Opções > Procurar atualizações ao iniciar**, ou verifique na hora com **Opções > Procurar atualizações agora**. Uma versão recusada não é oferecida de novo ao iniciar.
+- **Atualizações automáticas.** Ao abrir, o loader procura uma versão nova no GitHub, mostra as novidades e pergunta antes de instalar. Ele confere o download, descarrega o trainer, troca os arquivos e reinicia. Desative com **Opções > Procurar atualizações ao iniciar**, ou verifique na hora com **Opções > Procurar atualizações agora**. Uma versão recusada não é oferecida de novo ao iniciar.
 - **Mais idiomas.** Inglês, chinês simplificado, alemão, francês, espanhol, italiano, português do Brasil, holandês, japonês e árabe.
 - **Descarregar ao fechar.** Fechar o `gta6master.exe` descarrega o trainer dos jogos em que ele foi injetado.
 - **Ícone do trainer.** Os programas usam o ícone do GTA VI com um selo “T” vermelho.

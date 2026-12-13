@@ -16,11 +16,12 @@ Injiziere in `vodka.exe`, nicht in `vodka-launcher.exe`. Solange das Menü geöf
 
 ## Neu in diesem Fork
 
+- **Suche.** Tippe in das Feld **Suchen (Strg+F)** oben im Menü, um jede Option auf jedem Tab zu finden. Kontrollkästchen lassen sich direkt in den Ergebnissen umschalten; andere Ergebnisse öffnen ihren Tab und heben das Element hervor. Ein Klick in das leere Feld zeigt deine letzten Suchen.
 - **Favoriten.** Klicke auf den ☆-Stern neben einer Option, um sie zu den Favoriten hinzuzufügen. Sobald es mindestens einen Favoriten gibt, erscheint der Tab **Favoriten**.
 - **Favoriten beim Start einschalten.** Aktiviere im Tab Favoriten **Favorisierte Optionen beim Start des Trainers automatisch einschalten**. Sobald das Spiel bereit ist, werden deine Favoriten nacheinander eingeschaltet.
 - **Automatisches Injizieren.** Der Loader injiziert in `vodka.exe`, sobald er es findet. Er wartet, bis das Spiel etwa 15 Sekunden läuft. Wenn du den Trainer manuell entlädst, wird er nicht erneut in dasselbe Spielfenster injiziert.
 - **Pause, solange das Menü offen ist.** Schalte im Loader **Optionen > Spiel vor dem Anzeigen des Trainers pausieren (Esc)** ein. Beim Öffnen des Trainers per Hotkey wird im Spiel zuerst Esc gedrückt und beim Schließen des Menüs erneut, damit das Spiel weiterläuft. Nutze das nur, wenn das Spiel nicht schon pausiert ist, sonst setzt Esc es fort.
-- **Automatische Updates.** Der Loader sucht beim Start auf GitHub nach einer neuen Version und fragt vor der Installation nach. Er prüft den Download, entlädt den Trainer, ersetzt seine Dateien und startet neu. Abschalten kannst du das mit **Optionen > Beim Start nach Updates suchen**, manuell prüfen mit **Optionen > Jetzt nach Updates suchen**. Eine abgelehnte Version wird beim Start nicht erneut angeboten.
+- **Automatische Updates.** Der Loader sucht beim Start auf GitHub nach einer neuen Version, zeigt die Neuerungen und fragt vor der Installation nach. Er prüft den Download, entlädt den Trainer, ersetzt seine Dateien und startet neu. Abschalten kannst du das mit **Optionen > Beim Start nach Updates suchen**, manuell prüfen mit **Optionen > Jetzt nach Updates suchen**. Eine abgelehnte Version wird beim Start nicht erneut angeboten.
 - **Mehr Sprachen.** Englisch, vereinfachtes Chinesisch, Deutsch, Französisch, Spanisch, Italienisch, brasilianisches Portugiesisch, Niederländisch, Japanisch und Arabisch.
 - **Entladen beim Schließen.** Das Schließen von `gta6master.exe` entlädt den Trainer aus den Spielen, in die er injiziert hat.
 - **Trainer-Symbol.** Die Programme verwenden das GTA-VI-Symbol mit einem roten „T“.

@@ -4,6 +4,7 @@
 #include <bcrypt.h>
 #include <winhttp.h>
 
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <tuple>
@@ -39,8 +40,34 @@ std::wstring win32_error(const wchar_t* what, DWORD code = GetLastError()) {
     return std::wstring(what) + L" (error " + std::to_wstring(code) + L")";
 }
 
-// Reads one JSON string value starting at `quote` (the opening quote). Handles the escapes GitHub
-// emits; \u escapes outside ASCII are not needed for tags, URLs or digests and become '?'.
+void append_utf8(std::string& out, std::uint32_t code) {
+    if (code < 0x80) {
+        out += static_cast<char>(code);
+    } else if (code < 0x800) {
+        out += static_cast<char>(0xC0 | (code >> 6));
+        out += static_cast<char>(0x80 | (code & 0x3F));
+    } else if (code < 0x10000) {
+        out += static_cast<char>(0xE0 | (code >> 12));
+        out += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
+        out += static_cast<char>(0x80 | (code & 0x3F));
+    } else {
+        out += static_cast<char>(0xF0 | (code >> 18));
+        out += static_cast<char>(0x80 | ((code >> 12) & 0x3F));
+        out += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
+        out += static_cast<char>(0x80 | (code & 0x3F));
+    }
+}
+
+std::optional<std::uint32_t> read_hex4(std::string_view json, std::size_t at) {
+    if (at + 4 > json.size()) return std::nullopt;
+    unsigned code{};
+    const auto [ptr, ec] = std::from_chars(json.data() + at, json.data() + at + 4, code, 16);
+    if (ec != std::errc{} || ptr != json.data() + at + 4) return std::nullopt;
+    return code;
+}
+
+// Reads one JSON string value starting at `quote` (the opening quote) as UTF-8. \u escapes,
+// including surrogate pairs, are decoded; a lone surrogate becomes U+FFFD.
 std::optional<std::string> read_string(std::string_view json, std::size_t quote, std::size_t* end = nullptr) {
     if (quote >= json.size() || json[quote] != '"') return std::nullopt;
     std::string value;
@@ -62,12 +89,18 @@ std::optional<std::string> read_string(std::string_view json, std::size_t quote,
             case 'b': value += '\b'; break;
             case 'f': value += '\f'; break;
             case 'u': {
-                if (i + 4 >= json.size()) return std::nullopt;
-                unsigned code{};
-                const auto [ptr, ec] = std::from_chars(json.data() + i + 1, json.data() + i + 5, code, 16);
-                if (ec != std::errc{} || ptr != json.data() + i + 5) return std::nullopt;
-                value += code < 0x80 ? static_cast<char>(code) : '?';
+                auto code = read_hex4(json, i + 1);
+                if (!code) return std::nullopt;
                 i += 4;
+                if (*code >= 0xD800 && *code <= 0xDBFF && i + 2 < json.size() && json[i + 1] == '\\' &&
+                        json[i + 2] == 'u') {
+                    const auto low = read_hex4(json, i + 3);
+                    if (low && *low >= 0xDC00 && *low <= 0xDFFF) {
+                        code = 0x10000 + ((*code - 0xD800) << 10) + (*low - 0xDC00);
+                        i += 6;
+                    }
+                }
+                append_utf8(value, *code >= 0xD800 && *code <= 0xDFFF ? 0xFFFD : *code);
                 break;
             }
             default: value += json[i]; break;
@@ -333,8 +366,114 @@ std::optional<Release> parse_release(std::string_view json) {
                 for (auto& c : release.sha256) c = static_cast<char>(c >= 'A' && c <= 'F' ? c - 'A' + 'a' : c);
             }
         }
+        const auto notes_at = find_value(json, "body", 0, json.size());
+        if (notes_at != std::string_view::npos) {
+            if (const auto notes = read_string(json, notes_at)) release.highlights = highlights(*notes);
+        }
         return release;
     }
+}
+
+std::vector<std::wstring> highlights(std::string_view notes, std::size_t limit) {
+    const auto trim = [](std::string_view text) {
+        while (!text.empty() && (text.front() == ' ' || text.front() == '\t')) text.remove_prefix(1);
+        while (!text.empty() && (text.back() == ' ' || text.back() == '\t' || text.back() == '\r')) text.remove_suffix(1);
+        return text;
+    };
+    // Drops **, __ and ` and turns [text](url) into text.
+    const auto plain = [](std::string_view text) {
+        std::string out;
+        for (std::size_t i = 0; i < text.size(); ++i) {
+            if ((text[i] == '*' || text[i] == '_') && i + 1 < text.size() && text[i + 1] == text[i]) {
+                ++i;
+            } else if (text[i] == '`') {
+            } else if (text[i] == ']' && i + 1 < text.size() && text[i + 1] == '(') {
+                const auto close = text.find(')', i);
+                if (close == std::string_view::npos) {
+                    out += text[i];
+                } else {
+                    i = close;
+                }
+            } else if (text[i] != '[') {
+                out += text[i];
+            }
+        }
+        return out;
+    };
+    const auto shorten = [&](std::string_view bullet) {
+        std::string line;
+        if (bullet.starts_with("**")) {
+            const auto close = bullet.find("**", 2);
+            if (close != std::string_view::npos) {
+                line = plain(bullet.substr(2, close - 2));
+                const auto rest = trim(bullet.substr(close + 2));
+                const auto paren = rest.find(')');
+                if (rest.starts_with('(') && paren != std::string_view::npos) {
+                    line += ' ';
+                    line += plain(rest.substr(0, paren + 1));
+                }
+            }
+        }
+        if (line.empty()) {
+            line = plain(bullet);
+            const auto stop = line.find(". ");
+            if (stop != std::string::npos) line.resize(stop);
+        }
+        while (!line.empty() && (line.back() == '.' || line.back() == ':' || line.back() == ' ')) line.pop_back();
+        std::wstring wide = widen(line);
+        constexpr std::size_t max_chars = 140;
+        if (wide.size() > max_chars) {
+            auto cut = wide.rfind(L' ', max_chars);
+            wide.resize(cut == std::wstring::npos || cut < max_chars / 2 ? max_chars : cut);
+            while (!wide.empty() && (wide.back() == L',' || wide.back() == L' ')) wide.pop_back();
+            wide += L'\u2026';
+        }
+        return wide;
+    };
+
+    std::vector<std::string> bullets;
+    bool in_section = false;
+    bool in_bullet = false;
+    for (std::size_t start = 0; start <= notes.size();) {
+        auto end = notes.find('\n', start);
+        if (end == std::string_view::npos) end = notes.size();
+        const std::string_view raw = notes.substr(start, end - start);
+        start = end + 1;
+        const auto line = trim(raw);
+        if (line.starts_with('#')) {
+            if (in_section) break;
+            std::string title; // "## What's new" in lower case, without the hashes.
+            for (const char c : trim(line.substr((std::min)(line.find_first_not_of('#'), line.size())))) {
+                title += static_cast<char>(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
+            }
+            in_section = title.starts_with("what") && title.find("new") != std::string::npos;
+            continue;
+        }
+        if (!in_section) continue;
+        const bool top_level = !raw.empty() && raw.front() != ' ' && raw.front() != '\t';
+        if (top_level && (line.starts_with("- ") || line.starts_with("* "))) {
+            bullets.emplace_back(trim(line.substr(2)));
+            in_bullet = true;
+        } else if (line.empty() || top_level) {
+            in_bullet = false; // Paragraphs and nested lists are not summarized.
+        } else if (in_bullet && !line.starts_with("- ") && !line.starts_with("* ")) {
+            bullets.back() += ' ';
+            bullets.back() += line;
+        } else {
+            in_bullet = false;
+        }
+    }
+
+    std::vector<std::wstring> result;
+    for (const auto& bullet : bullets) {
+        if (result.size() == limit) {
+            result.emplace_back(L"\u2026");
+            break;
+        }
+        auto line = shorten(bullet);
+        if (!line.empty()) result.push_back(std::move(line));
+    }
+    return result;
 }
 
 std::optional<Release> fetch_latest(std::wstring& error) {

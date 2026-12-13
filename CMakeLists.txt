@@ -79,6 +79,7 @@ set_target_properties(gta6master_cli PROPERTIES OUTPUT_NAME gta6master-cli)
 add_library(gta6master_module SHARED src/app.cpp src/native_invoker.cpp src/game_features.cpp src/logger.cpp src/lua_scripts.cpp
     src/process_memory.cpp src/saved_locations.cpp src/world_features.cpp src/trainer_features.cpp src/player_progress.cpp
     src/vehicle_spawn.cpp src/focus_lock.cpp src/game_speed_hook.cpp src/fault_guard.cpp src/host_input.cpp
+    src/menu_search.cpp
     "${imgui_SOURCE_DIR}/imgui.cpp"
     "${imgui_SOURCE_DIR}/imgui_draw.cpp"
     "${imgui_SOURCE_DIR}/imgui_tables.cpp"
@@ -88,6 +89,8 @@ add_library(gta6master_module SHARED src/app.cpp src/native_invoker.cpp src/game
 )
 set_target_properties(gta6master_module PROPERTIES OUTPUT_NAME gta6master)
 target_include_directories(gta6master_module PRIVATE "${imgui_SOURCE_DIR}")
+# The ImGui item hooks drive the menu search (src/menu_search.cpp).
+target_compile_definitions(gta6master_module PRIVATE IMGUI_ENABLE_TEST_ENGINE)
 target_link_libraries(gta6master_module PRIVATE d3d11 dxgi dwmapi minhook lua54 gta6master_i18n)
 add_dependencies(gta6master_app gta6master_module)
 add_dependencies(gta6master_cli gta6master_module)
@@ -132,6 +135,14 @@ if(BUILD_TESTING)
     add_executable(gta6master_fault_guard_test tests/fault_guard.cpp src/fault_guard.cpp)
     target_include_directories(gta6master_fault_guard_test PRIVATE src)
     add_test(NAME fault_guard_unwinds_before_returning_fault COMMAND gta6master_fault_guard_test)
+    add_executable(gta6master_menu_search_test tests/menu_search.cpp src/menu_search.cpp
+        "${imgui_SOURCE_DIR}/imgui.cpp"
+        "${imgui_SOURCE_DIR}/imgui_draw.cpp"
+        "${imgui_SOURCE_DIR}/imgui_tables.cpp"
+        "${imgui_SOURCE_DIR}/imgui_widgets.cpp")
+    target_include_directories(gta6master_menu_search_test PRIVATE src "${imgui_SOURCE_DIR}")
+    target_compile_definitions(gta6master_menu_search_test PRIVATE IMGUI_ENABLE_TEST_ENGINE)
+    add_test(NAME menu_search_indexes_and_finds_widgets COMMAND gta6master_menu_search_test)
     add_executable(gta6master_updater_test tests/updater.cpp src/updater.cpp)
     target_include_directories(gta6master_updater_test PRIVATE src)
     target_link_libraries(gta6master_updater_test PRIVATE winhttp bcrypt)

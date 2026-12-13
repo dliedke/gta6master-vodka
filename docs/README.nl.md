@@ -16,11 +16,12 @@ Injecteer in `vodka.exe`, niet in `vodka-launcher.exe`. Zolang het menu open is,
 
 ## Nieuw in deze fork
 
+- **Zoeken.** Typ in het vak **Zoeken (Ctrl+F)** boven in het menu om elke optie op elk tabblad te vinden. Selectievakjes schakel je direct in de resultaten; andere resultaten openen hun tabblad en markeren het element. Klik in het lege vak om je recente zoekopdrachten te zien.
 - **Favorieten.** Klik op de ster ☆ naast een optie om die aan je favorieten toe te voegen. Zodra je er minstens één hebt, verschijnt het tabblad **Favorieten**.
 - **Favorieten aanzetten bij het starten.** Vink op het tabblad Favorieten **Favoriete opties automatisch inschakelen bij het starten van de trainer** aan. Zodra het spel klaar is, gaan je favorieten een voor een aan.
 - **Automatisch injecteren.** De loader injecteert in `vodka.exe` zodra hij het vindt. Hij wacht tot het spel ongeveer 15 seconden draait. Als je de trainer handmatig ontlaadt, wordt hij niet opnieuw in hetzelfde spelvenster geïnjecteerd.
 - **Pauze zolang het menu open is.** Zet **Opties > Spel pauzeren (Esc) voordat de trainer verschijnt** aan in de loader. Als je de trainer met zijn sneltoets opent, wordt eerst Esc in het spel ingedrukt, en bij het sluiten van het menu nog een keer om verder te spelen. Gebruik dit alleen als het spel nog niet gepauzeerd is, anders hervat Esc het spel.
-- **Automatische updates.** Bij het starten zoekt de loader op GitHub naar een nieuwe versie en vraagt hij of je die wilt installeren. Hij controleert de download, ontlaadt de trainer, vervangt de bestanden en start opnieuw. Zet dit uit met **Opties > Bij opstarten op updates controleren**, of controleer handmatig met **Opties > Nu op updates controleren**. Een geweigerde versie wordt bij het starten niet opnieuw aangeboden.
+- **Automatische updates.** Bij het starten zoekt de loader op GitHub naar een nieuwe versie, toont hij wat er nieuw is en vraagt hij of je die wilt installeren. Hij controleert de download, ontlaadt de trainer, vervangt de bestanden en start opnieuw. Zet dit uit met **Opties > Bij opstarten op updates controleren**, of controleer handmatig met **Opties > Nu op updates controleren**. Een geweigerde versie wordt bij het starten niet opnieuw aangeboden.
 - **Meer talen.** Engels, vereenvoudigd Chinees, Duits, Frans, Spaans, Italiaans, Braziliaans Portugees, Nederlands, Japans en Arabisch.
 - **Ontladen bij sluiten.** Als je `gta6master.exe` sluit, wordt de trainer ontladen uit de spellen waarin hij is geïnjecteerd.
 - **Trainerpictogram.** De programma's gebruiken het GTA VI-pictogram met een rode „T”.

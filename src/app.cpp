@@ -10,6 +10,7 @@
 #include "vehicle_spawn.hpp"
 #include "focus_lock.hpp"
 #include "host_input.hpp"
+#include "menu_search.hpp"
 
 #include <d3d11.h>
 #include <wrl/client.h>
@@ -24,9 +25,11 @@
 #include <string>
 #include <vector>
 #include <thread>
+#include <unordered_map>
 #include <atomic>
 
 #include <imgui.h>
+#include <imgui_internal.h>
 #include <backends/imgui_impl_dx11.h>
 #include <backends/imgui_impl_win32.h>
 
@@ -66,6 +69,15 @@ std::string utf8(const std::wstring& text) {
     std::string result(static_cast<std::size_t>(size), '\0');
     WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, result.data(), size, nullptr, nullptr);
     result.resize(static_cast<std::size_t>(size - 1));
+    return result;
+}
+
+std::wstring wide_text(std::string_view text) {
+    if (text.empty()) return {};
+    const int size = MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
+    if (size <= 0) return {};
+    std::wstring result(static_cast<std::size_t>(size), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), result.data(), size);
     return result;
 }
 
@@ -228,6 +240,30 @@ constexpr bool option_specs_ordered() {
 }
 static_assert(option_specs_ordered(), "option_specs must list every Option in enum order");
 
+// Menu tabs in display order. Search results and jumps refer to tabs by this value.
+enum class MenuTab { Favorites, Player, Attributes, Vehicle, Weapons, Map, World, Session, Logs, Scripts, Settings, Count };
+
+constexpr Text menu_tab_labels[]{Text::FavoritesTab, Text::PlayerTab, Text::AttributesTab, Text::VehicleTab,
+    Text::WeaponsTab, Text::MapTab, Text::WorldTab, Text::SessionTab, Text::LogsTab, Text::ScriptsTab,
+    Text::SettingsTab};
+static_assert(std::size(menu_tab_labels) == static_cast<std::size_t>(MenuTab::Count));
+
+// Tabs the search indexes, in result order. Favorites comes last so options keep their own tab;
+// Session and Logs have no controls.
+constexpr MenuTab searchable_tabs[]{MenuTab::Player, MenuTab::Attributes, MenuTab::Vehicle, MenuTab::Weapons,
+    MenuTab::Map, MenuTab::World, MenuTab::Scripts, MenuTab::Settings, MenuTab::Favorites};
+
+constexpr std::size_t recent_search_limit = 8;
+
+// A searchable control, recorded from the drawn tabs.
+struct SearchEntry {
+    MenuTab tab{};
+    std::string label;
+    std::string section;
+    std::optional<Option> option{}; // Shown as a live checkbox in the results.
+    std::string haystack{};         // Normalized label forms, one per line.
+};
+
 const OptionSpec& option_spec(Option option) {
     return option_specs[static_cast<std::size_t>(option)];
 }
@@ -235,6 +271,13 @@ const OptionSpec& option_spec(Option option) {
 std::optional<Option> option_from_id(std::string_view id) {
     for (const auto& spec : option_specs)
         if (id == spec.id) return spec.option;
+    return std::nullopt;
+}
+
+// The favorite option whose checkbox shows this text, if any.
+std::optional<Option> option_from_label(Text label) {
+    for (std::size_t i = 0; i < static_cast<std::size_t>(Option::Count); ++i)
+        if (option_specs[i].label == label) return static_cast<Option>(i);
     return std::nullopt;
 }
 
@@ -277,6 +320,7 @@ std::atomic<bool> test_visibility_override{};
 // Client rectangle of the menu's X button. The header strip is a drag area (HTCAPTION),
 // so the button has to be excluded or it never receives the click.
 RECT close_button_rect{};
+RECT search_box_rect{};
 
 LRESULT CALLBACK menu_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
 #if defined(GTA6MASTER_TESTING)
@@ -299,7 +343,7 @@ LRESULT CALLBACK menu_proc(HWND window, UINT message, WPARAM wparam, LPARAM lpar
             static_cast<short>(HIWORD(lparam)),
         };
         if (!ScreenToClient(window, &point)) return hit;
-        if (PtInRect(&close_button_rect, point)) return hit;
+        if (PtInRect(&close_button_rect, point) || PtInRect(&search_box_rect, point)) return hit;
         const int drag_height = MulDiv(48, static_cast<int>(GetDpiForWindow(window)),
             USER_DEFAULT_SCREEN_DPI);
         if (point.y >= 0 && point.y < drag_height) return HTCAPTION;
@@ -376,6 +420,7 @@ public:
 
         IMGUI_CHECKVERSION();
         context_ = ImGui::CreateContext();
+        menu_search::install(context_);
         auto& io = ImGui::GetIO();
         io.IniFilename = nullptr;
         io.LogFilename = nullptr;
@@ -514,7 +559,13 @@ public:
 #else
                 constexpr bool test_override = false;
 #endif
-                if ((menu_pressed && (foreground == window_ || foreground == game)) ||
+                // While a text field has focus, the menu keys (Insert, Home, End, Delete...) edit
+                // the text instead of closing the menu. Esc still clears or closes.
+                const bool typing = foreground == window_ && ImGui::GetIO().WantTextInput;
+                // Esc clears an active search before it closes the menu.
+                if (escape_pressed && foreground == window_ && consume_search_escape()) {
+                    if (FAILED(draw())) break;
+                } else if ((menu_pressed && !typing && (foreground == window_ || foreground == game)) ||
                     (escape_pressed && foreground == window_) || close_requested_) {
                     close_requested_ = false;
                     close(game);
@@ -650,6 +701,7 @@ private:
             return found == std::end(menu_hotkey_options) ? fallback : static_cast<UINT>(stored);
         };
         load_favorites();
+        load_recent_searches();
         menu_hotkey_primary_ = load_hotkey(L"MenuHotkeyPrimary", VK_INSERT);
         menu_hotkey_secondary_ = load_hotkey(L"MenuHotkeySecondary", VK_HOME);
         waypoint_hotkey_ = load_hotkey(L"WaypointHotkey", VK_END);
@@ -729,6 +781,39 @@ private:
             gta6master_log::write("Could not save preference Favorites.");
     }
 
+    // REG_MULTI_SZ, most recent first.
+    void load_recent_searches() {
+        recent_searches_.clear();
+        DWORD size{};
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"RecentSearches",
+                RRF_RT_REG_MULTI_SZ, nullptr, nullptr, &size) != ERROR_SUCCESS || size <= sizeof(wchar_t))
+            return;
+        std::wstring stored(size / sizeof(wchar_t), L'\0');
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"RecentSearches",
+                RRF_RT_REG_MULTI_SZ, nullptr, stored.data(), &size) != ERROR_SUCCESS)
+            return;
+        stored.resize(size / sizeof(wchar_t));
+        std::size_t start = 0;
+        while (start < stored.size() && stored[start] != L'\0' && recent_searches_.size() < recent_search_limit) {
+            const auto end = std::min(stored.find(L'\0', start), stored.size());
+            recent_searches_.push_back(utf8(stored.substr(start, end - start)));
+            start = end + 1;
+        }
+    }
+
+    void save_recent_searches() {
+        std::wstring data;
+        for (const auto& entry : recent_searches_) {
+            data += wide_text(entry);
+            data += L'\0';
+        }
+        data += L'\0';
+        const auto bytes = static_cast<DWORD>(data.size() * sizeof(wchar_t));
+        if (RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"RecentSearches", REG_MULTI_SZ,
+                data.c_str(), bytes) != ERROR_SUCCESS)
+            gta6master_log::write("Could not save preference RecentSearches.");
+    }
+
     bool is_favorite(Option option) const {
         return std::find(favorites_.begin(), favorites_.end(), option) != favorites_.end();
     }
@@ -745,8 +830,8 @@ private:
             [option](const AutostartEntry& entry) { return entry.option == option; });
     }
 
-    // Star + checkbox for a registered on/off option.
-    void option_checkbox(Option option) {
+    // Star + checkbox for a registered on/off option. Returns true when the checkbox was clicked.
+    bool option_checkbox(Option option) {
         const auto text = [this](Text key) { return i18n::utf8(language_, key); };
         const auto& spec = option_spec(option);
         ImGui::PushID(spec.id);
@@ -756,9 +841,17 @@ private:
         ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
         bool value = spec.enabled();
         ImGui::BeginDisabled(!spec.available());
-        if (ImGui::Checkbox(text(spec.label), &value)) spec.set(value);
+        const bool clicked = ImGui::Checkbox(text(spec.label), &value);
+        if (clicked) spec.set(value);
         ImGui::EndDisabled();
         ImGui::PopID();
+        return clicked;
+    }
+
+    // Section header inside a tab. The search shows it next to the controls below it.
+    void section(const char* label) {
+        ImGui::SeparatorText(label);
+        menu_search::set_section(label);
     }
 
     // Menu thread: switches on favorites one at a time once the Native runtime is ready.
@@ -893,7 +986,7 @@ private:
 
     void draw_weapon_acquisition() {
         const auto text = [this](Text key) { return i18n::utf8(language_, key); };
-        ImGui::SeparatorText(text(Text::WeaponAcquireSection));
+        section(text(Text::WeaponAcquireSection));
         const char* all_categories = text(Text::SpawnAllCategories);
         if (ImGui::BeginCombo(text(Text::WeaponCategory),
                 weapon_category_ < 0 ? all_categories : text(weapon_categories[weapon_category_]))) {
@@ -943,7 +1036,7 @@ private:
 
     void draw_map() {
         const auto text = [this](Text key) { return i18n::utf8(language_, key); };
-        ImGui::SeparatorText(text(Text::TeleportQuick));
+        section(text(Text::TeleportQuick));
         const auto now = GetTickCount64();
         if (coordinate_copy_pending_) {
             if (const auto position = game_features::current_target_position()) {
@@ -972,7 +1065,7 @@ private:
         if (ImGui::Button(text(Text::ClearWaypoint))) game_features::clear_waypoint();
         ImGui::EndDisabled();
         option_checkbox(Option::AutoWaypoint);
-        ImGui::SeparatorText(text(Text::TeleportQuick));
+        section(text(Text::TeleportQuick));
         ImGui::SliderFloat(text(Text::TeleportStep), &teleport_step_, 1.0f, 500.0f, "%.0f m");
         ImGui::BeginDisabled(!game_features::position_step_available(game_features::PositionStep::Forward));
         if (ImGui::Button(text(Text::TeleportForward)))
@@ -988,7 +1081,7 @@ private:
         if (ImGui::Button(text(Text::TeleportDown)))
             game_features::step_current_target(game_features::PositionStep::Down, teleport_step_);
         ImGui::EndDisabled();
-        ImGui::SeparatorText(text(Text::TeleportCoordinates));
+        section(text(Text::TeleportCoordinates));
         ImGui::SliderFloat(text(Text::CoordinateX), &coordinate_x_, -20000.0f, 20000.0f, "%.1f");
         ImGui::SliderFloat(text(Text::CoordinateY), &coordinate_y_, -20000.0f, 20000.0f, "%.1f");
         ImGui::SliderFloat(text(Text::CoordinateZ), &coordinate_z_, -500.0f, 5000.0f, "%.1f");
@@ -1007,7 +1100,7 @@ private:
         if (ImGui::Button(text(Text::ApplyTargetHeading)))
             game_features::set_current_target_heading(target_heading_);
         ImGui::EndDisabled();
-        ImGui::SeparatorText(text(Text::SavedLocations));
+        section(text(Text::SavedLocations));
         ImGui::InputText(text(Text::LocationName), location_name_, sizeof(location_name_));
         ImGui::BeginDisabled(!game_features::location_controls_available());
         if (ImGui::Button(text(Text::SaveCurrentLocation))) game_features::save_current_location(location_name_);
@@ -1043,7 +1136,7 @@ private:
             next_world_refresh_ = now + 500;
         }
         const auto state = world_features::state();
-        ImGui::SeparatorText(text(Text::ClockControlSection));
+        section(text(Text::ClockControlSection));
         if (state && state->hour >= 0 && state->hour < 24 && state->minute >= 0 && state->minute < 60) {
             ImGui::Text(text(Text::GameClock), state->hour, state->minute);
         }
@@ -1074,7 +1167,7 @@ private:
         ImGui::EndDisabled();
         option_checkbox(Option::FollowSystemClock);
         option_checkbox(Option::ClockPause);
-        ImGui::SeparatorText(text(Text::TimeModifiersSection));
+        section(text(Text::TimeModifiersSection));
         if (state && state->milliseconds_per_game_minute > 0)
             ImGui::Text(text(Text::ClockInterval), state->milliseconds_per_game_minute);
         ImGui::SliderFloat(text(Text::ClockSpeed), &clock_speed_, 0.1f, 30.0f, "%.1fx");
@@ -1083,7 +1176,7 @@ private:
         ImGui::SameLine();
         if (ImGui::Button(text(Text::RestoreClockSpeed))) world_features::restore_clock_speed();
         ImGui::EndDisabled();
-        ImGui::SeparatorText(text(Text::TimeScale));
+        section(text(Text::TimeScale));
         option_checkbox(Option::GameSpeed);
         // The slider changes the speed live while the switch is on; Ctrl+click to type a value.
         float game_speed = world_features::time_scale_target();
@@ -1098,7 +1191,7 @@ private:
         }
         ImGui::TextWrapped("%s", text(!native_invoker::ready() || world_features::time_scale_max() > 1.0f ?
             Text::GameSpeedHelp : Text::GameSpeedFastUnavailable));
-        ImGui::SeparatorText(text(Text::WorldDensitySection));
+        section(text(Text::WorldDensitySection));
         ImGui::SliderFloat(text(Text::TrafficDensity), &traffic_density_, 0.0f, 3.0f, "%.1f");
         world_features::set_world_density_multiplier(world_features::WorldDensity::Traffic, traffic_density_);
         bool traffic_density_enabled = world_features::world_density_enabled(world_features::WorldDensity::Traffic);
@@ -1119,10 +1212,10 @@ private:
             world_features::set_world_density_enabled(world_features::WorldDensity::AmbientPedestrians, ambient_density_enabled);
         ImGui::EndDisabled();
         option_checkbox(Option::RandomPedsFlee);
-        ImGui::SeparatorText(text(Text::RandomWorldSection));
+        section(text(Text::RandomWorldSection));
         for (const auto option : {Option::NoRandomPolice, Option::NoRandomTrains, Option::NoRandomBoats})
             option_checkbox(option);
-        ImGui::SeparatorText(text(Text::WorldWeatherSection));
+        section(text(Text::WorldWeatherSection));
         if (state && !state->weather_types.empty()) {
             if (std::find(state->weather_types.begin(), state->weather_types.end(), selected_weather_) == state->weather_types.end()) {
                 selected_weather_ = state->weather_types.front();
@@ -1181,7 +1274,7 @@ private:
         ImGui::EndDisabled();
         option_checkbox(Option::PauseGame);
         option_checkbox(Option::Blackout);
-        ImGui::SeparatorText(text(Text::WorldAreaSection));
+        section(text(Text::WorldAreaSection));
         ImGui::SliderFloat(text(Text::WorldAreaRadius), &world_area_radius_, 5.0f, 300.0f, "%.0f m");
         ImGui::BeginDisabled(!game_features::world_clear_area_available());
         if (ImGui::Button(text(Text::ClearWorldArea)))
@@ -1203,7 +1296,7 @@ private:
         if (ImGui::Button(text(Text::ExplodeNearbyVehicles)))
             game_features::explode_nearby_vehicles(world_area_radius_);
         ImGui::EndDisabled();
-        ImGui::SeparatorText(text(Text::EffectsSection));
+        section(text(Text::EffectsSection));
         ImGui::SliderFloat(text(Text::CameraShakeAmplitude), &camera_shake_amplitude_, 0.0f, 5.0f, "%.2f");
         ImGui::BeginDisabled(!game_features::set_camera_shake_available());
         if (ImGui::Button(text(Text::ApplyCameraShake))) game_features::set_camera_shake(camera_shake_amplitude_);
@@ -1238,7 +1331,7 @@ private:
             game_features::refresh_player_wanted_level();
             next_health_refresh_ = now + 500;
         }
-        ImGui::SeparatorText(text(Text::PlayerHealthSection));
+        section(text(Text::PlayerHealthSection));
         if (const auto health = game_features::player_health()) {
             ImGui::Text(text(Text::PlayerHealth), health->current, health->maximum);
             if (health->stamina && health->maximum_stamina) {
@@ -1269,7 +1362,7 @@ private:
         if (ImGui::Button(text(Text::ApplyHealthRechargeMultiplier)))
             game_features::set_health_recharge_multiplier(health_recharge_multiplier_);
         ImGui::EndDisabled();
-        ImGui::SeparatorText(text(Text::PlayerAppearanceSection));
+        section(text(Text::PlayerAppearanceSection));
         ImGui::SliderInt(text(Text::PlayerOpacity), &player_opacity_, 0, 255);
         ImGui::BeginDisabled(!game_features::set_player_opacity_available());
         if (ImGui::Button(text(Text::ApplyPlayerOpacity))) game_features::set_player_opacity(player_opacity_);
@@ -1277,7 +1370,7 @@ private:
         ImGui::BeginDisabled(!game_features::player_clean_available());
         if (ImGui::Button(text(Text::CleanPlayer))) game_features::clean_player();
         ImGui::EndDisabled();
-        ImGui::SeparatorText(text(Text::PlayerAbilitiesSection));
+        section(text(Text::PlayerAbilitiesSection));
         ImGui::BeginDisabled(!game_features::special_ability_activate_available());
         if (ImGui::Button(text(Text::ActivateSpecialAbility))) game_features::activate_special_ability();
         ImGui::EndDisabled();
@@ -1286,7 +1379,7 @@ private:
             option_checkbox(option);
         const bool focus_available = native_invoker::ready() && focus_lock::available();
         ImGui::TextWrapped("%s", text(focus_available ? Text::InfiniteFocusHelp : Text::InfiniteFocusUnavailable));
-        ImGui::SeparatorText(text(Text::PlayerCombatSection));
+        section(text(Text::PlayerCombatSection));
         ImGui::BeginDisabled(!game_features::launch_upward_available());
         if (ImGui::Button(text(Text::LaunchUpward))) game_features::launch_upward();
         ImGui::EndDisabled();
@@ -1311,13 +1404,13 @@ private:
         if (ImGui::SliderFloat(text(Text::PlayerSweat), &player_sweat_, 0.0f, 100.0f, "%.0f"))
             game_features::set_player_sweat(player_sweat_);
         ImGui::EndDisabled();
-        ImGui::SeparatorText(text(Text::PlayerMovementSection));
+        section(text(Text::PlayerMovementSection));
         ImGui::SetNextItemWidth(220.0f * dpi_scale_);
         if (ImGui::SliderFloat(text(Text::MoveRate), &move_rate_, 0.2f, 5.0f, "%.1fx"))
             game_features::set_move_rate_multiplier(move_rate_);
         for (const auto option : {Option::FastRun, Option::NoGravity, Option::EntityNoGravity})
             option_checkbox(option);
-        ImGui::SeparatorText(text(Text::PlayerProtectionSection));
+        section(text(Text::PlayerProtectionSection));
         ImGui::BeginDisabled(!trainer_features::armour_available());
         if (ImGui::Button(text(Text::RefillArmour))) trainer_features::refill_armour();
         ImGui::EndDisabled();
@@ -1341,8 +1434,8 @@ private:
         }
         ImGui::EndDisabled();
         ImGui::TextWrapped("%s", text(Text::InvincibilityHelp));
-        ImGui::SeparatorText(text(Text::PlayerActionsSection));
-        ImGui::SeparatorText(text(Text::PedSpawnSection));
+        section(text(Text::PlayerActionsSection));
+        section(text(Text::PedSpawnSection));
         ImGui::BeginDisabled(!trainer_features::spawn_player_clone_available() ||
             trainer_features::ped_spawn_pending());
         if (ImGui::Button(text(Text::PedCloneCurrent))) trainer_features::spawn_player_clone();
@@ -1389,7 +1482,7 @@ private:
             if (ImGui::Button(text(Text::RestoreStaminaModifiers))) game_features::reset_stamina_modifiers();
             ImGui::EndDisabled();
         }
-        ImGui::SeparatorText(text(Text::PlayerWantedSection));
+        section(text(Text::PlayerWantedSection));
         ImGui::BeginDisabled(!game_features::wanted_level_available());
         if (ImGui::Button(text(Text::ClearWantedLevel))) game_features::clear_wanted_level();
         ImGui::EndDisabled();
@@ -1410,7 +1503,7 @@ private:
             game_features::set_max_wanted_level(max_wanted_level_);
         }
         ImGui::EndDisabled();
-        ImGui::SeparatorText(text(Text::PlayerEconomySection));
+        section(text(Text::PlayerEconomySection));
         ImGui::SetNextItemWidth(220.0f * dpi_scale_);
         ImGui::InputScalar(text(Text::CashAmount), ImGuiDataType_S64, &cash_amount_);
         ImGui::BeginDisabled(!player_progress::cash_transactions_available() ||
@@ -1423,7 +1516,7 @@ private:
 
     void draw_attributes_tab() {
         const auto text = [this](Text key) { return i18n::utf8(language_, key); };
-        ImGui::SeparatorText(text(Text::PlayerProgressSection));
+        section(text(Text::PlayerProgressSection));
         ImGui::TextWrapped("%s", text(Text::ProgressHelp));
         ImGui::RadioButton(text(Text::CharacterLucia), &progress_character_, 0);
         ImGui::SameLine();
@@ -1440,7 +1533,7 @@ private:
         if (ImGui::Button(text(Text::ApplyCriminalRecord)))
             player_progress::set_criminal_record(progress_character_, criminal_record_[progress_character_]);
         ImGui::EndDisabled();
-        ImGui::SeparatorText(text(Text::RelationshipPoints));
+        section(text(Text::RelationshipPoints));
         ImGui::SliderInt(text(Text::RelationshipPoints), &relationship_points_, 0, 100);
         ImGui::BeginDisabled(!player_progress::relationship_available());
         if (ImGui::Button(text(Text::ApplyRelationship))) player_progress::set_relationship(relationship_points_);
@@ -1449,7 +1542,7 @@ private:
 
     void draw_vehicle_tab() {
         const auto text = [this](Text key) { return i18n::utf8(language_, key); };
-        ImGui::SeparatorText(text(Text::VehicleStatusSection));
+        section(text(Text::VehicleStatusSection));
         if (ImGui::Checkbox(text(Text::VehicleSpeedometerOverlay), &overlay_enabled_))
             save_preference(L"VehicleSpeedometerOverlay", overlay_enabled_ ? 1u : 0u);
         if (ImGui::BeginCombo(text(Text::VehicleSpeedUnit),
@@ -1471,7 +1564,7 @@ private:
         if (const auto condition = trainer_features::current_vehicle_engine_condition())
             ImGui::Text(text(Text::VehicleEngineCondition), condition->current, condition->maximum,
                 100.0f * condition->current / condition->maximum);
-        ImGui::SeparatorText(text(Text::SpawnVehicleSection));
+        section(text(Text::SpawnVehicleSection));
         if (ImGui::BeginCombo(text(Text::SpawnCategory), spawn_category_ < 0 ? text(Text::SpawnAllCategories) :
                 text(vehicle_spawn::category_name(static_cast<std::size_t>(spawn_category_))))) {
             if (ImGui::Selectable(text(Text::SpawnAllCategories), spawn_category_ < 0)) spawn_category_ = -1;
@@ -1536,7 +1629,7 @@ private:
         if (vehicle_spawn::busy() && ImGui::Button(text(Text::StopVehicleSpawn))) vehicle_spawn::cancel();
         ImGui::TextWrapped("%s", text(Text::SpawnHelp));
         ImGui::TextWrapped("%s", text(Text::SpawnSpecialHelp));
-        ImGui::SeparatorText(text(Text::VehicleMaintenanceSection));
+        section(text(Text::VehicleMaintenanceSection));
         ImGui::BeginDisabled(!game_features::vehicle_repair_available());
         if (ImGui::Button(text(Text::RepairVehicle))) game_features::repair_current_vehicle();
         ImGui::EndDisabled();
@@ -1560,7 +1653,7 @@ private:
         if (ImGui::Button(text(Text::WarpNearestVehicle))) vehicle_spawn::warp_into_nearest_vehicle();
         ImGui::EndDisabled();
         ImGui::TextWrapped("%s", text(Text::WarpNearestVehicleHelp));
-        ImGui::SeparatorText(text(Text::VehiclePerformanceSection));
+        section(text(Text::VehiclePerformanceSection));
         ImGui::SetNextItemWidth(220.0f * dpi_scale_);
         if (ImGui::SliderFloat(text(Text::VehicleBoostSpeed), &vehicle_boost_speed_, 5.0f, 150.0f, "%.0f m/s"))
             game_features::set_vehicle_boost_speed(vehicle_boost_speed_);
@@ -1633,7 +1726,7 @@ private:
         ImGui::SameLine();
         if (ImGui::Button(text(Text::SeatbeltOff))) game_features::set_vehicle_seatbelt(false);
         ImGui::EndDisabled();
-        ImGui::SeparatorText(text(Text::VehicleLightingDoorsSection));
+        section(text(Text::VehicleLightingDoorsSection));
         if (ImGui::BeginCombo(text(Text::VehicleLights), text(vehicle_light_mode_keys_[vehicle_light_mode_]))) {
             for (int mode = 0; mode < static_cast<int>(std::size(vehicle_light_mode_keys_)); ++mode) {
                 if (ImGui::Selectable(text(vehicle_light_mode_keys_[mode]), vehicle_light_mode_ == mode))
@@ -1656,7 +1749,7 @@ private:
         if (ImGui::Button(text(Text::ApplyVehicleDoorLock)))
             game_features::set_vehicle_door_lock(vehicle_door_lock_);
         ImGui::EndDisabled();
-        ImGui::SeparatorText(text(Text::VehicleDrivingSection));
+        section(text(Text::VehicleDrivingSection));
         ImGui::BeginDisabled(!game_features::set_vehicle_fullbeam_available());
         if (ImGui::Checkbox(text(Text::VehicleFullbeam), &vehicle_fullbeam_))
             game_features::set_vehicle_fullbeam(vehicle_fullbeam_);
@@ -1681,8 +1774,8 @@ private:
         ImGui::EndDisabled();
         option_checkbox(Option::VehicleNoGravity);
         option_checkbox(Option::VehicleInvisible);
-        ImGui::SeparatorText(text(Text::VehicleProtectionSection));
-        ImGui::SeparatorText(text(Text::VehicleExtrasSection));
+        section(text(Text::VehicleProtectionSection));
+        section(text(Text::VehicleExtrasSection));
         ImGui::SliderInt(text(Text::VehicleExtraId), &vehicle_extra_id_, 0, 14);
         ImGui::BeginDisabled(!game_features::vehicle_extra_available());
         if (ImGui::Button(text(Text::ToggleVehicleExtra)))
@@ -1696,7 +1789,7 @@ private:
     void draw_weapons_tab() {
         const auto text = [this](Text key) { return i18n::utf8(language_, key); };
         draw_weapon_acquisition();
-        ImGui::SeparatorText(text(Text::WeaponAmmoSection));
+        section(text(Text::WeaponAmmoSection));
         const auto ammo_type_count = game_features::ammo_type_count();
         const auto ammo_type_label = game_features::ammo_type_name(ammo_type_index_);
         if (ImGui::BeginCombo(text(Text::AmmoType), ammo_type_label.empty() ? "" : ammo_type_label.data())) {
@@ -1731,7 +1824,7 @@ private:
         ImGui::EndDisabled();
         if (game_features::weapon_collection_scan_pending())
             ImGui::TextWrapped("%s", text(Text::WeaponCollectionScanning));
-        ImGui::SeparatorText(text(Text::WeaponActionsSection));
+        section(text(Text::WeaponActionsSection));
         ImGui::BeginDisabled(!game_features::ammo_refill_available());
         if (ImGui::Button(text(Text::RefillCurrentWeapon))) game_features::refill_current_weapon();
         ImGui::EndDisabled();
@@ -1747,7 +1840,7 @@ private:
         ImGui::BeginDisabled(!game_features::hide_carried_weapons_available());
         if (ImGui::Button(text(Text::HideCarriedWeapons))) game_features::hide_carried_weapons();
         ImGui::EndDisabled();
-        ImGui::SeparatorText(text(Text::WeaponModifiersSection));
+        section(text(Text::WeaponModifiersSection));
         for (const auto option : {Option::InfiniteAmmoAllWeapons, Option::KeepWeaponsOnDeath,
                 Option::AutoRefillAmmo, Option::InfiniteAmmoClip, Option::InfiniteAmmo})
             option_checkbox(option);
@@ -1762,7 +1855,7 @@ private:
             if (!favorites_autostart_) autostart_pending_.clear();
         }
         ImGui::TextWrapped("%s", text(Text::FavoritesAutostartHelp));
-        ImGui::SeparatorText(text(Text::FavoritesSection));
+        section(text(Text::FavoritesSection));
         // Copy: clicking a star edits favorites_ while it is drawn.
         const auto favorites = favorites_;
         for (const auto option : favorites) {
@@ -1848,6 +1941,250 @@ private:
         ImGui::TextWrapped("%s", text(Text::HotkeyHelp));
     }
 
+    void draw_tab_contents(MenuTab tab) {
+        switch (tab) {
+        case MenuTab::Favorites: draw_favorites_tab(); break;
+        case MenuTab::Player: draw_player_tab(); break;
+        case MenuTab::Attributes: draw_attributes_tab(); break;
+        case MenuTab::Vehicle: draw_vehicle_tab(); break;
+        case MenuTab::Weapons: draw_weapons_tab(); break;
+        case MenuTab::Map: draw_map(); break;
+        case MenuTab::World: draw_world(); break;
+        case MenuTab::Session: draw_session_tab(); break;
+        case MenuTab::Logs: draw_logs_tab(); break;
+        case MenuTab::Scripts: draw_scripts_tab(); break;
+        case MenuTab::Settings: draw_settings_tab(); break;
+        case MenuTab::Count: break;
+        }
+    }
+
+    // Draws the searchable tabs once, off screen, and records their labelled widgets. Runs when
+    // the search box is focused, so the index follows the language and the current game state.
+    void rebuild_search_index() {
+        search_index_dirty_ = false;
+        std::unordered_map<std::string, Text> keys;
+        for (std::size_t i = 0; i < static_cast<std::size_t>(Text::Count); ++i) {
+            const auto key = static_cast<Text>(i);
+            keys.emplace(std::string(menu_search::visible_label(i18n::utf8(language_, key))), key);
+        }
+        const auto& io = ImGui::GetIO();
+        ImGui::SetNextWindowPos(ImVec2(-4.0f * io.DisplaySize.x - 1000.0f, 0.0f));
+        ImGui::SetNextWindowSize(io.DisplaySize);
+        constexpr auto index_flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs |
+            ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
+            ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoBackground;
+        ImGui::Begin("##search_index", nullptr, index_flags);
+        menu_search::begin_capture();
+        for (const auto tab : searchable_tabs) {
+            if (tab == MenuTab::Favorites && favorites_.empty()) continue;
+            ImGui::PushID(static_cast<int>(tab));
+            menu_search::set_scope(static_cast<int>(tab));
+            draw_tab_contents(tab);
+            ImGui::PopID();
+        }
+        auto items = menu_search::end_capture();
+        ImGui::End();
+
+        search_index_.clear();
+        search_index_.reserve(items.size());
+        for (auto& item : items) {
+            SearchEntry entry{static_cast<MenuTab>(item.tab), std::move(item.label), std::move(item.section)};
+            // Match the label as shown, as typed (Arabic is drawn shaped and reordered) and in English.
+            entry.haystack = menu_search::normalize(entry.label);
+            if (const auto found = keys.find(entry.label); found != keys.end()) {
+                entry.option = option_from_label(found->second);
+                const auto logical = utf8(i18n::wide(language_, found->second));
+                entry.haystack += '\n';
+                entry.haystack += menu_search::normalize(menu_search::visible_label(logical));
+                if (language_ != i18n::Language::English) {
+                    entry.haystack += '\n';
+                    entry.haystack += menu_search::normalize(
+                        menu_search::visible_label(i18n::utf8(i18n::Language::English, found->second)));
+                }
+            }
+            search_index_.push_back(std::move(entry));
+        }
+        if (search_index_.size() != search_index_logged_) {
+            search_index_logged_ = search_index_.size();
+            gta6master_log::write("Menu search indexed " + std::to_string(search_index_.size()) + " controls.");
+        }
+    }
+
+    static int search_box_callback(ImGuiInputTextCallbackData* data) {
+        auto* menu = static_cast<Menu*>(data->UserData);
+        if (data->EventFlag == ImGuiInputTextFlags_CallbackHistory) {
+            // With an empty box the rows are recent searches, and none is picked until an arrow key.
+            const int first = data->BufTextLen == 0 ? -1 : 0;
+            const int last = std::max(first, menu->search_row_count_ - 1);
+            const int step = data->EventKey == ImGuiKey_UpArrow ? -1 : 1;
+            menu->search_cursor_ = std::clamp(menu->search_cursor_ + step, first, last);
+            menu->search_cursor_moved_ = true;
+        }
+        return 0;
+    }
+
+    void draw_search_box(float width) {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        if (search_clear_request_) {
+            search_clear_request_ = false;
+            // Esc: drop the box's own copy of the text, which ImGui would otherwise restore.
+            if (ImGui::GetActiveID() == ImGui::GetID("##global_search")) ImGui::ClearActiveID();
+        }
+        if (search_focus_request_) {
+            search_focus_request_ = false;
+            ImGui::SetKeyboardFocusHere();
+        }
+        ImGui::SetNextItemWidth(width);
+        search_enter_ = ImGui::InputTextWithHint("##global_search", text(Text::SearchHint), search_query_,
+            sizeof(search_query_), ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackHistory,
+            &Menu::search_box_callback, this);
+        search_box_active_ = ImGui::IsItemActive();
+        if (ImGui::IsItemActivated()) search_index_dirty_ = true;
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) && !search_box_active_)
+            ImGui::SetTooltip("%s", text(Text::SearchTooltip));
+        const ImVec2 min = ImGui::GetItemRectMin();
+        const ImVec2 max = ImGui::GetItemRectMax();
+        search_box_rect = {static_cast<LONG>(min.x), static_cast<LONG>(min.y),
+            static_cast<LONG>(max.x) + 1, static_cast<LONG>(max.y) + 1};
+        if (search_last_query_ != search_query_) {
+            search_last_query_ = search_query_;
+            search_cursor_ = search_query_[0] ? 0 : -1;
+        }
+    }
+
+    void remember_search() {
+        menu_search::remember(recent_searches_, search_query_, recent_search_limit);
+        save_recent_searches();
+    }
+
+    // Esc from run(): clears the search first, so a second Esc closes the menu.
+    bool consume_search_escape() {
+        if (search_query_[0] == '\0' && !search_box_active_) return false;
+        search_query_[0] = '\0';
+        search_clear_request_ = true;
+        search_view_hold_ = false;
+        return true;
+    }
+
+    // Replaces the tab bar while the search box has text, or while it is focused with recent searches.
+    bool search_view_visible() const {
+        if (search_query_[0] != '\0' || search_view_hold_) return true;
+        return search_box_active_ && !recent_searches_.empty();
+    }
+
+    void draw_search_view() {
+        const auto terms = menu_search::terms(search_query_);
+        if (terms.empty()) draw_recent_searches();
+        else draw_search_results(terms);
+        search_cursor_moved_ = false;
+        search_enter_ = false;
+    }
+
+    void draw_recent_searches() {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        search_row_count_ = static_cast<int>(recent_searches_.size());
+        search_cursor_ = std::clamp(search_cursor_, -1, search_row_count_ - 1);
+        const float right = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextDisabled("%s", text(Text::RecentSearches));
+        const char* clear = text(Text::ClearRecentSearches);
+        const float clear_width = ImGui::CalcTextSize(clear, nullptr, true).x + ImGui::GetStyle().FramePadding.x * 2.0f;
+        ImGui::SameLine();
+        ImGui::SameLine(std::max(ImGui::GetCursorPosX(), right - clear_width));
+        if (ImGui::SmallButton(clear)) {
+            recent_searches_.clear();
+            save_recent_searches();
+            search_cursor_ = -1;
+            search_focus_request_ = true;
+            gta6master_log::write("Menu search: recent searches cleared.");
+            return;
+        }
+        ImGui::Separator();
+        for (int i = 0; i < search_row_count_; ++i) {
+            ImGui::PushID(i);
+            const bool current = i == search_cursor_;
+            if (ImGui::Selectable(recent_searches_[static_cast<std::size_t>(i)].c_str(), current) ||
+                (current && search_enter_)) {
+                const auto& entry = recent_searches_[static_cast<std::size_t>(i)];
+                const auto length = std::min(entry.size(), sizeof(search_query_) - 1);
+                entry.copy(search_query_, length);
+                search_query_[length] = '\0';
+                search_focus_request_ = true;
+            }
+            if (current && search_cursor_moved_ && !ImGui::IsItemVisible()) ImGui::SetScrollHereY(0.5f);
+            ImGui::PopID();
+        }
+    }
+
+    void draw_search_results(const std::vector<std::string>& terms) {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        if (search_index_.empty()) search_index_dirty_ = true;
+        std::vector<const SearchEntry*> results;
+        for (const auto& entry : search_index_)
+            if (menu_search::matches(entry.haystack, terms)) results.push_back(&entry);
+        // Labels that start with the first word come first; otherwise menu order.
+        std::stable_partition(results.begin(), results.end(),
+            [&terms](const SearchEntry* entry) { return entry->haystack.starts_with(terms.front()); });
+        search_row_count_ = static_cast<int>(results.size());
+        search_cursor_ = std::clamp(search_cursor_, 0, std::max(0, search_row_count_ - 1));
+        if (results.empty()) {
+            ImGui::Spacing();
+            ImGui::TextDisabled("%s", search_index_.empty() ? "..." : text(Text::SearchNoMatches));
+            return;
+        }
+        const auto& style = ImGui::GetStyle();
+        for (int i = 0; i < search_row_count_; ++i) {
+            const auto& entry = *results[static_cast<std::size_t>(i)];
+            const bool current = i == search_cursor_;
+            ImGui::PushID(i);
+            const ImVec2 row_min = ImGui::GetCursorScreenPos();
+            const float row_right = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
+            float label_end{};
+            if (entry.option) {
+                const auto& spec = option_spec(*entry.option);
+                bool toggled = option_checkbox(*entry.option);
+                if (current && search_enter_ && spec.available()) {
+                    spec.set(!spec.enabled());
+                    toggled = true;
+                    search_focus_request_ = true;
+                }
+                label_end = ImGui::GetItemRectMax().x;
+                if (current) {
+                    ImGui::GetWindowDrawList()->AddRectFilled(row_min,
+                        ImVec2(row_min.x + ImGui::GetContentRegionAvail().x, ImGui::GetItemRectMax().y),
+                        ImGui::GetColorU32(ImGuiCol_Header, 0.6f), style.FrameRounding);
+                }
+                if (toggled) {
+                    remember_search();
+                    gta6master_log::write(std::string("Menu search: switched ") + spec.id +
+                        (spec.enabled() ? " on." : " off."));
+                }
+            } else {
+                if (ImGui::Selectable(entry.label.c_str(), current) || (current && search_enter_))
+                    jump_to_search_result(entry);
+                label_end = row_min.x + ImGui::CalcTextSize(entry.label.c_str()).x;
+            }
+            if (current && search_cursor_moved_ && !ImGui::IsItemVisible()) ImGui::SetScrollHereY(0.5f);
+            // Where the control lives, dimmed and right-aligned: "Tab / Section".
+            std::string crumb(menu_search::visible_label(text(menu_tab_labels[static_cast<int>(entry.tab)])));
+            if (!entry.section.empty()) crumb += "  /  " + entry.section;
+            const float crumb_width = ImGui::CalcTextSize(crumb.c_str()).x;
+            const float window_x = ImGui::GetWindowPos().x - ImGui::GetScrollX();
+            ImGui::SameLine(std::max(row_right - crumb_width, label_end - window_x + style.ItemSpacing.x * 2.0f));
+            ImGui::TextDisabled("%s", crumb.c_str());
+            ImGui::PopID();
+        }
+    }
+
+    void jump_to_search_result(const SearchEntry& entry) {
+        remember_search();
+        menu_search::request_jump(static_cast<int>(entry.tab), entry.label);
+        select_tab_ = entry.tab;
+        search_query_[0] = '\0';
+        search_clear_request_ = true;
+        gta6master_log::write("Menu search: opened \"" + entry.label + "\".");
+    }
+
     HRESULT draw() {
         const auto text = [this](Text key) { return i18n::utf8(language_, key); };
         ImGui_ImplDX11_NewFrame();
@@ -1883,17 +2220,35 @@ private:
         ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize);
         constexpr auto flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
             ImGuiWindowFlags_NoSavedSettings;
+        if (search_index_dirty_) rebuild_search_index();
         ImGui::Begin("gta6master", nullptr, flags);
+        if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_F)) search_focus_request_ = true;
+        const auto& style = ImGui::GetStyle();
+        ImGui::AlignTextToFramePadding();
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.43f, 0.85f, 0.87f, 1.0f));
         ImGui::TextUnformatted(text(Text::AppTitle));
         ImGui::PopStyleColor();
-        // Close button in the top-right corner, with the hotkey hint to its left.
+        // Search box after the title; close button in the top-right corner with the hotkey hint
+        // to its left. The hint gives way when the window is too narrow for both.
         const float close_size = ImGui::GetFrameHeight();
-        const float close_x = ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x - close_size;
-        ImGui::SameLine(close_x - ImGui::GetStyle().ItemSpacing.x -
-            ImGui::CalcTextSize(text(Text::MenuHotkeys)).x);
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextDisabled("%s", text(Text::MenuHotkeys));
+        const float close_x = ImGui::GetWindowWidth() - style.WindowPadding.x - close_size;
+        ImGui::SameLine(0.0f, style.ItemSpacing.x * 3.0f);
+        const float search_x = ImGui::GetCursorPosX();
+        const float hint_x = close_x - style.ItemSpacing.x - ImGui::CalcTextSize(text(Text::MenuHotkeys)).x;
+        float search_width = std::min(300.0f * dpi_scale_, hint_x - style.ItemSpacing.x * 3.0f - search_x);
+        const bool show_hint = search_width >= 160.0f * dpi_scale_;
+        if (!show_hint) search_width = std::min(300.0f * dpi_scale_, close_x - style.ItemSpacing.x - search_x);
+        // A click on the search view takes the focus from the box, and with an empty box that would
+        // hide the recent searches before the click reaches them. Hold the view from the first
+        // frame of the click, using where the view was drawn last frame.
+        if (search_view_shown_ && ImGui::IsMouseClicked(ImGuiMouseButton_Left) &&
+            search_view_rect_.Contains(ImGui::GetIO().MousePos))
+            search_view_hold_ = true;
+        draw_search_box(std::max(60.0f * dpi_scale_, search_width));
+        if (show_hint) {
+            ImGui::SameLine(hint_x);
+            ImGui::TextDisabled("%s", text(Text::MenuHotkeys));
+        }
         ImGui::SameLine(close_x);
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.75f, 0.20f, 0.20f, 0.85f));
@@ -1912,51 +2267,25 @@ private:
         const float page_height = std::max(140.0f,
             ImGui::GetContentRegionAvail().y - footer_height - ImGui::GetStyle().ItemSpacing.y);
         ImGui::BeginChild("MenuPages", ImVec2(0.0f, page_height), ImGuiChildFlags_Borders);
-        if (ImGui::BeginTabBar("Sections", ImGuiTabBarFlags_FittingPolicyScroll)) {
-            if (!favorites_.empty() && ImGui::BeginTabItem(text(Text::FavoritesTab))) {
-                draw_favorites_tab();
-                ImGui::EndTabItem();
+        search_view_shown_ = search_view_visible();
+        if (search_view_shown_) {
+            const ImVec2 pos = ImGui::GetWindowPos();
+            const ImVec2 size = ImGui::GetWindowSize();
+            search_view_rect_ = ImRect(pos.x, pos.y, pos.x + size.x, pos.y + size.y);
+            draw_search_view();
+        } else if (ImGui::BeginTabBar("Sections", ImGuiTabBarFlags_FittingPolicyScroll)) {
+            for (int i = 0; i < static_cast<int>(MenuTab::Count); ++i) {
+                const auto tab = static_cast<MenuTab>(i);
+                if (tab == MenuTab::Favorites && favorites_.empty()) continue;
+                const ImGuiTabItemFlags tab_flags = select_tab_ == tab ? ImGuiTabItemFlags_SetSelected : 0;
+                if (ImGui::BeginTabItem(text(menu_tab_labels[i]), nullptr, tab_flags)) {
+                    menu_search::set_scope(i);
+                    draw_tab_contents(tab);
+                    menu_search::set_scope(-1);
+                    ImGui::EndTabItem();
+                }
             }
-            if (ImGui::BeginTabItem(text(Text::PlayerTab))) {
-                draw_player_tab();
-                ImGui::EndTabItem();
-            }
-            if (ImGui::BeginTabItem(text(Text::AttributesTab))) {
-                draw_attributes_tab();
-                ImGui::EndTabItem();
-            }
-            if (ImGui::BeginTabItem(text(Text::VehicleTab))) {
-                draw_vehicle_tab();
-                ImGui::EndTabItem();
-            }
-            if (ImGui::BeginTabItem(text(Text::WeaponsTab))) {
-                draw_weapons_tab();
-                ImGui::EndTabItem();
-            }
-            if (ImGui::BeginTabItem(text(Text::MapTab))) {
-                draw_map();
-                ImGui::EndTabItem();
-            }
-            if (ImGui::BeginTabItem(text(Text::WorldTab))) {
-                draw_world();
-                ImGui::EndTabItem();
-            }
-            if (ImGui::BeginTabItem(text(Text::SessionTab))) {
-                draw_session_tab();
-                ImGui::EndTabItem();
-            }
-            if (ImGui::BeginTabItem(text(Text::LogsTab))) {
-                draw_logs_tab();
-                ImGui::EndTabItem();
-            }
-            if (ImGui::BeginTabItem(text(Text::ScriptsTab))) {
-                draw_scripts_tab();
-                ImGui::EndTabItem();
-            }
-            if (ImGui::BeginTabItem(text(Text::SettingsTab))) {
-                draw_settings_tab();
-                ImGui::EndTabItem();
-            }
+            select_tab_ = MenuTab::Count;
             lua_scripts::draw_registered_tabs();
             ImGui::EndTabBar();
         }
@@ -1966,6 +2295,7 @@ private:
         ImGui::TextWrapped("%s", text(game_features::status()));
         ImGui::EndChild();
         ImGui::End();
+        if (search_view_hold_ && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) search_view_hold_ = false;
         ImGui::Render();
 
         constexpr float background[] = {0.071f, 0.078f, 0.094f, 1.0f};
@@ -1984,6 +2314,23 @@ private:
     HINSTANCE instance_;
     HWND window_{};
     std::vector<Option> favorites_;
+    char search_query_[128]{};
+    std::string search_last_query_;
+    std::vector<std::string> recent_searches_;
+    std::vector<SearchEntry> search_index_;
+    std::size_t search_index_logged_{};
+    bool search_index_dirty_{};
+    bool search_box_active_{};
+    bool search_focus_request_{};
+    bool search_clear_request_{};
+    bool search_view_hold_{};  // A click on the search view is in progress.
+    bool search_view_shown_{}; // The search view replaced the tabs in the last frame,
+    ImRect search_view_rect_{}; // at this screen rectangle.
+    bool search_enter_{};      // Enter was pressed in the box this frame.
+    bool search_cursor_moved_{};
+    int search_cursor_{-1};    // Row picked with Up/Down; -1 for none.
+    int search_row_count_{};
+    MenuTab select_tab_{MenuTab::Count}; // Tab to open on the next frame after a jump.
     bool favorites_autostart_{};
     std::vector<AutostartEntry> autostart_pending_;
     ULONGLONG autostart_ready_since_{};

@@ -1,5 +1,6 @@
-// Offline checks for the loader self-update: tag ordering, release JSON parsing, and installing a
-// package over a folder (including rollback when a file cannot be replaced).
+// Offline checks for the loader self-update: tag ordering, release JSON parsing, release-note
+// highlights, and installing a package over a folder (including rollback when a file cannot be
+// replaced).
 #include "updater.hpp"
 
 #include <Windows.h>
@@ -77,6 +78,55 @@ void releases() {
     expect(!updater::parse_release(R"({"message":"Not Found"})"), "an error response is rejected");
 }
 
+void release_notes() {
+    // The notes of release 2026-12-12.3, shortened.
+    const std::string notes =
+        "gta6master trainer adapted for the [vodka](https://github.com/skuza-oss/vodka) runner.\n\n"
+        "## What's new\n"
+        "- **Game speed above 1x now works at low frame rates** (World tab). The game limits each frame's\n"
+        "  time step to 1/15 s, and that limit was applied after the speed multiplier.\n"
+        "- Auto-pause (Esc) before showing the trainer works reliably (from 2026-12-12.2).\n"
+        "- New `Infinite ammo` checkbox for [all weapons](https://example.com). It keeps reserves full.\n"
+        "  - A nested detail that is not shown.\n\n"
+        "## Install\n"
+        "1. Extract the zip.\n"
+        "- Not part of what's new.\n";
+    const auto lines = updater::highlights(notes);
+    expect(lines.size() == 3, "only the What's new bullets are summarized");
+    if (lines.size() == 3) {
+        expect(lines[0] == L"Game speed above 1x now works at low frame rates (World tab)",
+            "a bullet shortens to its bold lead and the parenthesis after it");
+        expect(lines[1] == L"Auto-pause (Esc) before showing the trainer works reliably (from 2026-12-12.2)",
+            "a bullet without bold text keeps its first sentence");
+        expect(lines[2] == L"New Infinite ammo checkbox for all weapons", "Markdown code and links are removed");
+    }
+    expect(updater::highlights("## Changes\n- Something\n").empty(), "notes without What's new give nothing");
+
+    std::string many = "### WHAT'S NEW\n";
+    for (int i = 0; i < 9; ++i) many += "* Item " + std::to_string(i) + "\n";
+    const auto capped = updater::highlights(many, 3);
+    expect(capped.size() == 4 && capped[2] == L"Item 2" && capped[3] == L"…",
+        "the list is capped and ends with an ellipsis");
+
+    const auto long_line = updater::highlights("## What's new\n- " + std::string(60, 'a') + " " +
+        std::string(60, 'b') + " " + std::string(60, 'c') + "\n");
+    expect(long_line.size() == 1 && long_line[0].size() <= 141 && long_line[0].ends_with(L"b…"),
+        "long lines are cut at a word with an ellipsis");
+
+    // GitHub may escape non-ASCII text; the notes keep it, including surrogate pairs.
+    const std::string json = R"({"tag_name":"2026-12-13","assets":[{"name":"gta6master-vodka-x64.zip",
+        "browser_download_url":"https://github.com/dliedke/gta6master-vodka/releases/download/2026-12-13/gta6master-vodka-x64.zip"}],
+        "body":"## What’s new\r\n- **Search** (Player → Health) 🤖\r\n- Café \"quoted\"\r\n\r\n## Install\r\n- x"})";
+    const auto release = updater::parse_release(json);
+    expect(release && release->highlights.size() == 2, "release notes come with the release");
+    if (release && release->highlights.size() == 2) {
+        expect(release->highlights[0] == L"Search (Player → Health)", "\\u escapes are decoded");
+        expect(release->highlights[1] == L"Café \"quoted\"", "accents and quotes survive");
+    }
+    const auto emoji = updater::highlights("## What's new\n- Robot \xF0\x9F\xA4\x96\n");
+    expect(emoji.size() == 1 && emoji[0] == L"Robot \U0001F916", "UTF-8 outside the BMP survives");
+}
+
 void installs(const fs::path& root) {
     const fs::path target = root / L"install";
     const fs::path package = root / L"package";
@@ -119,6 +169,7 @@ void installs(const fs::path& root) {
 int main() {
     tags();
     releases();
+    release_notes();
     wchar_t temp[MAX_PATH + 1]{};
     GetTempPathW(MAX_PATH + 1, temp);
     const fs::path root = fs::path(temp) / (L"gta6master-updater-test-" + std::to_wstring(GetCurrentProcessId()));
