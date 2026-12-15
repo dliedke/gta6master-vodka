@@ -242,8 +242,17 @@ std::atomic<bool> g_auto_waypoint_enabled{};
 std::atomic<bool> g_auto_waypoint_reset_requested{};
 ULONGLONG g_auto_waypoint_last_check{};
 std::optional<Position> g_auto_waypoint_last_target;
-// Covers the landing spot (street level up to 48 m, dry ground up to 96 m from the marker).
-constexpr float kAutoWaypointArrivedRadius = 100.0f;
+// Covers the landing spot: street level up to 48 m, dry ground up to 96 m, and 80 m short of an
+// activity plus the street search there.
+constexpr float kAutoWaypointArrivedRadius = 150.0f;
+// Activities are cancelled by the game when the player appears on top of them, so teleports to
+// one land this far away and let the player walk or drive in.
+constexpr float kActivityApproachDistance = 80.0f;
+// A waypoint placed on a map icon snaps to the icon, whose height is a whole number (3.00, 25.00
+// in the logs). A waypoint clicked anywhere else takes the terrain height (3.69, 8.40, 1.37...).
+bool waypoint_on_map_icon(float z) noexcept {
+    return std::isfinite(z) && z != 0.0f && std::abs(z - std::round(z)) < 0.005f;
+}
 std::atomic<bool> g_wanted_refresh_pending{};
 std::mutex g_wanted_level_mutex;
 std::optional<int> g_wanted_level;
@@ -3173,7 +3182,8 @@ bool teleport_to_waypoint() {
         const auto vehicle = native_invoker::invoke<native_invoker::Entity>(kGetVehiclePedIsIn, ped, false);
         const auto entity = vehicle.IsValid() ? vehicle : ped;
         return trainer_features::begin_teleport(ped, entity, {waypoint.x, waypoint.y, waypoint.z},
-            native_invoker::invoke<float>(kGetEntityHeading, entity), true);
+            native_invoker::invoke<float>(kGetEntityHeading, entity), true,
+            waypoint_on_map_icon(waypoint.z) ? kActivityApproachDistance : 0.0f);
     });
 }
 

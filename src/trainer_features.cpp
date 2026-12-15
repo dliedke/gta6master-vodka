@@ -128,6 +128,8 @@ struct Teleport {
     float origin_heading{};
     bool ground{};
     bool street_checked{};
+    float approach{};
+    bool approach_done{};
     bool moved{};
     bool origin_valid{};
     bool undo{};
@@ -767,6 +769,34 @@ std::optional<LandingSpot> dry_land_near(Vector3 center) {
     }
     return best;
 }
+// Picks a dry spot `distance` metres from an activity, starting on the side the player comes from
+// and fanning out to both sides, so the game sees the player arrive instead of appear on it.
+LandingSpot approach_point(Vector3 center, Vector3 origin, bool origin_valid, float distance) {
+    constexpr float pi = 3.14159265f;
+    const float dx = origin.x - center.x;
+    const float dy = origin.y - center.y;
+    const float base = origin_valid && std::hypot(dx, dy) > 1.0f ? std::atan2(dy, dx) : -pi / 2.0f;
+    LandingSpot fallback{};
+    fallback.position.x = center.x + std::cos(base) * distance;
+    fallback.position.y = center.y + std::sin(base) * distance;
+    fallback.position.z = center.z;
+    fallback.distance = distance;
+    for (int i = 0; i < 16; ++i) {
+        const float side = (i % 2 == 0) ? 1.0f : -1.0f;
+        const float angle = base + side * static_cast<float>((i + 1) / 2) * (pi / 8.0f);
+        const float x = center.x + std::cos(angle) * distance;
+        const float y = center.y + std::sin(angle) * distance;
+        const auto z = ground_height(x, y);
+        if (!z || *z < dry_land) continue;
+        LandingSpot spot{};
+        spot.position.x = x;
+        spot.position.y = y;
+        spot.position.z = *z;
+        spot.distance = distance;
+        return spot;
+    }
+    return fallback; // Collision there is not loaded yet; the ground and water checks still run.
+}
 void teleport_tick() {
     if (!teleport_active.load()) return;
     const auto ped = invoke<Ped>(player, 0);
@@ -795,6 +825,27 @@ void teleport_tick() {
     }
     if (!invoke<bool>(collision_ready, teleport.target)) { teleport.ready_samples = 0; return; }
     if (++teleport.ready_samples < 3 || now - teleport.started < 200) return;
+    if (teleport.approach > 0.0f && !teleport.approach_done) {
+        teleport.approach_done = true;
+        const Vector3 activity = teleport.target;
+        const auto spot = approach_point(activity, teleport.origin, teleport.origin_valid, teleport.approach);
+        const float dx = activity.x - spot.position.x;
+        const float dy = activity.y - spot.position.y;
+        // Game headings are degrees counter-clockwise from north (+Y).
+        teleport.heading = std::atan2(-dx, dy) * 57.2957795f;
+        if (teleport.heading < 0.0f) teleport.heading += 360.0f;
+        char details[224];
+        std::snprintf(details, sizeof(details),
+            "Waypoint is on a map activity at (%.2f, %.2f); landing %.0f m away at (%.2f, %.2f) so the game "
+            "can start it as the player arrives.", activity.x, activity.y, spot.distance,
+            spot.position.x, spot.position.y);
+        gta6master_log::write(details);
+        teleport.target = spot.position;
+        teleport.ready_samples = 0;
+        invoke<void>(focus, teleport.target, Vector3{});
+        invoke<void>(collision_request, teleport.target);
+        return;
+    }
     if (teleport.ground && !teleport.street_checked) {
         teleport.street_checked = true;
         const bool in_water = ground_z < dry_land;
@@ -1141,7 +1192,7 @@ bool undo_teleport(Ped ped, Entity entity) {
     game_features::report_status(Text::TeleportLoading);
     return true;
 }
-Text begin_teleport(Ped ped, Entity entity, Vector3 position, float heading, bool ground) {
+Text begin_teleport(Ped ped, Entity entity, Vector3 position, float heading, bool ground, float approach) {
     if (teleport_active.load()) return Text::TeleportBusy;
     if (!teleport_available() || !ped.IsValid() || !entity.IsValid() || !finite(position) || !std::isfinite(heading))
         return Text::ActionFailed;
@@ -1151,6 +1202,7 @@ Text begin_teleport(Ped ped, Entity entity, Vector3 position, float heading, boo
     teleport.target = position;
     teleport.heading = heading;
     teleport.ground = ground;
+    teleport.approach = ground && std::isfinite(approach) ? std::max(approach, 0.0f) : 0.0f;
     teleport.started = GetTickCount64();
     teleport.origin = invoke<Vector3>(coordinates, entity, true);
     teleport.origin_heading = invoke<float>(heading_get, entity);

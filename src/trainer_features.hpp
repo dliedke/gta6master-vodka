@@ -44,8 +44,10 @@ bool teleport_available() noexcept;
 bool teleport_busy() noexcept;
 bool teleport_undo_available() noexcept;
 bool undo_teleport(native_invoker::Ped ped, native_invoker::Entity entity);
+// approach > 0 lands that many metres short of the position, on the side the player comes from,
+// facing it. Used for map activities, which the game cancels when the player appears on them.
 i18n::Text begin_teleport(native_invoker::Ped ped, native_invoker::Entity entity,
-    Vector3 position, float heading, bool ground);
+    Vector3 position, float heading, bool ground, float approach = 0.0f);
 bool cancel_teleport();
 
 } // namespace trainer_features
