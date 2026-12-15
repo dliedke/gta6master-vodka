@@ -242,6 +242,8 @@ std::atomic<bool> g_auto_waypoint_enabled{};
 std::atomic<bool> g_auto_waypoint_reset_requested{};
 ULONGLONG g_auto_waypoint_last_check{};
 std::optional<Position> g_auto_waypoint_last_target;
+// Covers the landing spot (street level up to 48 m, dry ground up to 96 m from the marker).
+constexpr float kAutoWaypointArrivedRadius = 100.0f;
 std::atomic<bool> g_wanted_refresh_pending{};
 std::mutex g_wanted_level_mutex;
 std::optional<int> g_wanted_level;
@@ -796,7 +798,27 @@ void tick() {
                     const bool changed = !g_auto_waypoint_last_target ||
                         std::hypot(target.x - g_auto_waypoint_last_target->x,
                             target.y - g_auto_waypoint_last_target->y) >= 2.0f;
-                    if (changed && teleport_to_waypoint()) g_auto_waypoint_last_target = target;
+                    if (changed) {
+                        // The game can report a shifted marker when the player walks into a building at
+                        // the waypoint. Treat a marker near the player as already reached; teleporting
+                        // again would throw the player back out (to the street or roof) in a loop.
+                        const auto ped = native_invoker::invoke<native_invoker::Ped>(kGetPlayerPed, std::int32_t{0});
+                        const auto player = ped.IsValid() ?
+                            native_invoker::invoke<NativeVector3>(kGetEntityCoords, ped, true) : NativeVector3{};
+                        const bool player_known = ped.IsValid() && std::isfinite(player.x) && std::isfinite(player.y);
+                        const float distance = player_known ?
+                            std::hypot(target.x - player.x, target.y - player.y) : -1.0f;
+                        const bool arrived = player_known && distance < kAutoWaypointArrivedRadius;
+                        char details[256];
+                        std::snprintf(details, sizeof(details),
+                            "Auto waypoint: marker at (%.2f, %.2f, %.2f), previous %s(%.2f, %.2f), player %.1f m away; %s.",
+                            target.x, target.y, target.z, g_auto_waypoint_last_target ? "" : "none ",
+                            g_auto_waypoint_last_target ? g_auto_waypoint_last_target->x : 0.0f,
+                            g_auto_waypoint_last_target ? g_auto_waypoint_last_target->y : 0.0f, distance,
+                            arrived ? "player is already there, not teleporting" : "teleporting");
+                        gta6master_log::write(details);
+                        if (arrived || teleport_to_waypoint()) g_auto_waypoint_last_target = target;
+                    }
                 }
             }
         }

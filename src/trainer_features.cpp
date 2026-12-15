@@ -127,6 +127,7 @@ struct Teleport {
     float heading{};
     float origin_heading{};
     bool ground{};
+    bool street_checked{};
     bool moved{};
     bool origin_valid{};
     bool undo{};
@@ -678,6 +679,94 @@ void ped_spawn_tick() {
         ", guid_low=" + std::to_string(ped.Low) + ", guid_high=" + std::to_string(ped.High));
     game_features::report_status(Text::PedSpawnCreated);
 }
+// The probe starts high above the point, so it returns the highest surface: a roof when the
+// point is on a building.
+std::optional<float> ground_height(float x, float y) {
+    float z{};
+    Vector3 normal{};
+    Vector3 probe{};
+    probe.x = x;
+    probe.y = y;
+    probe.z = 1000.0f;
+    if (!invoke<bool>(ground_query, probe, &z, &normal) || !std::isfinite(z)) return std::nullopt;
+    return z;
+}
+// There is no known water Native in this build. Sea level is about 0, every street seen in the logs
+// is 1.2 m or higher, and the probe ignores water, so ground below this is the sea or river bed.
+constexpr float dry_land = 0.5f;
+struct LandingSpot {
+    Vector3 position{};
+    float distance{};
+};
+// Map waypoints on buildings would land the player on the roof. Walk outward from the target
+// along 16 rays; on a ray that drops sharply (a building edge) and then levels out, the level
+// part is the street. The nearest such point wins, the higher one on ties so a pier edge does
+// not beat the street. Ordinary ground and hills have no sharp drop, so the target is kept.
+std::optional<LandingSpot> street_level_near(Vector3 center, float center_z) {
+    constexpr int rays = 16;
+    constexpr int steps = 12;
+    constexpr float step = 4.0f;      // metres between samples, up to 48 m out
+    constexpr float edge_drop = 2.5f; // drop over one step that counts as a building edge
+    constexpr float level = 2.0f;     // height change that still counts as level ground
+    constexpr float min_drop = 2.5f;  // the street must be this far below the target
+    std::optional<LandingSpot> best;
+    for (int ray = 0; ray < rays; ++ray) {
+        const float angle = static_cast<float>(ray) * 6.28318531f / rays;
+        float previous = center_z;
+        bool dropped = false;
+        for (int i = 1; i <= steps; ++i) {
+            const float radius = static_cast<float>(i) * step;
+            const float x = center.x + std::cos(angle) * radius;
+            const float y = center.y + std::sin(angle) * radius;
+            const auto z = ground_height(x, y);
+            if (!z) break; // Collision there is not loaded.
+            if (previous - *z >= edge_drop) {
+                dropped = true; // Keep walking down stepped roofs and ledges.
+            } else if (dropped) {
+                if (std::abs(*z - previous) <= level && center_z - *z >= min_drop && *z >= dry_land &&
+                    (!best || radius < best->distance ||
+                        (radius == best->distance && *z > best->position.z))) {
+                    LandingSpot found{};
+                    found.position.x = x;
+                    found.position.y = y;
+                    found.position.z = *z;
+                    found.distance = radius;
+                    best = found;
+                }
+                break;
+            }
+            previous = *z;
+        }
+    }
+    return best;
+}
+// A waypoint in the water: use the nearest dry ground, up to 96 m away.
+std::optional<LandingSpot> dry_land_near(Vector3 center) {
+    constexpr int rays = 16;
+    constexpr int steps = 24;
+    constexpr float step = 4.0f;
+    std::optional<LandingSpot> best;
+    for (int ray = 0; ray < rays; ++ray) {
+        const float angle = static_cast<float>(ray) * 6.28318531f / rays;
+        for (int i = 1; i <= steps; ++i) {
+            const float radius = static_cast<float>(i) * step;
+            if (best && radius >= best->distance) break;
+            const float x = center.x + std::cos(angle) * radius;
+            const float y = center.y + std::sin(angle) * radius;
+            const auto z = ground_height(x, y);
+            if (!z) break;
+            if (*z < dry_land) continue;
+            LandingSpot found{};
+            found.position.x = x;
+            found.position.y = y;
+            found.position.z = *z;
+            found.distance = radius;
+            best = found;
+            break;
+        }
+    }
+    return best;
+}
 void teleport_tick() {
     if (!teleport_active.load()) return;
     const auto ped = invoke<Ped>(player, 0);
@@ -696,16 +785,43 @@ void teleport_tick() {
         return;
     }
     invoke<void>(collision_request, teleport.target);
+    const float clearance = target == ped ? 0.5f : 1.0f;
+    float ground_z{};
     if (teleport.ground) {
-        float z{};
-        Vector3 normal{};
-        auto probe = teleport.target;
-        probe.z = std::max(probe.z, 1000.0f);
-        if (!invoke<bool>(ground_query, probe, &z, &normal) || !std::isfinite(z)) return;
-        teleport.target.z = z + (target == ped ? 0.5f : 1.0f);
+        const auto z = ground_height(teleport.target.x, teleport.target.y);
+        if (!z) return;
+        ground_z = *z;
+        teleport.target.z = ground_z + clearance;
     }
     if (!invoke<bool>(collision_ready, teleport.target)) { teleport.ready_samples = 0; return; }
     if (++teleport.ready_samples < 3 || now - teleport.started < 200) return;
+    if (teleport.ground && !teleport.street_checked) {
+        teleport.street_checked = true;
+        const bool in_water = ground_z < dry_land;
+        const auto spot = in_water ? dry_land_near(teleport.target) : street_level_near(teleport.target, ground_z);
+        char details[288];
+        std::snprintf(details, sizeof(details), "Ground teleport (%s) target (%.2f, %.2f, ground %.2f) %s",
+            target == ped ? "on foot" : "in a vehicle", teleport.target.x, teleport.target.y, ground_z,
+            in_water ? "looks like water; " : "");
+        std::string message = details;
+        if (spot) {
+            std::snprintf(details, sizeof(details), "%susing %s %.1f m away at (%.2f, %.2f, %.2f).",
+                in_water ? "" : "is raised; ", in_water ? "the nearest dry ground" : "the street level",
+                spot->distance, spot->position.x, spot->position.y, spot->position.z);
+        } else {
+            std::snprintf(details, sizeof(details), "%s; keeping it.",
+                in_water ? "has no dry ground within 96 m" : "has no lower street level nearby");
+        }
+        gta6master_log::write(message + details);
+        if (spot) {
+            teleport.target = spot->position;
+            teleport.target.z += clearance;
+            teleport.ready_samples = 0;
+            invoke<void>(focus, teleport.target, Vector3{});
+            invoke<void>(collision_request, teleport.target);
+            return;
+        }
+    }
     invoke<void>(move, target, teleport.target, teleport.heading, false, std::int32_t{0}, 0.0f);
     teleport.moved = true;
     teleport.placed = now;
