@@ -49,5 +49,9 @@ bool undo_teleport(native_invoker::Ped ped, native_invoker::Entity entity);
 i18n::Text begin_teleport(native_invoker::Ped ped, native_invoker::Entity entity,
     Vector3 position, float heading, bool ground, float approach = 0.0f);
 bool cancel_teleport();
+// Counts finished teleports (any result) and keeps the latest result, so a caller can tell whether
+// the teleport it started arrived, timed out or was cancelled. Game script thread only.
+std::uint32_t teleport_finish_count() noexcept;
+i18n::Text last_teleport_result() noexcept;
 
 } // namespace trainer_features
