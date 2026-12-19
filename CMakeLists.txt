@@ -78,7 +78,7 @@ add_executable(gta6master_cli src/loader.cpp src/app_icon.rc)
 set_target_properties(gta6master_cli PROPERTIES OUTPUT_NAME gta6master-cli)
 add_library(gta6master_module SHARED src/app.cpp src/native_invoker.cpp src/game_features.cpp src/logger.cpp src/lua_scripts.cpp
     src/process_memory.cpp src/saved_locations.cpp src/world_features.cpp src/trainer_features.cpp src/player_progress.cpp
-    src/vehicle_spawn.cpp src/vehicle_paint.cpp src/focus_lock.cpp src/game_speed_hook.cpp src/fault_guard.cpp src/host_input.cpp
+    src/vehicle_spawn.cpp src/vehicle_paint.cpp src/focus_lock.cpp src/game_speed_hook.cpp src/fault_guard.cpp src/host_input.cpp src/pad_filter.cpp
     src/menu_search.cpp
     "${imgui_SOURCE_DIR}/imgui.cpp"
     "${imgui_SOURCE_DIR}/imgui_draw.cpp"
@@ -90,7 +90,9 @@ add_library(gta6master_module SHARED src/app.cpp src/native_invoker.cpp src/game
 set_target_properties(gta6master_module PROPERTIES OUTPUT_NAME gta6master)
 target_include_directories(gta6master_module PRIVATE "${imgui_SOURCE_DIR}")
 # The ImGui item hooks drive the menu search (src/menu_search.cpp).
-target_compile_definitions(gta6master_module PRIVATE IMGUI_ENABLE_TEST_ENGINE)
+target_compile_definitions(gta6master_module PRIVATE IMGUI_ENABLE_TEST_ENGINE
+    # The menu feeds ImGui its own merged pad (XInput plus the game's GameInput pad, src/app.cpp).
+    IMGUI_IMPL_WIN32_DISABLE_GAMEPAD)
 target_link_libraries(gta6master_module PRIVATE d3d11 dxgi dwmapi minhook lua54 gta6master_i18n)
 add_dependencies(gta6master_app gta6master_module)
 add_dependencies(gta6master_cli gta6master_module)

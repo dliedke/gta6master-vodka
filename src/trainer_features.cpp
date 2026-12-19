@@ -2,6 +2,7 @@
 
 #include "fault_guard.hpp"
 #include "game_features.hpp"
+#include "key_state.hpp"
 #include "logger.hpp"
 #include "process_memory.hpp"
 #include "vehicle_spawn.hpp"
@@ -911,7 +912,7 @@ void noclip_tick(Entity entity) {
     GetWindowThreadProcessId(window, &pid);
     const auto menu = menu_window.load();
     if (pid != GetCurrentProcessId() || (menu && IsWindowVisible(menu)) || teleport_active.load()) return;
-    const auto key = [](int value) { return (GetAsyncKeyState(value) & 0x8000) ? 1.0f : 0.0f; };
+    const auto key = [](int value) { return key_down(value) ? 1.0f : 0.0f; };
     float forward = key('W') - key('S'), side = key('D') - key('A'), up = key(VK_SPACE) - key(VK_CONTROL);
     const float length = std::hypot(forward, side, up);
     if (length <= 0) return;
