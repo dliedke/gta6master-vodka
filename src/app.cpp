@@ -60,6 +60,7 @@ public:
         bool back{};     // B went down this poll.
         int tab_step{};  // -1 or 1: LB or RB was tapped (released without another button).
         bool connected{};
+        bool activity{};  // A button went down or the left stick moved this poll.
     };
 
     Buttons poll() {
@@ -104,18 +105,23 @@ public:
         previous_back_ = back;
         if (bumper_released(lb_, buttons, XINPUT_GAMEPAD_LEFT_SHOULDER)) result.tab_step = -1;
         if (bumper_released(rb_, buttons, XINPUT_GAMEPAD_RIGHT_SHOULDER)) result.tab_step = 1;
+        result.activity = (buttons & ~previous_buttons_) != 0 ||
+            std::abs(static_cast<int>(pad_.sThumbLX)) > XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE ||
+            std::abs(static_cast<int>(pad_.sThumbLY)) > XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE;
         // The D-pad repeats at a pad-friendly pace: ImGui's own repeat (after 0.2 s, 25 steps a
-        // second) ran through the list too fast. ImGui only ever sees single presses.
+        // second) ran through the list too fast. ImGui only ever sees single presses. Up and Down
+        // (moving through a list) repeat faster than Left and Right (adjusting a slider).
         const auto now = GetTickCount64();
         for (std::size_t i = 0; i < std::size(kDpad); ++i) {
             const WORD mask = kDpad[i].second;
             if (!(buttons & mask)) continue;
+            const bool vertical = (mask & (XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_DOWN)) != 0;
             if (!(previous_buttons_ & mask)) {
                 dpad_pulses_ |= mask;
-                dpad_next_[i] = now + kDpadRepeatDelayMs;
+                dpad_next_[i] = now + (vertical ? kDpadVerticalDelayMs : kDpadRepeatDelayMs);
             } else if (now >= dpad_next_[i]) {
                 dpad_pulses_ |= mask;
-                dpad_next_[i] = now + kDpadRepeatIntervalMs;
+                dpad_next_[i] = now + (vertical ? kDpadVerticalIntervalMs : kDpadRepeatIntervalMs);
             }
         }
         previous_buttons_ = buttons;
@@ -124,6 +130,8 @@ public:
 
     // Drops D-pad presses not yet given to ImGui (the open combo's D-pad Left is not a move).
     void discard_navigation() noexcept { dpad_pulses_ = 0; }
+
+    [[nodiscard]] bool connected() const noexcept { return connected_; }
 
     // Feeds the merged pad of the last poll to ImGui. The Win32 backend's own gamepad code is
     // compiled out (IMGUI_IMPL_WIN32_DISABLE_GAMEPAD): it only reads XInput slot 0, and two
@@ -238,6 +246,8 @@ private:
         {ImGuiKey_GamepadDpadUp, XINPUT_GAMEPAD_DPAD_UP}, {ImGuiKey_GamepadDpadDown, XINPUT_GAMEPAD_DPAD_DOWN}};
     static constexpr ULONGLONG kDpadRepeatDelayMs = 350;
     static constexpr ULONGLONG kDpadRepeatIntervalMs = 100;
+    static constexpr ULONGLONG kDpadVerticalDelayMs = 250;
+    static constexpr ULONGLONG kDpadVerticalIntervalMs = 60;
     ULONGLONG dpad_next_[std::size(kDpad)]{};
     WORD dpad_pulses_{};
     XINPUT_GAMEPAD pad_{};  // Merged state of the last poll.
@@ -488,10 +498,15 @@ std::optional<Option> option_from_label(Text label) {
     return std::nullopt;
 }
 
+// Set while a frame is drawn when the focused item can be a favorite (for the footer's hints).
+bool pad_favorite_focused = false;
+
 // Controller: Y (Triangle) on the item the D-pad is on adds it to or removes it from the
 // favorites. ImGui gives Y no meaning on checkboxes, list rows and buttons.
 bool pad_favorite_pressed() {
-    return ImGui::IsItemFocused() && ImGui::IsKeyPressed(ImGuiKey_GamepadFaceUp, false);
+    if (!ImGui::IsItemFocused()) return false;
+    pad_favorite_focused = true;
+    return ImGui::IsKeyPressed(ImGuiKey_GamepadFaceUp, false);
 }
 
 // Draws a clickable star; filled when the option is a favorite. Returns true when clicked.
@@ -754,6 +769,7 @@ public:
             const bool menu_pressed = (menu_primary && !previous_menu_primary) ||
                 (menu_secondary && !previous_menu_secondary) || pad.toggle;
             if (pad.toggle) controller_.discard_navigation();
+            if (pad.activity) pad_hints_ = true;
             // B backs out of popups and text fields first, like Esc clears the search first.
             const bool pad_back = pad.back && foreground == window_ && !ImGui::IsAnyItemActive() &&
                 !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
@@ -970,11 +986,30 @@ private:
         save_preference(L"GameSpeed", static_cast<DWORD>(std::lround(world_features::time_scale_target() * 100.0f)));
     }
 
+    // A new installation (no Favorites value yet) starts with these favorites. Autostart stays
+    // off by default, so they are only listed, not switched on.
+    static constexpr const char* default_favorites[]{"auto_repair", "infinite_ammo_all", "infinite_ammo_clip",
+        "infinite_ammo", "never_wanted", "nitro", "vehicle_invincible", "bulletproof_tyres", "infinite_fuel",
+        "game_speed", "no_random_police", "fast_run", "keep_vitals", "auto_waypoint", "god_mode"};
+
     void load_favorites() {
         favorites_.clear();
         DWORD size{};
-        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"Favorites",
-                RRF_RT_REG_SZ, nullptr, nullptr, &size) == ERROR_SUCCESS && size > sizeof(wchar_t)) {
+        const auto status = RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"Favorites",
+            RRF_RT_REG_SZ, nullptr, nullptr, &size);
+        if (status == ERROR_FILE_NOT_FOUND) {
+            for (const auto* id : default_favorites) {
+                const auto option = option_from_id(id);
+                if (!option) {
+                    gta6master_log::write(std::string("Default favorite ") + id + " is not a known option.");
+                } else if (!is_favorite(*option)) {
+                    favorites_.push_back(*option);
+                }
+            }
+            save_favorites();
+            gta6master_log::write("Favorites: new installation, added " + std::to_string(favorites_.size()) +
+                " default favorite(s).");
+        } else if (status == ERROR_SUCCESS && size > sizeof(wchar_t)) {
             std::wstring stored(size / sizeof(wchar_t), L'\0');
             if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"Favorites",
                     RRF_RT_REG_SZ, nullptr, stored.data(), &size) == ERROR_SUCCESS) {
@@ -1348,6 +1383,7 @@ private:
         ImGui::EndDisabled();
         section(text(Text::SavedLocations));
         ImGui::InputText(text(Text::LocationName), location_name_, sizeof(location_name_));
+        note_text_field();
         ImGui::BeginDisabled(!game_features::location_controls_available());
         if (ImGui::Button(text(Text::SaveCurrentLocation))) game_features::save_current_location(location_name_);
         ImGui::EndDisabled();
@@ -1691,6 +1727,7 @@ private:
         if (ImGui::Button(text(Text::PedCloneCurrent))) trainer_features::spawn_player_clone();
         ImGui::EndDisabled();
         ImGui::InputText(text(Text::PedModelName), ped_model_name_, sizeof(ped_model_name_));
+        note_text_field();
         ImGui::BeginDisabled(!trainer_features::ped_spawn_available() ||
             trainer_features::ped_spawn_pending() || trainer_features::ped_spawn_blocked() ||
             ped_model_name_[0] == '\0');
@@ -2048,6 +2085,7 @@ private:
     void draw_vehicle_browser() {
         const auto text = [this](Text key) { return i18n::utf8(language_, key); };
         const bool search_changed = ImGui::InputText(text(Text::SpawnSearch), spawn_search_, sizeof(spawn_search_));
+        note_text_field();
         const auto model_count = vehicle_spawn::preset_count();
         const auto category_count = vehicle_spawn::category_count();
         std::vector<unsigned> category_matches(category_count);
@@ -2554,7 +2592,135 @@ private:
             save_preference(L"ControllerShortcut", controller_shortcut_ ? 1u : 0u);
             set_gamepad_navigation(controller_shortcut_);
         }
+        draw_controller_buttons();
         ImGui::TextWrapped("%s", text(Text::ControllerShortcutHelp));
+    }
+
+    // Call right after an InputText: the footer's hints treat a focused text field apart from
+    // sliders (both are Inputable items).
+    void note_text_field() {
+        if (ImGui::IsItemFocused()) text_field_focused_ = true;
+    }
+
+    // Settings tab: what each controller button does, with the Xbox and PlayStation names. Plain
+    // text only, so the D-pad passes over the table.
+    void draw_controller_buttons() {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        const std::string dpad_left = text(Text::ControllerDpadLeft);
+        const std::string dpad_left_right = text(Text::ControllerDpadLeftRight);
+        const auto ps = [&](const char* symbol, Text name) { return std::string(symbol) + " " + text(name); };
+        struct Row {
+            Text action;
+            std::string xbox;
+            std::string playstation;
+        };
+        const Row table[]{
+            {Text::ControllerOpenMenu, "RT + " + dpad_left, "R2 + " + dpad_left},
+            {Text::ControllerMove, text(Text::ControllerDpad), text(Text::ControllerDpad)},
+            {Text::ControllerSelect, "A", ps("\xC3\x97", Text::ControllerCross)},            // ×
+            {Text::ControllerBack, "B", ps("\xE2\x97\x8B", Text::ControllerCircle)},        // ○
+            {Text::ControllerSwitchTabs, "LB / RB", "L1 / R1"},
+            {Text::ControllerFavorite, "Y", ps("\xE2\x96\xB3", Text::ControllerTriangle)},  // △
+            {Text::ControllerAdjust, dpad_left_right, dpad_left_right},
+        };
+        constexpr ImGuiTableFlags flags = ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingFixedFit |
+            ImGuiTableFlags_PadOuterX | ImGuiTableFlags_NoSavedSettings;
+        if (!ImGui::BeginTable("##controller_buttons", 3, flags)) return;
+        ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+        for (const char* header : {text(Text::ControllerAction), "Xbox", "PlayStation"}) {
+            ImGui::TableNextColumn();
+            ImGui::TextDisabled("%s", header);
+        }
+        for (const auto& row : table) {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(text(row.action));
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(row.xbox.c_str());
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(row.playstation.c_str());
+        }
+        ImGui::EndTable();
+    }
+
+    // Footer: the status message, and while the controller drives the menu, small dimmed button
+    // hints on the right (Xbox and PlayStation names). The hints are painted, not laid out as
+    // items, so the footer keeps its size and the D-pad never lands on them. They hide again on
+    // mouse or keyboard input, and when the window is too narrow for them.
+    void draw_status_line() {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        const auto& io = ImGui::GetIO();
+        bool keyboard = false;
+        for (int key = ImGuiKey_NamedKey_BEGIN; key < ImGuiKey_GamepadStart && !keyboard; ++key)
+            keyboard = ImGui::IsKeyPressed(static_cast<ImGuiKey>(key), false);
+        if (keyboard || io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f || ImGui::IsAnyMouseDown() ||
+            io.MouseWheel != 0.0f)
+            pad_hints_ = false;
+
+        struct Hint {
+            std::vector<const char*> chips;
+            const char* label;
+        };
+        std::vector<Hint> hints;
+        if (pad_hints_ && controller_shortcut_ && controller_.connected()) {
+            if (menu_search::focused_item_inputable() && !text_field_focused_)
+                hints.push_back({{"\xE2\x86\x90 \xE2\x86\x92"}, text(Text::PadHintAdjust)});  // ← →
+            if (pad_favorite_focused) hints.push_back({{"Y \xE2\x96\xB3"}, text(Text::PadHintFavorite)});  // △
+            hints.push_back({{"A \xC3\x97"}, text(Text::ControllerSelect)});                       // ×
+            hints.push_back({{"B \xE2\x97\x8B"}, text(Text::PadHintBack)});                       // ○
+            hints.push_back({{"LB/L1", "RB/R1"}, text(Text::PadHintTabs)});
+        }
+
+        ImGui::PushFont(nullptr, 13.0f);
+        const float pad_x = 5.0f * dpi_scale_;
+        const float pad_y = 1.0f * dpi_scale_;
+        const float chip_gap = 4.0f * dpi_scale_;
+        const float label_gap = 5.0f * dpi_scale_;
+        const float hint_gap = 14.0f * dpi_scale_;
+        const auto chip_width = [&](const char* chip) { return ImGui::CalcTextSize(chip).x + pad_x * 2.0f; };
+        float hints_width = 0.0f;
+        for (const auto& hint : hints) {
+            if (hints_width > 0.0f) hints_width += hint_gap;
+            for (const auto* chip : hint.chips) hints_width += chip_width(chip) + chip_gap;
+            hints_width += label_gap - chip_gap + ImGui::CalcTextSize(hint.label).x;
+        }
+        const float small_height = ImGui::GetFontSize();
+        ImGui::PopFont();
+
+        const float available = ImGui::GetContentRegionAvail().x;
+        if (hints_width > available * 0.7f) hints.clear();  // Too narrow: the status comes first.
+        const ImVec2 line = ImGui::GetCursorScreenPos();
+        const float line_height = ImGui::GetTextLineHeight();
+        if (hints.empty()) {
+            ImGui::TextWrapped("%s", text(game_features::status()));
+            return;
+        }
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + available - hints_width - hint_gap);
+        ImGui::TextUnformatted(text(game_features::status()));
+        ImGui::PopTextWrapPos();
+
+        ImGui::PushFont(nullptr, 13.0f);
+        auto* draw = ImGui::GetWindowDrawList();
+        const ImU32 chip_fill = ImGui::GetColorU32(ImGuiCol_FrameBg, 0.8f);
+        const ImU32 chip_border = ImGui::GetColorU32(ImGuiCol_TextDisabled, 0.45f);
+        const ImU32 chip_text = ImGui::GetColorU32(ImGuiCol_Text, 0.75f);
+        const ImU32 label_text = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+        const float chip_height = small_height + pad_y * 2.0f;
+        const float top = line.y + (line_height - chip_height) * 0.5f;
+        float x = line.x + available - hints_width;
+        for (const auto& hint : hints) {
+            for (const auto* chip : hint.chips) {
+                const float width = chip_width(chip);
+                draw->AddRectFilled(ImVec2(x, top), ImVec2(x + width, top + chip_height), chip_fill, 3.0f * dpi_scale_);
+                draw->AddRect(ImVec2(x, top), ImVec2(x + width, top + chip_height), chip_border, 3.0f * dpi_scale_);
+                draw->AddText(ImVec2(x + pad_x, top + pad_y), chip_text, chip);
+                x += width + chip_gap;
+            }
+            x += label_gap - chip_gap;
+            draw->AddText(ImVec2(x, top + pad_y), label_text, hint.label);
+            x += ImGui::CalcTextSize(hint.label).x + hint_gap;
+        }
+        ImGui::PopFont();
     }
 
     // Selects the previous (-1) or next (1) tab of the current tab bar, wrapping around, and
@@ -2683,6 +2849,7 @@ private:
             sizeof(search_query_), ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackHistory,
             &Menu::search_box_callback, this);
         search_box_active_ = ImGui::IsItemActive();
+        note_text_field();
         if (ImGui::IsItemActivated()) search_index_dirty_ = true;
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) && !search_box_active_)
             ImGui::SetTooltip("%s", text(Text::SearchTooltip));
@@ -2836,6 +3003,8 @@ private:
         // The pad drives the menu only while it has focus: the game gets the pad otherwise.
         controller_.feed_imgui(ImGui::GetIO(), controller_shortcut_ && GetForegroundWindow() == window_);
         ImGui::NewFrame();
+        pad_favorite_focused = false;
+        text_field_focused_ = false;
         if (overlay_active_) {
             ImGui::SetNextWindowPos(ImVec2(0, 0));
             ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize);
@@ -2939,7 +3108,7 @@ private:
         ImGui::EndChild();
         ImGui::Separator();
         ImGui::BeginChild("MenuStatus", ImVec2(0.0f, footer_height), ImGuiChildFlags_Borders);
-        ImGui::TextWrapped("%s", text(game_features::status()));
+        draw_status_line();
         ImGui::EndChild();
         ImGui::End();
         if (search_view_hold_ && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) search_view_hold_ = false;
@@ -3054,6 +3223,8 @@ private:
     UINT menu_hotkey_secondary_{VK_HOME};
     UINT waypoint_hotkey_{VK_END};
     bool controller_shortcut_{true};
+    bool pad_hints_{};           // The controller was used last (not the mouse or keyboard).
+    bool text_field_focused_{};  // This frame: the focused item is a text field.
     Controller controller_;
     const WeaponPreset* selected_weapon_{};
     int weapon_category_{-1};
