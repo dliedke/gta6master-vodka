@@ -38,7 +38,7 @@ Injiziere in `vodka.exe`, nicht in `vodka-launcher.exe`. Solange das Menü geöf
 
 | Tab | Highlights |
 | --- | --- |
-| Spieler | Gottmodus, Gesundheit und Panzerung, unbegrenzte Ausdauer, Fahndungslevel und nie gesucht, Noclip, schnelles Laufen, Unsichtbarkeit, kein Ragdoll, One-Shot-Kill, Teleport-Waffe |
+| Spieler | Gottmodus, Gesundheit und Panzerung, unbegrenzte Ausdauer, Fahndungslevel und nie gesucht, schnelles Laufen, Unsichtbarkeit, kein Ragdoll, One-Shot-Kill, Teleport-Waffe |
 | Attribute | Charakterränge, Strafregister, Beziehungen und Geld |
 | Fahrzeug | Spawnen aus 329 Modellen nach Kategorie, mit Favoriten und zuletzt erzeugten, Lackierung (Primär- und Sekundärfarbe), Reparatur und Auto-Reparatur, Boost, Nitro, kugelsichere Reifen, unbegrenzter Treibstoff, Türen, Lichter, Extras, Tacho-Overlay |
 | Waffen | Waffen erhalten und ausrüsten, Waffensammlungen, Munition auffüllen und unbegrenzte Munition |
@@ -46,6 +46,8 @@ Injiziere in `vodka.exe`, nicht in `vodka-launcher.exe`. Solange das Menü geöf
 | Welt | Zeit und Wetter, Spieltempo (0.1x-2x), Verkehrs- und Fußgängerdichte, Stromausfall, Aktionen in der Umgebung |
 | Skripte | Eigene Lua-Tabs und Automatisierungen |
 | Einstellungen | Sprache, Menütasten und Wegpunkt-Taste |
+
+Noclip ist nicht enthalten: Im vodka-Runner brachte es das Spiel zum Absturz ([#9](https://github.com/dliedke/gta6master-vodka/issues/9)). Nutze stattdessen das Noclip der [Kerosene](https://github.com/ACDevkit/Kerosene)-Mod.
 
 Die Oberfläche gibt es auf Englisch, vereinfachtem Chinesisch, Deutsch, Französisch, Spanisch, Italienisch, brasilianischem Portugiesisch, Niederländisch, Japanisch und Arabisch. Standardmäßig folgt sie der Anzeigesprache von Windows und fällt sonst auf Englisch zurück. Eine andere Sprache wählst du im Loader unter **Sprache**. Deine Auswahl, Favoriten und Einstellungen werden für dein Windows-Konto gespeichert.
 

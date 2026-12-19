@@ -38,7 +38,7 @@ Injectez dans `vodka.exe`, pas dans `vodka-launcher.exe`. Tant que le menu est o
 
 | Onglet | Points forts |
 | --- | --- |
-| Joueur | Mode dieu, santé et armure, endurance illimitée, niveau de recherche et jamais recherché, noclip, course rapide, invisibilité, pas de ragdoll, mort en un tir, pistolet de téléportation |
+| Joueur | Mode dieu, santé et armure, endurance illimitée, niveau de recherche et jamais recherché, course rapide, invisibilité, pas de ragdoll, mort en un tir, pistolet de téléportation |
 | Attributs | Rangs du personnage, casier judiciaire, relations et argent |
 | Véhicule | Apparition parmi 329 modèles par catégorie, avec favoris et récents, peinture (couleur principale et secondaire), réparation et réparation automatique, boost, nitro, pneus pare-balles, carburant infini, portes, phares, extras, compteur de vitesse en surimpression |
 | Armes | Obtenir et équiper des armes, collections d’armes, recharge et munitions infinies |
@@ -46,6 +46,8 @@ Injectez dans `vodka.exe`, pas dans `vodka-launcher.exe`. Tant que le menu est o
 | Monde | Heure et météo, vitesse du jeu (0.1x-2x), densité de la circulation et des piétons, panne de courant, actions sur la zone proche |
 | Scripts | Vos propres onglets et automatisations Lua |
 | Paramètres | Langue, touches du menu et touche du point de passage |
+
+Le noclip n'est pas inclus : dans le runner vodka, il faisait planter le jeu ([#9](https://github.com/dliedke/gta6master-vodka/issues/9)). Utilisez plutôt le noclip du mod [Kerosene](https://github.com/ACDevkit/Kerosene).
 
 L’interface est disponible en anglais, chinois simplifié, allemand, français, espagnol, italien, portugais du Brésil, néerlandais, japonais et arabe. Par défaut, elle suit la langue d’affichage de Windows et se rabat sur l’anglais. Pour en choisir une autre, utilisez **Langue** dans le loader. Votre choix, vos favoris et vos paramètres sont enregistrés pour votre compte Windows.
 

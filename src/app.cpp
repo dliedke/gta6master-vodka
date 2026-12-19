@@ -278,6 +278,8 @@ constexpr Text weapon_categories[]{
 constexpr int weapon_explosive_category = 9;
 constexpr UINT menu_hotkey_options[]{VK_INSERT, VK_F5, VK_HOME, VK_F6, VK_F7, VK_F8, VK_F9, VK_F10, VK_END, VK_DELETE};
 constexpr const char* menu_hotkey_names[]{"Insert", "F5", "Home", "F6", "F7", "F8", "F9", "F10", "End", "Delete"};
+// Issue #9: noclip lives in the Kerosene mod; the Player tab links to it.
+constexpr const char* kKeroseneUrl = "https://github.com/ACDevkit/Kerosene";
 
 std::string utf8(const std::wstring& text) {
     if (text.empty()) return {};
@@ -303,7 +305,7 @@ std::wstring wide_text(std::string_view text) {
 enum class Option {
     GodMode, KeepVitals, DisableSpecialAbility, OneShotKill, TeleportGun, AutoWalk, DrunkEffect,
     FirstPerson, InfiniteFocus, FastRun, NoGravity, EntityNoGravity, NoRagdoll, Invisible,
-    InfiniteBreath, Noclip, AutoHeal, NoDamage, FreezePosition, NoCollision, OnlyPlayerDamage,
+    InfiniteBreath, AutoHeal, NoDamage, FreezePosition, NoCollision, OnlyPlayerDamage,
     InfiniteStamina, NeverWanted, DisableWantedSystem, EveryoneIgnore, PoliceIgnore,
     AutoRepair, InfiniteFuel, AutoUpright, VehicleNoGravity, VehicleInvisible, BulletproofTyres,
     VehicleInvincible, Nitro, InfiniteAmmoAllWeapons, KeepWeaponsOnDeath, AutoRefillAmmo,
@@ -377,7 +379,6 @@ constexpr OptionSpec option_specs[]{
     TRAINER_TOGGLE(Option::NoRagdoll, "no_ragdoll", Text::NoRagdoll, Toggle::NoRagdoll),
     TRAINER_TOGGLE(Option::Invisible, "invisible", Text::Invisible, Toggle::Invisible),
     TRAINER_TOGGLE(Option::InfiniteBreath, "infinite_breath", Text::InfiniteBreath, Toggle::InfiniteBreath),
-    TRAINER_TOGGLE(Option::Noclip, "noclip", Text::Noclip, Toggle::Noclip),
     TRAINER_TOGGLE(Option::AutoHeal, "auto_heal", Text::AutoHeal, Toggle::AutoHeal),
     TRAINER_TOGGLE(Option::NoDamage, "no_damage", Text::NoDamage, Toggle::NoDamage),
     TRAINER_TOGGLE(Option::FreezePosition, "freeze_position", Text::FreezePosition, Toggle::FreezePosition),
@@ -619,10 +620,12 @@ public:
         height_ = std::min(static_cast<int>(780 * dpi_scale_),
             static_cast<int>(GetSystemMetrics(SM_CYSCREEN) * 0.84f));
         load_preferences();
-        window_ = CreateWindowExW(WS_EX_TOOLWINDOW, gta6master_window_class,
+        // Layered for the menu opacity setting (whole-window alpha; works with the blt-model swap chain).
+        window_ = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_LAYERED, gta6master_window_class,
             i18n::wide(language_, Text::AppTitle),
             WS_POPUP, 0, 0, width_, height_, game, nullptr, instance_, nullptr);
         if (!window_) return false;
+        apply_opacity();
 
         DXGI_SWAP_CHAIN_DESC desc{};
         desc.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
@@ -935,6 +938,12 @@ private:
             controller_shortcut_ = value != 0;
         value = 0;
         size = sizeof(value);
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"MenuOpacity",
+                RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS &&
+                value >= static_cast<DWORD>(kMinOpacity) && value <= 100)
+            menu_opacity_ = static_cast<int>(value);
+        value = 0;
+        size = sizeof(value);
         if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"GameSpeed",
                 RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value >= 10 && value <= 200)
             world_features::set_time_scale_target(static_cast<float>(value) / 100.0f);
@@ -1227,6 +1236,13 @@ private:
             ShowWindow(window_, SW_HIDE);
         }
         if (was_open) resume_game_after_menu(game);
+    }
+
+    // Menu and overlay opacity (Settings tab, HKCU\Software\gta6master\MenuOpacity, percent).
+    static constexpr int kMinOpacity = 40;
+    void apply_opacity() {
+        const int percent = std::clamp(menu_opacity_, kMinOpacity, 100);
+        SetLayeredWindowAttributes(window_, 0, static_cast<BYTE>(percent * 255 / 100), LWA_ALPHA);
     }
 
     void set_window_interactive(bool interactive) {
@@ -1698,15 +1714,14 @@ private:
         ImGui::BeginDisabled(!trainer_features::armour_available());
         if (ImGui::Button(text(Text::RefillArmour))) trainer_features::refill_armour();
         ImGui::EndDisabled();
-        for (const auto option : {Option::NoRagdoll, Option::Invisible, Option::InfiniteBreath, Option::Noclip,
+        for (const auto option : {Option::NoRagdoll, Option::Invisible, Option::InfiniteBreath,
                 Option::AutoHeal, Option::NoDamage, Option::FreezePosition, Option::NoCollision,
                 Option::OnlyPlayerDamage})
             option_checkbox(option);
-        if (trainer_features::enabled(trainer_features::Toggle::Noclip)) {
-            if (ImGui::SliderFloat(text(Text::NoclipSpeed), &noclip_speed_, 1.0f, 100.0f, "%.1f"))
-                trainer_features::set_noclip_speed(noclip_speed_);
-            ImGui::TextWrapped("%s", text(Text::NoclipHelp));
-        }
+        // Issue #9: moving the character every frame from outside a game script crashed the game in
+        // the vodka runner, so noclip was removed; Kerosene's runs inside a script thread.
+        ImGui::TextWrapped("%s", text(Text::NoclipKerosene));
+        ImGui::TextLinkOpenURL(kKeroseneUrl);
         const bool invincible = game_features::invincibility_enabled();
         ImGui::TextUnformatted(text(Text::Invincibility));
         ImGui::TextColored(invincible ? ImVec4(0.38f, 0.88f, 0.56f, 1.0f)
@@ -2594,6 +2609,10 @@ private:
         }
         draw_controller_buttons();
         ImGui::TextWrapped("%s", text(Text::ControllerShortcutHelp));
+        if (ImGui::SliderInt(text(Text::MenuOpacity), &menu_opacity_, kMinOpacity, 100, "%d%%",
+                ImGuiSliderFlags_AlwaysClamp)) apply_opacity();
+        if (ImGui::IsItemDeactivatedAfterEdit())
+            save_preference(L"MenuOpacity", static_cast<DWORD>(menu_opacity_));
     }
 
     // Call right after an InputText: the footer's hints treat a focused text field apart from
@@ -2953,6 +2972,8 @@ private:
             float label_end{};
             if (entry.option) {
                 const auto& spec = option_spec(*entry.option);
+                // enabled() changes once the game thread applies the request, so log the request.
+                const bool was_enabled = spec.enabled();
                 bool toggled = option_checkbox(*entry.option);
                 if (current && search_enter_ && spec.available()) {
                     spec.set(!spec.enabled());
@@ -2968,7 +2989,7 @@ private:
                 if (toggled) {
                     remember_search();
                     gta6master_log::write(std::string("Menu search: switched ") + spec.id +
-                        (spec.enabled() ? " on." : " off."));
+                        (was_enabled ? " off." : " on."));
                 }
             } else {
                 if (ImGui::Selectable(entry.label.c_str(), current) || (current && search_enter_))
@@ -3189,7 +3210,6 @@ private:
     float traffic_density_{1.0f};
     float pedestrian_density_{1.0f};
     float stamina_depletion_{1.0f};
-    float noclip_speed_{10.0f};
     int progress_character_{};
     int attribute_ranks_[2][4]{{100, 100, 100, 100}, {100, 100, 100, 100}};
     int criminal_record_[2]{};
@@ -3223,6 +3243,7 @@ private:
     UINT menu_hotkey_secondary_{VK_HOME};
     UINT waypoint_hotkey_{VK_END};
     bool controller_shortcut_{true};
+    int menu_opacity_{85};
     bool pad_hints_{};           // The controller was used last (not the mouse or keyboard).
     bool text_field_focused_{};  // This frame: the focused item is a text field.
     Controller controller_;

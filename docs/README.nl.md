@@ -38,7 +38,7 @@ Injecteer in `vodka.exe`, niet in `vodka-launcher.exe`. Zolang het menu open is,
 
 | Tabblad | Hoogtepunten |
 | --- | --- |
-| Speler | Godmodus, gezondheid en pantser, onbeperkt uithoudingsvermogen, wanted-niveau en nooit gezocht, noclip, snel rennen, onzichtbaarheid, geen ragdoll, in één schot dood, teleportgeweer |
+| Speler | Godmodus, gezondheid en pantser, onbeperkt uithoudingsvermogen, wanted-niveau en nooit gezocht, snel rennen, onzichtbaarheid, geen ragdoll, in één schot dood, teleportgeweer |
 | Attributen | Rangen van het personage, strafblad, relaties en geld |
 | Voertuig | Spawnen uit 329 modellen per categorie, met favorieten en recent, lak (primaire en secundaire kleur), reparatie en automatische reparatie, boost, nitro, kogelvrije banden, oneindige brandstof, deuren, lichten, extra's, snelheidsmeter-overlay |
 | Wapens | Wapens krijgen en uitrusten, wapencollecties, munitie bijvullen en oneindige munitie |
@@ -46,6 +46,8 @@ Injecteer in `vodka.exe`, niet in `vodka-launcher.exe`. Zolang het menu open is,
 | Wereld | Tijd en weer, spelsnelheid (0.1x-2x), verkeers- en voetgangersdichtheid, stroomuitval, acties in de omgeving |
 | Scripts | Je eigen Lua-tabbladen en automatiseringen |
 | Instellingen | Taal, menutoetsen en waypoint-toets |
+
+Noclip zit er niet in: in de vodka-runner liet het de game crashen ([#9](https://github.com/dliedke/gta6master-vodka/issues/9)). Gebruik in plaats daarvan de noclip van de [Kerosene](https://github.com/ACDevkit/Kerosene)-mod.
 
 De interface is beschikbaar in het Engels, vereenvoudigd Chinees, Duits, Frans, Spaans, Italiaans, Braziliaans Portugees, Nederlands, Japans en Arabisch. Standaard volgt hij de weergavetaal van Windows en anders Engels. Kies een andere taal via **Taal** in de loader. Je keuze, favorieten en instellingen worden voor je Windows-account opgeslagen.
 

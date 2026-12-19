@@ -38,7 +38,7 @@ Inject into `vodka.exe`, not `vodka-launcher.exe`. While the menu is open, the g
 
 | Tab | Highlights |
 | --- | --- |
-| Player | God mode, health and armour, unlimited stamina, wanted level and never wanted, noclip, fast run, invisibility, no ragdoll, one-shot kill, teleport gun |
+| Player | God mode, health and armour, unlimited stamina, wanted level and never wanted, fast run, invisibility, no ragdoll, one-shot kill, teleport gun |
 | Attributes | Character ranks, criminal record, relationships and cash |
 | Vehicle | Spawn from 329 models by category, with favorites and recent, paint (primary and secondary colour), repair and auto-repair, boost, nitro, bulletproof tyres, infinite fuel, doors, lights, extras, speedometer overlay |
 | Weapons | Get and equip weapons, weapon collections, ammo refill and infinite ammo |
@@ -46,6 +46,8 @@ Inject into `vodka.exe`, not `vodka-launcher.exe`. While the menu is open, the g
 | World | Time and weather control, game speed (0.1x-2x), traffic and pedestrian density, blackout, nearby-area actions |
 | Scripts | Your own Lua tabs and automations |
 | Settings | Language, menu keys and the waypoint key |
+
+Noclip is not included: in the vodka runner it crashed the game ([#9](https://github.com/dliedke/gta6master-vodka/issues/9)). Use the noclip of the [Kerosene](https://github.com/ACDevkit/Kerosene) mod instead.
 
 The interface is available in English, Simplified Chinese, German, French, Spanish, Italian, Brazilian Portuguese, Dutch, Japanese and Arabic. By default it follows your Windows display language and falls back to English. To pick another one, use **Language** in the loader. Your choice, favorites and settings are saved for your Windows account.
 
