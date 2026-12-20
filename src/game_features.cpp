@@ -287,6 +287,9 @@ constexpr std::uint32_t kMissionBlipCategories[] = {0x59F93835, 0xD747071F, 0xA7
 // that shows a sprite cannot borrow a category from another blip; it is a mission only when its
 // sprite is one of these. Bars, shops and other one-off places land at their icon.
 constexpr std::uint32_t kMissionBlipSprites[] = {0x567F3AC3, 0xFA79D23F, 0x50A12A3A};
+// Garages share a category with mission icons but are not missions: land at them (confirmed in
+// game, 2026-12-20).
+constexpr std::uint32_t kGarageBlipSprite = 0x493FE1FE;
 struct WaypointIcon {
     bool known{};            // The state could be read.
     std::uint32_t hash{};    // Non-zero when the waypoint is on a map icon.
@@ -360,7 +363,8 @@ float waypoint_approach_distance(float z) {
     const auto categories = sprite_categories(icon.blip, icon.sprite);
     const bool known_mission_sprite = std::find(std::begin(kMissionBlipSprites), std::end(kMissionBlipSprites),
         icon.sprite) != std::end(kMissionBlipSprites);
-    const bool mission = categories.missions || (!categories.blips && known_mission_sprite);
+    const bool mission = icon.sprite != kGarageBlipSprite &&
+        (categories.missions || (!categories.blips && known_mission_sprite));
     std::snprintf(details, sizeof(details),
         "Waypoint is on a map icon (hash 0x%08X, sprite 0x%08X; %u other blips, category 0x%08X, %u in a "
         "mission category); %s.", icon.hash, icon.sprite, categories.blips, categories.first,
@@ -368,6 +372,26 @@ float waypoint_approach_distance(float z) {
                                      : "not a mission, landing at the icon");
     gta6master_log::write(details);
     return mission ? kActivityApproachDistance : 0.0f;
+}
+// Exact landing spots for places players often go to, where the street search lands inside the
+// building. Each spot was recorded in game by standing at it: the player's GET_ENTITY_COORDS and
+// GET_ENTITY_HEADING (radians). `icon` is the waypoint position when it is set on the map icon.
+struct KnownLanding {
+    const char* name;
+    float icon_x, icon_y;
+    float x, y, z, heading;
+};
+constexpr KnownLanding kKnownLandings[] = {
+    {"Randy", -2638.34f, 855.37f, -2630.02f, 862.92f, 3.51f, 1.936f},
+    {"Moses", -6443.25f, 3284.50f, -6447.19f, 3287.73f, 4.34f, 3.770f},
+    {"Tyrone", -812.97f, 1420.54f, -815.01f, 1419.17f, 6.95f, 5.795f},
+    {"Garage (-6626, 3655)", -6626.43f, 3654.51f, -6623.96f, 3648.65f, 5.19f, 0.099f},
+};
+constexpr float kKnownLandingRadius = 3.0f;
+const KnownLanding* known_landing(float x, float y) noexcept {
+    for (const auto& landing : kKnownLandings)
+        if (std::hypot(x - landing.icon_x, y - landing.icon_y) <= kKnownLandingRadius) return &landing;
+    return nullptr;
 }
 std::atomic<bool> g_wanted_refresh_pending{};
 std::mutex g_wanted_level_mutex;
@@ -3363,6 +3387,16 @@ bool teleport_to_waypoint() {
             (waypoint.x == 0 && waypoint.y == 0)) return Text::WaypointInvalid;
         const auto vehicle = native_invoker::invoke<native_invoker::Entity>(kGetVehiclePedIsIn, ped, false);
         const auto entity = vehicle.IsValid() ? vehicle : ped;
+        if (const auto* landing = known_landing(waypoint.x, waypoint.y)) {
+            char details[192];
+            std::snprintf(details, sizeof(details),
+                "Waypoint is at a known place (%s); landing at its recorded spot (%.2f, %.2f, %.2f).",
+                landing->name, landing->x, landing->y, landing->z);
+            gta6master_log::write(details);
+            const float lift = vehicle.IsValid() ? 0.5f : 0.0f;
+            return trainer_features::begin_teleport(ped, entity,
+                {landing->x, landing->y, landing->z + lift}, landing->heading, false);
+        }
         return trainer_features::begin_teleport(ped, entity, {waypoint.x, waypoint.y, waypoint.z},
             native_invoker::invoke<float>(kGetEntityHeading, entity), true,
             waypoint_approach_distance(waypoint.z));
