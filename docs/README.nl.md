@@ -5,6 +5,12 @@
 Een singleplayer-trainer voor GTA VI op Windows x64 die werkt met de runners [vodka](https://github.com/skuza-oss/vodka) (larp) en [VIctory](https://github.com/Marvisak/VIctory). Hij is gemaakt voor de build Scarlett `1.0.2.1`. Dit is een fork van [oakboat/gta6master](https://github.com/oakboat/gta6master), aangepast voor vodka.
 
 <p align="center">
+  <a href="https://www.buymeacoffee.com/dliedke" target="_blank" rel="noopener noreferrer"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="45"></a>
+</p>
+
+<p align="center">☕ Maakt de trainer je spel leuker? Trakteer me dan op een kopje koffie. Zo blijven de updates komen. Heel erg bedankt voor je steun! ❤️</p>
+
+<p align="center">
   <img src="images/menu-favorites.png" alt="Favorieten" width="49%">
   <img src="images/menu-vehicle.png" alt="Voertuig" width="49%">
 </p>
@@ -86,3 +92,36 @@ De programma's komen in `build\bin\Release`. GitHub Actions bouwt ook bij elke p
 - **[oakboat/gta6master](https://github.com/oakboat/gta6master)** van oakboat en bijdragers is de oorspronkelijke trainer. Bijna alles hier komt uit dat project. Geef het een ster en steun het.
 - **[vodka](https://github.com/skuza-oss/vodka)** en **[VIctory](https://github.com/Marvisak/VIctory)** zijn de runners waarmee de trainer werkt.
 - **[Dear ImGui](https://github.com/ocornut/imgui)**, **[MinHook](https://github.com/TsudaKageyu/minhook)** en **[Lua](https://www.lua.org/)** worden gebruikt onder hun eigen licenties, die in de release-ZIP zitten.
+
+## Tip: het happy end
+
+GTA VI heeft een happy end, **Two Years Later** (Twee jaar later), waarin Jason en Lucia overleven en samen met hun zoon verder gaan. Hieronder staan spoilers over het einde van het verhaal.
+
+<details>
+<summary>Zo krijg je het einde <b>Two Years Later</b></summary>
+
+**1. Voor de laatste missie**
+
+| Voorwaarde | Nodig | In de trainer |
+| --- | --- | --- |
+| Relatie | 🔥 Hoogste niveau (4/4) | Tab **Attributen**: zet **Relatiepunten** op 100, klik op **Relatie toepassen** en zet **Relatie vergrendelen** aan |
+| Crimineel profiel van Jason | Professional | Tab **Attributen**: kies **Professional** bij **Profiel van Jason** en zet **Profiel van Jason vergrendelen** aan |
+| Crimineel profiel van Lucia | Professional | Tab **Attributen**: kies **Professional** bij **Profiel van Lucia** en zet **Profiel van Lucia vergrendelen** aan |
+| BuckMe-gezinsspaarrekening | $ 2.000.000 | Tab **Speler**, **BuckMe (bank)**: stort het geld en zet het daarna in het spel over naar de gezinsspaarrekening |
+
+Het geld moet op de gezinsspaarrekening staan. Geld op de eigen rekeningen telt niet mee.
+
+**2. Keuzes in de laatste missie**
+
+1. Schiet Méndez neer en weiger zijn deal.
+2. Kies op de brug **Swim for It** (Wegzwemmen).
+3. Als **Exit** (Uitstappen) verschijnt, stap dan met Lucia uit de auto voordat de tijd om is.
+4. Jason moet ongewapend uitstappen.
+
+**3. Wat gebeurt er in het happy end?**
+
+Jason wordt gearresteerd en Lucia ontsnapt. Twee jaar later koopt ze hem met het geld vrij, en samen vertrekken ze met hun zoon.
+
+Heb je het verhaal al uitgespeeld, dan hoef je niet per se opnieuw te beginnen. Na de aftiteling kun je de criminele profielen nog verbeteren en geld sparen. Het relatieniveau ligt dan wel vast, dus misschien heb je een eerdere save nodig.
+
+</details>

@@ -5,6 +5,12 @@
 Windows x64 向けの GTA VI シングルプレイヤー用トレーナーです。[vodka](https://github.com/skuza-oss/vodka)（larp）と [VIctory](https://github.com/Marvisak/VIctory) のランナーで動作し、Scarlett `1.0.2.1` ビルドに対応しています。[oakboat/gta6master](https://github.com/oakboat/gta6master) のフォークで、vodka 向けに調整しています。
 
 <p align="center">
+  <a href="https://www.buymeacoffee.com/dliedke" target="_blank" rel="noopener noreferrer"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="45"></a>
+</p>
+
+<p align="center">☕ このトレーナーでゲームがもっと楽しくなったら、コーヒーを一杯おごっていただけるとうれしいです。今後のアップデートの励みになります。応援ありがとうございます！❤️</p>
+
+<p align="center">
   <img src="images/menu-favorites.png" alt="お気に入り" width="49%">
   <img src="images/menu-vehicle.png" alt="車両" width="49%">
 </p>
@@ -86,3 +92,36 @@ ctest --test-dir build -C Release --output-on-failure
 - **[oakboat/gta6master](https://github.com/oakboat/gta6master)**（oakboat とコントリビューター）がオリジナルのトレーナーです。ここにあるほぼすべてはこのプロジェクトに由来します。ぜひスターを付けて応援してください。
 - **[vodka](https://github.com/skuza-oss/vodka)** と **[VIctory](https://github.com/Marvisak/VIctory)** は、このトレーナーが対応するランナーです。
 - **[Dear ImGui](https://github.com/ocornut/imgui)**、**[MinHook](https://github.com/TsudaKageyu/minhook)**、**[Lua](https://www.lua.org/)** はそれぞれのライセンスの下で使用しており、ライセンスはリリース ZIP に含まれています。
+
+## ヒント：ハッピーエンド
+
+GTA VI には、Jason と Lucia が生き延びて息子と一緒に暮らすハッピーエンド **Two Years Later**（2年後）があります。以下は物語の結末のネタバレを含みます。
+
+<details>
+<summary><b>Two Years Later</b> エンディングの迎え方</summary>
+
+**1. 最後のミッションの前に**
+
+| 条件 | 必要なもの | トレーナーでは |
+| --- | --- | --- |
+| 関係 | 🔥 最高レベル（4/4） | **能力値** タブ：**関係ポイント** を 100 にして **関係を適用** を押し、**関係をロック** をオン |
+| Jason の犯罪プロフィール | プロフェッショナル | **能力値** タブ：**Jason のプロフィール** で **プロフェッショナル** を選び、**Jason のプロフィールをロック** をオン |
+| Lucia の犯罪プロフィール | プロフェッショナル | **能力値** タブ：**Lucia のプロフィール** で **プロフェッショナル** を選び、**Lucia のプロフィールをロック** をオン |
+| BuckMe の家族貯金 | $2,000,000 | **プレイヤー** タブ、**BuckMe（銀行）**：お金を入金し、ゲーム内で家族貯金に移す |
+
+お金は家族貯金に入っている必要があります。個人口座のお金は数えられません。
+
+**2. 最終ミッションでの選択**
+
+1. Méndez を撃ち、彼の取引を断る。
+2. 橋の上で **Swim for It**（泳いで逃げる）を選ぶ。
+3. **Exit**（降りる）が表示されたら、時間切れになる前に Lucia と一緒に車を降りる。
+4. Jason は武器を持たずに降りる必要があります。
+
+**3. ハッピーエンドでは何が起こる？**
+
+Jason は逮捕されますが、Lucia は逃げ切ります。2年後、彼女はそのお金で Jason の自由を手に入れ、2人は息子と一緒に旅立ちます。
+
+すでにクリア済みでも、必ずしも最初からやり直す必要はありません。エンディングの後でも犯罪プロフィールを改善し、お金を貯められます。ただし関係のレベルは固定されるため、以前のセーブデータが必要になることがあります。
+
+</details>
