@@ -125,6 +125,7 @@ struct Teleport {
     float heading{};
     float origin_heading{};
     bool ground{};
+    float hint_z{}; // the waypoint's own height, NaN when there is none
     bool street_checked{};
     float approach{};
     bool approach_done{};
@@ -692,7 +693,12 @@ struct LandingSpot {
 // along 16 rays; on a ray that drops sharply (a building edge) and then levels out, the level
 // part is the street. The nearest such point wins, the higher one on ties so a pier edge does
 // not beat the street. Ordinary ground and hills have no sharp drop, so the target is kept.
-std::optional<LandingSpot> street_level_near(Vector3 center, float center_z) {
+// The waypoint's own height (`hint_z`, about a metre above the street at map icons) tells the
+// street from a lower roof, porch or awning: a level part more than a metre above it is walked
+// over, and a point near it wins over every other one. It also lets a street at sea level
+// through, which `dry_land` would otherwise take for water (the Yasmani icon: marker 1.37 m,
+// street 0.1 m, a porch at 3.3 m that the player should not land on).
+std::optional<LandingSpot> street_level_near(Vector3 center, float center_z, float hint_z) {
     constexpr int rays = 16;
     // Map icons sit in the middle of the building (at roof height), not at the door, so the
     // street next to the wall is the closest the player can land to the entrance. 2 m samples
@@ -702,10 +708,17 @@ std::optional<LandingSpot> street_level_near(Vector3 center, float center_z) {
     constexpr float edge_drop = 2.5f; // drop over one step that counts as a building edge
     constexpr float level = 2.0f;     // height change that still counts as level ground
     constexpr float min_drop = 2.5f;  // the street must be this far below the target
+    constexpr float hint_above = 1.0f; // the street is at most this far above the waypoint
+    constexpr float hint_below = 2.5f; // and at most this far below it
+    const bool hinted = std::isfinite(hint_z) && center_z - hint_z >= min_drop;
     std::optional<LandingSpot> best;
+    bool best_hinted = false;
     for (int ray = 0; ray < rays; ++ray) {
         const float angle = static_cast<float>(ray) * 6.28318531f / rays;
-        float previous = center_z;
+        // `previous` is the last sample; once the ray has dropped it is the first point past the
+        // edge, which is where the player lands when the next sample shows it is level ground.
+        Vector3 previous{center.x, center.y, center_z};
+        float previous_radius = 0.0f;
         bool dropped = false;
         for (int i = 1; i <= steps; ++i) {
             const float radius = static_cast<float>(i) * step;
@@ -713,22 +726,30 @@ std::optional<LandingSpot> street_level_near(Vector3 center, float center_z) {
             const float y = center.y + std::sin(angle) * radius;
             const auto z = ground_height(x, y);
             if (!z) break; // Collision there is not loaded.
-            if (previous - *z >= edge_drop) {
+            if (previous.z - *z >= edge_drop) {
                 dropped = true; // Keep walking down stepped roofs and ledges.
             } else if (dropped) {
-                if (std::abs(*z - previous) <= level && center_z - *z >= min_drop && *z >= dry_land &&
-                    (!best || radius < best->distance ||
-                        (radius == best->distance && *z > best->position.z))) {
+                // Steps and ramps down are fine; rising ground or a point too high to be the street
+                // ends the ray.
+                if (*z - previous.z > level || center_z - previous.z < min_drop) break;
+                const bool near_hint = hinted && previous.z <= hint_z + hint_above &&
+                    previous.z >= hint_z - hint_below;
+                if (previous.z < dry_land && !near_hint) break;
+                const bool better = !best || (near_hint && !best_hinted) ||
+                    (near_hint == best_hinted && (previous_radius < best->distance ||
+                        (previous_radius == best->distance && previous.z > best->position.z)));
+                if (better) {
                     LandingSpot found{};
-                    found.position.x = x;
-                    found.position.y = y;
-                    found.position.z = *z;
-                    found.distance = radius;
+                    found.position = previous;
+                    found.distance = previous_radius;
                     best = found;
+                    best_hinted = near_hint;
                 }
-                break;
+                // Above the waypoint it is a porch or a lower roof: walk on towards the street.
+                if (!hinted || near_hint || previous.z < hint_z) break;
             }
-            previous = *z;
+            previous = {x, y, *z};
+            previous_radius = radius;
         }
     }
     return best;
@@ -857,11 +878,13 @@ void teleport_tick() {
     if (teleport.ground && !teleport.street_checked) {
         teleport.street_checked = true;
         const bool in_water = ground_z < dry_land;
-        const auto spot = in_water ? dry_land_near(teleport.target) : street_level_near(teleport.target, ground_z);
+        const auto spot = in_water ? dry_land_near(teleport.target)
+                                   : street_level_near(teleport.target, ground_z, teleport.hint_z);
         char details[288];
-        std::snprintf(details, sizeof(details), "Ground teleport (%s) target (%.2f, %.2f, ground %.2f) %s",
+        std::snprintf(details, sizeof(details),
+            "Ground teleport (%s) target (%.2f, %.2f, ground %.2f, waypoint height %.2f) %s",
             target == ped ? "on foot" : "in a vehicle", teleport.target.x, teleport.target.y, ground_z,
-            in_water ? "looks like water; " : "");
+            teleport.hint_z, in_water ? "looks like water; " : "");
         std::string message = details;
         if (spot) {
             std::snprintf(details, sizeof(details), "%susing %s %.1f m away at (%.2f, %.2f, %.2f).",
@@ -1174,6 +1197,7 @@ Text begin_teleport(Ped ped, Entity entity, Vector3 position, float heading, boo
     teleport.target = position;
     teleport.heading = heading;
     teleport.ground = ground;
+    teleport.hint_z = ground ? position.z : std::numeric_limits<float>::quiet_NaN();
     teleport.approach = ground && std::isfinite(approach) ? std::max(approach, 0.0f) : 0.0f;
     teleport.started = GetTickCount64();
     teleport.focused = teleport.started;
