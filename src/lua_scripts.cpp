@@ -1124,6 +1124,13 @@ constexpr TrainerOption kTrainerOptions[]{
         [](bool value) { return world_features::set_weather_hold_enabled(value, 0); }, hold_weather},
     {"infinite_focus", [] { return native_invoker::ready() && focus_lock::available(); }, focus_lock::enabled,
         [](bool value) { focus_lock::request(value); return true; }},
+    // Progress
+    {"lock_lucia_profile", player_progress::criminal_record_available, [] { return player_progress::criminal_lock_enabled(0); },
+        [](bool value) { return player_progress::set_criminal_lock(0, value); }},
+    {"lock_jason_profile", player_progress::criminal_record_available, [] { return player_progress::criminal_lock_enabled(1); },
+        [](bool value) { return player_progress::set_criminal_lock(1, value); }},
+    {"lock_relationship", player_progress::relationship_available, player_progress::relationship_lock_enabled,
+        player_progress::set_relationship_lock},
 };
 
 const TrainerOption* find_trainer_option(lua_State* state, int index) {
@@ -1557,6 +1564,16 @@ constexpr TrainerAction kTrainerActions[]{
             const int character = character_argument(a);
             const int level = a.integer("level", 0, 3);
             return !a.failed() && PP::set_criminal_record(character, level); }},
+    {"set_criminal_profile", "character (\"lucia\" or \"jason\"), profile 0-4 (Professional, Hardened, Violent, Psycho, "
+        "Irredeemable)", PP::criminal_record_available, [](ActionArgs& a) {
+            const int character = character_argument(a);
+            const int profile = a.integer("profile", 0, PP::criminal_profile_count - 1);
+            return !a.failed() && PP::set_criminal_profile(character, profile); }},
+    {"set_criminal_score", "character (\"lucia\" or \"jason\"), score -100-10", PP::criminal_record_available,
+        [](ActionArgs& a) {
+            const int character = character_argument(a);
+            const int score = a.integer("score", PP::criminal_score_min, PP::criminal_score_max);
+            return !a.failed() && PP::set_criminal_score(character, score); }},
     {"set_relationship", "points 0-100", PP::relationship_available, [](ActionArgs& a) {
         const int points = a.integer("points", 0, 100); return !a.failed() && PP::set_relationship(points); }},
 

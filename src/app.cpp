@@ -317,7 +317,8 @@ enum class Option {
     AutoRepair, InfiniteFuel, AutoUpright, VehicleNoGravity, VehicleInvisible, BulletproofTyres,
     VehicleInvincible, Nitro, InfiniteAmmoAllWeapons, KeepWeaponsOnDeath, AutoRefillAmmo,
     InfiniteAmmoClip, InfiniteAmmo, AutoWaypoint, FollowSystemClock, ClockPause, RandomPedsFlee,
-    NoRandomPolice, NoRandomTrains, NoRandomBoats, PauseGame, Blackout, GameSpeed, Count
+    NoRandomPolice, NoRandomTrains, NoRandomBoats, PauseGame, Blackout, GameSpeed, LockLuciaProfile,
+    LockJasonProfile, LockRelationship, Count
 };
 
 struct OptionSpec {
@@ -451,6 +452,18 @@ constexpr OptionSpec option_specs[]{
         [] { return wf::far_lights_disabled(); }, [](bool value) { return wf::set_far_lights_disabled(value); }},
     {Option::GameSpeed, "game_speed", Text::GameSpeedEnabled, [] { return wf::time_scale_available(); },
         [] { return wf::time_scale_enabled(); }, [](bool value) { return wf::set_time_scale_enabled(value); }},
+    {Option::LockLuciaProfile, "lock_lucia_profile", Text::LockLuciaProfile,
+        [] { return player_progress::criminal_record_available(); },
+        [] { return player_progress::criminal_lock_enabled(0); },
+        [](bool value) { return player_progress::set_criminal_lock(0, value); }},
+    {Option::LockJasonProfile, "lock_jason_profile", Text::LockJasonProfile,
+        [] { return player_progress::criminal_record_available(); },
+        [] { return player_progress::criminal_lock_enabled(1); },
+        [](bool value) { return player_progress::set_criminal_lock(1, value); }},
+    {Option::LockRelationship, "lock_relationship", Text::LockRelationship,
+        [] { return player_progress::relationship_available(); },
+        [] { return player_progress::relationship_lock_enabled(); },
+        [](bool value) { return player_progress::set_relationship_lock(value); }},
 };
 
 #undef TRAINER_TOGGLE
@@ -1852,16 +1865,75 @@ private:
         if (ImGui::Button(text(Text::ApplyAttributes)))
             player_progress::set_attributes(progress_character_, attribute_ranks_[progress_character_]);
         ImGui::EndDisabled();
-        ImGui::SliderInt(text(Text::CriminalRecord), &criminal_record_[progress_character_], 0, 3);
-        ImGui::BeginDisabled(!player_progress::criminal_record_available());
-        if (ImGui::Button(text(Text::ApplyCriminalRecord)))
-            player_progress::set_criminal_record(progress_character_, criminal_record_[progress_character_]);
-        ImGui::EndDisabled();
+        draw_criminal_profiles();
         section(text(Text::RelationshipPoints));
-        ImGui::SliderInt(text(Text::RelationshipPoints), &relationship_points_, 0, 100);
+        ImGui::TextWrapped("%s", text(Text::RelationshipHelp));
+        const float relation = player_progress::relationship_now();
+        const int low = player_progress::relationship_low(), high = player_progress::relationship_high();
+        if (!std::isfinite(relation)) ImGui::TextDisabled("%s", text(Text::RelationshipNowUnknown));
+        else if (low >= 0) ImGui::Text(text(Text::RelationshipNow), relation, low, high);
+        else ImGui::Text(text(Text::RelationshipNowValue), relation);
+        // The value starts on the game's and follows it until edited.
+        if (!relationship_edited_ && std::isfinite(relation))
+            relationship_points_ = std::clamp(static_cast<int>(std::lround(relation)), 0, 100);
+        if (ImGui::SliderInt(text(Text::RelationshipPoints), &relationship_points_, 0, 100)) relationship_edited_ = true;
         ImGui::BeginDisabled(!player_progress::relationship_available());
-        if (ImGui::Button(text(Text::ApplyRelationship))) player_progress::set_relationship(relationship_points_);
+        if (ImGui::Button(text(Text::ApplyRelationship)) && player_progress::set_relationship(relationship_points_))
+            relationship_edited_ = false;
         ImGui::EndDisabled();
+        option_checkbox(Option::LockRelationship);
+    }
+
+    // Criminal profile per character: what the game has now, a profile list that applies at once,
+    // the exact score and the lock.
+    void draw_criminal_profiles() {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        section(text(Text::CriminalProfileSection));
+        ImGui::TextWrapped("%s", text(Text::CriminalProfileHelp));
+        const bool available = player_progress::criminal_record_available();
+        const Text names[]{Text::ProfileProfessional, Text::ProfileHardened, Text::ProfileViolent,
+            Text::ProfilePsycho, Text::ProfileIrredeemable};
+        static_assert(std::size(names) == player_progress::criminal_profile_count);
+        struct Row { Text name, profile, score; Option lock; };
+        const Row rows[]{{Text::CharacterLucia, Text::LuciaProfile, Text::LuciaScore, Option::LockLuciaProfile},
+            {Text::CharacterJason, Text::JasonProfile, Text::JasonScore, Option::LockJasonProfile}};
+        for (int character = 0; character < 2; ++character) {
+            const auto& row = rows[character];
+            ImGui::PushID(character);
+            const int profile = player_progress::criminal_profile(character);
+            const float score = player_progress::criminal_score(character);
+            std::string name = text(row.name);
+            if (const auto id = name.find("##"); id != std::string::npos) name.resize(id);
+            ImGui::TextUnformatted(name.c_str());
+            ImGui::SameLine();
+            if (profile >= 0 && std::isfinite(score))
+                ImGui::TextDisabled(text(Text::CriminalProfileNow), text(names[profile]), score);
+            else
+                ImGui::TextDisabled("%s", text(Text::CriminalProfileUnknown));
+            ImGui::BeginDisabled(!available);
+            // The list shows the game's profile; picking one applies it.
+            int pick = std::max(profile, 0);
+            if (ImGui::BeginCombo(text(row.profile), profile >= 0 ? text(names[pick]) : "")) {
+                for (int i = 0; i < player_progress::criminal_profile_count; ++i) {
+                    if (ImGui::Selectable(text(names[i]), i == profile)) player_progress::set_criminal_profile(character, i);
+                    if (i == profile) ImGui::SetItemDefaultFocus();
+                }
+                ImGui::EndCombo();
+            }
+            if (!criminal_score_edited_[character] && std::isfinite(score))
+                criminal_score_[character] = std::clamp(static_cast<int>(std::lround(score)),
+                    player_progress::criminal_score_min, player_progress::criminal_score_max);
+            if (ImGui::SliderInt(text(row.score), &criminal_score_[character], player_progress::criminal_score_min,
+                    player_progress::criminal_score_max))
+                criminal_score_edited_[character] = true;
+            ImGui::SameLine();
+            if (ImGui::Button(text(Text::ApplyCriminalScore)) &&
+                player_progress::set_criminal_score(character, criminal_score_[character]))
+                criminal_score_edited_[character] = false;
+            ImGui::EndDisabled();
+            option_checkbox(row.lock);
+            ImGui::PopID();
+        }
     }
 
     // Vehicle browser: Favorites, Recent, All and the catalog's classes on the left, the matching
@@ -3234,8 +3306,10 @@ private:
     float stamina_depletion_{1.0f};
     int progress_character_{};
     int attribute_ranks_[2][4]{{100, 100, 100, 100}, {100, 100, 100, 100}};
-    int criminal_record_[2]{};
+    int criminal_score_[2]{};
+    bool criminal_score_edited_[2]{};
     int relationship_points_{50};
+    bool relationship_edited_{};
     static constexpr int spawn_view_favorites = -3;
     static constexpr int spawn_view_recent = -2;
     static constexpr int spawn_view_all = -1; // 0 and up: vehicle_spawn categories.

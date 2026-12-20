@@ -24,9 +24,14 @@ constexpr std::uint32_t attribute_items[]{0x9DCAFF51, 0xBCE54899, 0x5370CE85, 0x
 constexpr std::uint64_t rank_set = 0xC9441974E6FA0BD7, stat_set = 0x6A19A1115B220A20;
 constexpr std::uint64_t relation_set = 0xE511D254B392363D, relation_grade = 0x3F29BC097139E9E0;
 constexpr std::uint64_t relation_get = 0x90E741FD01D39097;
-constexpr std::uint64_t criminal_score = 0x4FA3A918D3A62600, criminal_level = 0x6FD083FFCF8D1155;
-constexpr std::uint64_t criminal_state = 0x8E7E5529D775CC9F, criminal_reset = 0xB99BA0E3611EFFBB;
-constexpr std::uint64_t criminal_transition = 0x708516B9C4A33070;
+// Criminal profile, from Kerosene's src/criminal.cpp (MIT; lixiangwuxian #35 found the score natives,
+// Gamen0ut #55 the Irredeemable condition). The score setter applies at once.
+constexpr std::uint64_t score_get = 0xDBC5FD94E329B1B7, score_set = 0x4FA3A918D3A62600;
+constexpr std::uint64_t profile_get = 0x6FD083FFCF8D1155; // 7 Professional, 5 Hardened, 4 Violent, 2 Psycho
+constexpr std::uint64_t condition_get = 0x8E7E5529D775CC9F, condition_set = 0xB99BA0E3611EFFBB;
+constexpr int profile_values[]{7, 5, 4, 2};
+constexpr float profile_scores[]{0.0f, -26.0f, -56.0f, -85.0f};
+constexpr int irredeemable = 4, irredeemable_condition = 3;
 constexpr std::uint64_t get_player = 0x2DFE46C8D8A0DAA1;
 std::atomic<bool> cash_active{};
 struct Cash {
@@ -37,15 +42,26 @@ struct Cash {
     std::uint32_t transaction{};
 } cash;
 int pending_relation{-1};
+bool relation_quiet{};
 ULONGLONG relation_due{};
 std::uintptr_t relation_owner{};
-struct Record {
-    bool active{};
-    int target{}, steps{};
-    bool fallback{};
-    ULONGLONG started{}, due{};
-} records[2];
-struct alignas(16) NativeVector { float x{}, y{}, z{}, padding{}; };
+// Cached for the menu thread. watched is when the menu last asked; reads stop 2 s later.
+std::atomic<ULONGLONG> watched{};
+ULONGLONG now_due{}, profile_lock_due{}, relation_lock_due{};
+std::atomic<int> profile_now[2]{-1, -1};
+std::atomic<float> score_now[2]{NAN, NAN};
+std::atomic<float> relation_value{NAN};
+std::atomic<int> relation_low{-1}, relation_high{-1};
+struct ProfileLock {
+    std::atomic<bool> on{}, recapture{}; // recapture: switched on again, keep what the game has then.
+    bool captured{}; // Script thread only, like the values it keeps.
+    float score{};
+    int condition{};
+} profile_locks[2];
+std::atomic<bool> relation_lock{}, relation_recapture{};
+int relation_locked{-1}; // Script thread: the value the lock keeps, -1 until captured.
+const char* const profile_names[]{"Professional", "Hardened", "Violent", "Psycho", "Irredeemable"};
+const char* const character_names[]{"Lucia", "Jason"};
 
 template<class T> bool read(std::uintptr_t at, T& value) noexcept {
     return at && !process_memory::read(at, {reinterpret_cast<char*>(&value), sizeof(value)});
@@ -61,11 +77,20 @@ bool executable(std::uintptr_t rva) noexcept {
 bool handlers(std::initializer_list<std::uint64_t> values) noexcept {
     return ready() && std::all_of(values.begin(), values.end(), [](auto value) { return find_handler(value) != nullptr; });
 }
-std::uintptr_t relationship() {
+struct RelationFields { int high{}, low{}; std::uint8_t blocked{}; };
+// The relationship object, or 0 when its fields don't look like the relationship's (as Kerosene checks).
+std::uintptr_t relationship(RelationFields* fields = nullptr) {
     std::uintptr_t result{};
     read(game_image_base() + 0x0A94B7A8, result); // Used by the three relationship workers.
+    RelationFields value;
+    if (result < 0x10000 || !read(result + 0x188, value.high) || !read(result + 0x18C, value.low) ||
+        !read(result + 0x191, value.blocked) || value.low < 0 || value.high > 100 || value.low > value.high ||
+        value.blocked > 1)
+        return 0;
+    if (fields) *fields = value;
     return result;
 }
+int relation_grade_of(int points) { return points < 21 ? 0 : points < 61 ? 1 : points < 86 ? 2 : 3; }
 // Restore temporary bounds even if a worker fails. The requested relationship value persists.
 bool submit_relationship(int points, std::uintptr_t object) noexcept {
     int high{}, low{};
@@ -361,6 +386,113 @@ bool queue_bank(std::int64_t amount, bool absolute) {
         return deposit(before, amount - before);
     });
 }
+
+// Script thread from here to the end of the namespace.
+float read_score(int character) { return invoke<float>(score_get, characters[character]); }
+int read_condition(int character) { return invoke<int>(condition_get, characters[character]); }
+// The profile as the menu lists it (0-4): the game's own profile, else the score's band.
+int read_profile(int character) {
+    if (read_condition(character) == irredeemable_condition) return irredeemable;
+    const int value = invoke<int>(profile_get, characters[character]);
+    for (int i = 0; i < 4; ++i)
+        if (profile_values[i] == value) return i;
+    const float score = read_score(character);
+    if (!std::isfinite(score)) return -1;
+    return score > -11.0f ? 0 : score > -41.0f ? 1 : score > -71.0f ? 2 : 3;
+}
+void refresh_profile(int character) {
+    const float score = read_score(character);
+    score_now[character].store(score);
+    profile_now[character].store(std::isfinite(score) ? read_profile(character) : -1);
+}
+// Lock keeps what the character has now: after a change from the menu, that change.
+void relock_profile(int character) {
+    auto& lock = profile_locks[character];
+    if (!lock.on.load()) return;
+    const float score = read_score(character);
+    lock.captured = std::isfinite(score);
+    lock.score = score;
+    lock.condition = read_condition(character);
+}
+std::string profile_log(int character) {
+    char line[96];
+    const int profile = read_profile(character);
+    std::snprintf(line, sizeof(line), "%s, score %.1f, condition %d",
+        profile >= 0 ? profile_names[profile] : "unknown", read_score(character), read_condition(character));
+    return line;
+}
+Text apply_profile(int character, int profile) {
+    if (profile == irredeemable) {
+        invoke<void>(condition_set, characters[character], irredeemable_condition);
+    } else {
+        // Irredeemable (or another condition) goes first; the score then picks the profile.
+        if (read_condition(character) != 0) invoke<void>(condition_set, characters[character], 0);
+        invoke<void>(score_set, characters[character], profile_scores[profile]);
+    }
+    relock_profile(character);
+    refresh_profile(character);
+    const bool applied = read_profile(character) == profile;
+    gta6master_log::write(std::string("Criminal profile: ") + character_names[character] + " -> " +
+        profile_names[profile] + ": reads " + profile_log(character) + (applied ? "" : " (not applied)"));
+    return applied ? Text::CriminalProfileApplied : Text::CriminalProfileNotApplied;
+}
+Text apply_score(int character, int score) {
+    // A score is a profile, so Irredeemable goes.
+    if (read_condition(character) == irredeemable_condition) invoke<void>(condition_set, characters[character], 0);
+    invoke<void>(score_set, characters[character], static_cast<float>(score));
+    relock_profile(character);
+    refresh_profile(character);
+    const float actual = read_score(character);
+    const bool applied = std::isfinite(actual) && std::abs(actual - static_cast<float>(score)) < 0.5f;
+    gta6master_log::write(std::string("Criminal score: ") + character_names[character] + " -> " +
+        std::to_string(score) + ": reads " + profile_log(character) + (applied ? "" : " (not applied)"));
+    return applied ? Text::CriminalProfileApplied : Text::CriminalProfileNotApplied;
+}
+// Lock: the game moves the score as you play and its scripts can set the condition.
+void enforce_profile_lock(int character) {
+    auto& lock = profile_locks[character];
+    if (!lock.on.load()) { lock.captured = false; return; }
+    if (lock.recapture.exchange(false)) lock.captured = false;
+    if (!lock.captured) {
+        relock_profile(character);
+        if (lock.captured) {
+            gta6master_log::write(std::string("Criminal profile locked: ") + character_names[character] + ", " +
+                profile_log(character));
+            game_features::report_status(Text::CriminalProfileLocked);
+        }
+        return;
+    }
+    const int condition = read_condition(character);
+    if (condition != lock.condition) {
+        gta6master_log::write(std::string("Criminal profile lock: ") + character_names[character] + "'s condition went " +
+            std::to_string(condition) + ", back to " + std::to_string(lock.condition));
+        invoke<void>(condition_set, characters[character], lock.condition);
+    }
+    const float score = read_score(character);
+    if (std::isfinite(score) && std::abs(score - lock.score) >= 0.5f) {
+        char line[128];
+        std::snprintf(line, sizeof(line), "Criminal profile lock: %s's score went %.1f, back to %.1f",
+            character_names[character], score, lock.score);
+        gta6master_log::write(line);
+        invoke<void>(score_set, characters[character], lock.score);
+    }
+}
+bool start_relationship(int points, bool quiet) {
+    const auto object = relationship();
+    if (!object || !submit_relationship(points, object)) return false;
+    pending_relation = points;
+    relation_quiet = quiet;
+    relation_due = GetTickCount64() + 250;
+    relation_owner = object;
+    return true;
+}
+void refresh_relationship() {
+    relation_value.store(invoke<float>(relation_get));
+    RelationFields fields;
+    const bool known = relationship(&fields) != 0;
+    relation_low.store(known ? fields.low : -1);
+    relation_high.store(known ? fields.high : -1);
+}
 } // namespace
 
 bool attributes_available() noexcept { return handlers({rank_set, stat_set}); }
@@ -386,25 +518,61 @@ bool set_relationship(int points) {
     if (!relationship_available()) return false;
     points = std::clamp(points, 0, 100);
     return game_features::queue_action(Text::ActionQueued, [points] {
-        const auto object = relationship();
-        if (!object || !submit_relationship(points, object)) return Text::ProgressFailed;
-        pending_relation = points;
-        relation_due = GetTickCount64() + 250;
-        relation_owner = object;
+        if (!start_relationship(points, false)) return Text::ProgressFailed;
+        if (relation_lock.load()) relation_locked = points;
         return Text::ProgressPending;
     });
+}
+float relationship_now() noexcept { watched.store(GetTickCount64()); return relation_value.load(); }
+int relationship_low() noexcept { return relation_low.load(); }
+int relationship_high() noexcept { return relation_high.load(); }
+bool relationship_lock_enabled() noexcept { return relation_lock.load(); }
+bool set_relationship_lock(bool enabled) {
+    if (enabled && !relationship_available()) return false;
+    if (enabled) relation_recapture.store(true);
+    relation_lock.store(enabled);
+    if (!enabled) gta6master_log::write("Relationship lock off");
+    return true;
 }
 bool criminal_record_available() noexcept {
-    return handlers({criminal_score, criminal_level, criminal_state, criminal_reset, criminal_transition});
+    return handlers({score_get, score_set, profile_get, condition_get, condition_set});
 }
 bool set_criminal_record(int character, int level) {
-    if (!criminal_record_available() || character < 0 || character > 1 || level < 0 || level > 3) return false;
-    return game_features::queue_action(Text::ActionQueued, [character, level] {
-        if (records[character].active) return Text::ProgressPending;
-        const auto now = GetTickCount64();
-        records[character] = {true, level, 0, false, now, now};
-        return Text::ProgressPending;
+    if (level < 0 || level > 3) return false;
+    return set_criminal_profile(character, 3 - level);
+}
+int criminal_profile(int character) noexcept {
+    if (character < 0 || character > 1) return -1;
+    watched.store(GetTickCount64());
+    return profile_now[character].load();
+}
+float criminal_score(int character) noexcept {
+    return character < 0 || character > 1 ? NAN : score_now[character].load();
+}
+bool set_criminal_profile(int character, int profile) {
+    if (!criminal_record_available() || character < 0 || character > 1 || profile < 0 ||
+        profile >= criminal_profile_count)
+        return false;
+    return game_features::queue_action(Text::ActionQueued, [character, profile] {
+        return apply_profile(character, profile);
     });
+}
+bool set_criminal_score(int character, int score) {
+    if (!criminal_record_available() || character < 0 || character > 1) return false;
+    score = std::clamp(score, criminal_score_min, criminal_score_max);
+    return game_features::queue_action(Text::ActionQueued, [character, score] {
+        return apply_score(character, score);
+    });
+}
+bool criminal_lock_enabled(int character) noexcept {
+    return character >= 0 && character <= 1 && profile_locks[character].on.load();
+}
+bool set_criminal_lock(int character, bool enabled) {
+    if (character < 0 || character > 1 || (enabled && !criminal_record_available())) return false;
+    if (enabled) profile_locks[character].recapture.store(true);
+    profile_locks[character].on.store(enabled);
+    if (!enabled) gta6master_log::write(std::string("Criminal profile lock off: ") + character_names[character]);
+    return true;
 }
 bool cash_transactions_available() noexcept {
     return handlers({get_player}) && executable(0x02EDE700) && executable(0x00B1EF00) && executable(0x01BDFAB0);
@@ -429,51 +597,49 @@ std::int64_t bank_limit() noexcept { return bank_cap; }
 bool add_bank(std::int64_t amount) { return queue_bank(amount, false); }
 bool set_bank(std::int64_t target) { return queue_bank(target, true); }
 void tick() {
-    if (pending_relation >= 0 && GetTickCount64() >= relation_due) {
+    const auto now = GetTickCount64();
+    if (pending_relation >= 0 && now >= relation_due) {
         const auto points = pending_relation;
         pending_relation = -1;
-        const int grade = points < 21 ? 0 : points < 61 ? 1 : points < 86 ? 2 : 3;
-        if (relationship() != relation_owner || !submit_grade(grade, relation_owner)) {
-            game_features::report_status(Text::ProgressFailed);
-        } else {
-            const auto actual = invoke<float>(relation_get);
-            game_features::report_status(std::isfinite(actual) && std::abs(actual - points) < 0.5f ?
-                Text::RelationshipApplied : Text::ProgressFailed);
+        const bool graded = relationship() == relation_owner &&
+            submit_grade(relation_grade_of(points), relation_owner);
+        const auto actual = invoke<float>(relation_get);
+        const bool applied = graded && std::isfinite(actual) && std::abs(actual - points) < 0.5f;
+        char line[96];
+        std::snprintf(line, sizeof(line), "Relationship: %d -> reads %.1f, grade %d%s", points, actual,
+            relation_grade_of(points), applied ? "" : " (not applied)");
+        gta6master_log::write(line);
+        if (!relation_quiet) game_features::report_status(applied ? Text::RelationshipApplied : Text::ProgressFailed);
+    }
+    const bool profiles = criminal_record_available();
+    const bool relations = relationship_available();
+    const bool shown = now - watched.load() < 2000;
+    if (now >= now_due && (shown || profile_locks[0].on.load() || profile_locks[1].on.load() || relation_lock.load())) {
+        now_due = now + 500;
+        if (profiles) for (int character = 0; character < 2; ++character) refresh_profile(character);
+        if (relations) refresh_relationship();
+    }
+    if (profiles && now >= profile_lock_due) {
+        profile_lock_due = now + 1000;
+        for (int character = 0; character < 2; ++character) enforce_profile_lock(character);
+    }
+    if (!relation_lock.load() || relation_recapture.exchange(false)) relation_locked = -1;
+    if (relation_lock.load() && relations && pending_relation < 0 && now >= relation_lock_due) {
+        relation_lock_due = now + 2000;
+        const float value = invoke<float>(relation_get);
+        if (relation_locked < 0) {
+            if (std::isfinite(value) && value >= 0.0f && value <= 100.0f) {
+                relation_locked = static_cast<int>(std::lround(value));
+                gta6master_log::write("Relationship locked at " + std::to_string(relation_locked));
+                game_features::report_status(Text::RelationshipLocked);
+            }
+        } else if (std::isfinite(value) && std::abs(value - relation_locked) >= 0.5f) {
+            char line[96];
+            std::snprintf(line, sizeof(line), "Relationship lock: moved to %.1f, back to %d", value, relation_locked);
+            gta6master_log::write(line);
+            start_relationship(relation_locked, true);
         }
     }
-    for (int character = 0; character < 2; ++character) {
-        auto& record = records[character];
-        if (!record.active) continue;
-        const auto now = GetTickCount64();
-        if (now < record.due) continue;
-        const int actual = invoke<int>(criminal_level, characters[character]);
-        // The menu maps game values 2,4,5,7 to its four record levels.
-        const int mapped = actual == 2 ? 0 : actual == 4 ? 1 : actual == 5 ? 2 : actual == 7 ? 3 : -1;
-        if (mapped == record.target) {
-            record.active = false;
-            game_features::report_status(Text::CriminalRecordApplied);
-        } else if (mapped < 0 || record.fallback || now - record.started > 20000) {
-            record.active = false;
-            gta6master_log::write("Criminal record change unconfirmed: character=" + std::to_string(character) +
-                ", requested=" + std::to_string(record.target) + ", game enum=" + std::to_string(actual));
-            game_features::report_status(Text::ProgressFailed);
-        } else if (record.steps >= 6) {
-            constexpr float scores[]{-85.0f, -56.0f, -26.0f, 0.0f};
-            invoke<void>(criminal_score, characters[character], scores[record.target]);
-            record.fallback = true;
-            record.due = now + 1500;
-        } else {
-            // Same incremental event path as PS5, with time-based waits instead of frame counts.
-            if (invoke<int>(criminal_state, characters[character]) == 3)
-                invoke<void>(criminal_reset, characters[character], 0);
-            const std::uint32_t action = mapped < record.target ? 0xA03E7082u :
-                (actual == 4 ? 0x6D9937B9u : 0x5BF31C91u);
-            invoke<void>(criminal_transition, characters[character], action, NativeVector{});
-            ++record.steps;
-            record.due = now + 1500;
-        }
-    }
-    const auto now = GetTickCount64();
     if (now >= bank_refresh_due && bank_available()) {
         bank_refresh_due = now + 1000;
         std::int64_t balance{};
@@ -499,7 +665,8 @@ void tick() {
 }
 void shutdown() {
     pending_relation = -1;
-    for (auto& record : records) record.active = false;
+    relation_lock.store(false);
+    for (auto& lock : profile_locks) lock.on.store(false);
     if (cash_active.load()) finish_cash(Text::CashTransactionInterrupted);
     if (bank_active.exchange(false)) gta6master_log::write("BuckMe: unloaded before the deposit was confirmed");
 }
