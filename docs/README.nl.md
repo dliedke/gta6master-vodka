@@ -38,7 +38,7 @@ Injecteer in `vodka.exe`, niet in `vodka-launcher.exe`. Zolang het menu open is,
 
 | Tabblad | Hoogtepunten |
 | --- | --- |
-| Speler | Godmodus, gezondheid en pantser, onbeperkt uithoudingsvermogen, wanted-niveau en nooit gezocht, snel rennen, onzichtbaarheid, geen ragdoll, in één schot dood, teleportgeweer |
+| Speler | Godmodus, gezondheid en pantser, onbeperkt uithoudingsvermogen, wanted-niveau en nooit gezocht, snel rennen, onzichtbaarheid, geen ragdoll, in één schot dood, teleportgeweer, BuckMe-bankstortingen |
 | Attributen | Rangen van het personage, strafblad, relaties en geld |
 | Voertuig | Spawnen uit 329 modellen per categorie, met favorieten en recent, lak (primaire en secundaire kleur), reparatie en automatische reparatie, boost, nitro, kogelvrije banden, oneindige brandstof, deuren, lichten, extra's, snelheidsmeter-overlay |
 | Wapens | Wapens krijgen en uitrusten, wapencollecties, munitie bijvullen en oneindige munitie |

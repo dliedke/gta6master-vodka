@@ -10,7 +10,13 @@ bool criminal_record_available() noexcept;
 bool set_criminal_record(int character, int level);
 bool cash_transactions_available() noexcept;
 bool add_cash(std::int64_t amount);
-bool cash_busy() noexcept;
+bool cash_busy() noexcept; // A cash or BuckMe transaction is waiting for the game.
+// BuckMe, the bank account. The balance is refreshed once a second; -1 while it can't be read.
+bool bank_available() noexcept;
+std::int64_t bank_balance() noexcept;
+std::int64_t bank_limit() noexcept;
+bool add_bank(std::int64_t amount);
+bool set_bank(std::int64_t target); // Only raises the balance: the game takes money out only when it's spent.
 void tick();
 void shutdown();
 }

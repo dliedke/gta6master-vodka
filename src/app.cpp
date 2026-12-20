@@ -281,6 +281,13 @@ constexpr const char* menu_hotkey_names[]{"Insert", "F5", "Home", "F6", "F7", "F
 // Issue #9: noclip lives in the Kerosene mod; the Player tab links to it.
 constexpr const char* kKeroseneUrl = "https://github.com/ACDevkit/Kerosene";
 
+// "$1,234,567"
+std::string dollars(std::int64_t amount) {
+    auto digits = std::to_string(amount < 0 ? -amount : amount);
+    for (auto at = digits.size(); at > 3; at -= 3) digits.insert(at - 3, ",");
+    return (amount < 0 ? "-$" : "$") + digits;
+}
+
 std::string utf8(const std::wstring& text) {
     if (text.empty()) return {};
     const int size = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, nullptr, 0, nullptr, nullptr);
@@ -1813,6 +1820,20 @@ private:
             player_progress::cash_busy() || cash_amount_ <= 0 || cash_amount_ > 10000000);
         if (ImGui::Button(text(Text::AddCash))) player_progress::add_cash(cash_amount_);
         ImGui::EndDisabled();
+        section(text(Text::PlayerBankSection));
+        if (const auto balance = player_progress::bank_balance(); balance >= 0)
+            ImGui::Text(text(Text::BankBalance), dollars(balance).c_str());
+        else
+            ImGui::TextUnformatted(text(Text::BankBalanceUnavailable));
+        ImGui::SetNextItemWidth(220.0f * dpi_scale_);
+        ImGui::InputScalar(text(Text::BankAmount), ImGuiDataType_S64, &bank_amount_);
+        ImGui::BeginDisabled(!player_progress::bank_available() || player_progress::cash_busy() ||
+            bank_amount_ <= 0 || bank_amount_ > player_progress::bank_limit());
+        if (ImGui::Button(text(Text::AddBank))) player_progress::add_bank(bank_amount_);
+        ImGui::SameLine();
+        if (ImGui::Button(text(Text::SetBank))) player_progress::set_bank(bank_amount_);
+        ImGui::EndDisabled();
+        ImGui::TextWrapped("%s", text(Text::BankHelp));
         const auto runtime_status = utf8(native_invoker::status());
         ImGui::TextWrapped(text(Text::NativeRuntime), runtime_status.c_str());
     }
@@ -3179,6 +3200,7 @@ private:
     int max_wanted_level_{5};
     int player_accuracy_{100};
     std::int64_t cash_amount_{999999};
+    std::int64_t bank_amount_{1000000};
     ULONGLONG next_health_refresh_{};
     ULONGLONG next_world_refresh_{};
     ULONGLONG next_location_load_{};
