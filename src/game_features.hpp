@@ -25,6 +25,8 @@ struct Position {
 };
 
 enum class PositionStep { Forward, Up, Down };
+// Contacts the Map tab can teleport to directly, landing where a waypoint on their map icon does.
+enum class ContactPlace { Yasmani, Tyrone, Randy, Moses };
 
 bool queue_action(i18n::Text queued_status, std::function<i18n::Text()> action);
 // True while queue_action would reject a new request (one player action runs at a time).
@@ -77,6 +79,7 @@ bool set_vehicle_no_gravity_enabled(bool enabled);
 bool save_current_location(std::string name);
 bool remove_saved_location(std::string name);
 bool teleport_to_location(saved_locations::Location location);
+bool teleport_to_contact(ContactPlace place);
 [[nodiscard]] bool stamina_modifiers_available() noexcept;
 bool set_stamina_modifiers(float depletion, float recharge);
 bool reset_stamina_modifiers();

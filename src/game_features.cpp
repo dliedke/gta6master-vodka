@@ -399,6 +399,19 @@ const KnownLanding* known_landing(float x, float y) noexcept {
         if (std::hypot(x - landing.icon_x, y - landing.icon_y) <= kKnownLandingRadius) return &landing;
     return nullptr;
 }
+// Map icons of the contacts the Map tab teleports to, as the waypoint reads them when it is set on
+// the icon. A contact with a kKnownLandings row lands at that spot; the others take the street
+// search from the icon, as the waypoint teleport does, with z (the marker height) as its hint.
+struct ContactIcon {
+    const char* name;
+    float x, y, z;
+};
+constexpr ContactIcon kContactIcons[] = {
+    {"Yasmani", -1213.65f, 84.14f, 1.37f},
+    {"Tyrone", -812.97f, 1420.54f, 6.95f},
+    {"Randy", -2638.34f, 855.37f, 3.51f},
+    {"Moses", -6443.25f, 3284.50f, 4.34f},
+};
 std::atomic<bool> g_wanted_refresh_pending{};
 std::mutex g_wanted_level_mutex;
 std::optional<int> g_wanted_level;
@@ -1808,6 +1821,32 @@ bool teleport_to_location(saved_locations::Location location) {
         const auto entity = vehicle.IsValid() ? vehicle : ped;
         return trainer_features::begin_teleport(ped, entity,
             {location.x, location.y, location.z}, location.heading, false);
+    });
+}
+
+bool teleport_to_contact(ContactPlace place) {
+    const auto index = static_cast<std::size_t>(place);
+    if (index >= std::size(kContactIcons) || !location_controls_available()) return false;
+    const auto& icon = kContactIcons[index];
+    return queue_player_action("Contact teleport", Text::ActionQueued, [&icon](auto ped) {
+        const auto vehicle = native_invoker::invoke<native_invoker::Entity>(kGetVehiclePedIsIn, ped, false);
+        const auto entity = vehicle.IsValid() ? vehicle : ped;
+        char details[192];
+        if (const auto* landing = known_landing(icon.x, icon.y)) {
+            std::snprintf(details, sizeof(details),
+                "Contact teleport to %s; landing at its recorded spot (%.2f, %.2f, %.2f).",
+                icon.name, landing->x, landing->y, landing->z);
+            gta6master_log::write(details);
+            const float lift = vehicle.IsValid() ? 0.5f : 0.0f;
+            return trainer_features::begin_teleport(ped, entity,
+                {landing->x, landing->y, landing->z + lift}, landing->heading, false);
+        }
+        std::snprintf(details, sizeof(details),
+            "Contact teleport to %s; landing on the street next to its map icon (%.2f, %.2f).",
+            icon.name, icon.x, icon.y);
+        gta6master_log::write(details);
+        return trainer_features::begin_teleport(ped, entity, {icon.x, icon.y, icon.z},
+            native_invoker::invoke<float>(kGetEntityHeading, entity), true);
     });
 }
 

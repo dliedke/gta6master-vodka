@@ -30,6 +30,7 @@
 #include <initializer_list>
 #include <iterator>
 #include <utility>
+#include <variant>
 #include <memory>
 #include <string>
 #include <vector>
@@ -523,13 +524,81 @@ std::optional<Option> option_from_id(std::string_view id) {
     return std::nullopt;
 }
 
+// One-shot buttons that can have a hotkey, like the on/off options. Their ids are stored in the
+// same OptionHotkeys value as the option ids, so they must differ from those; never rename one.
+enum class Action { TeleportYasmani, TeleportTyrone, TeleportRandy, TeleportMoses, Count };
+
+struct ActionSpec {
+    Action action;
+    const char* id;
+    Text label;
+    bool (*available)();
+    bool (*run)();
+};
+
+#define CONTACT_TELEPORT(action, id, label, place) \
+    {action, id, label, [] { return gf::location_controls_available(); }, \
+        [] { return gf::teleport_to_contact(place); }}
+
+constexpr ActionSpec action_specs[]{
+    CONTACT_TELEPORT(Action::TeleportYasmani, "teleport_yasmani", Text::TeleportYasmani, gf::ContactPlace::Yasmani),
+    CONTACT_TELEPORT(Action::TeleportTyrone, "teleport_tyrone", Text::TeleportTyrone, gf::ContactPlace::Tyrone),
+    CONTACT_TELEPORT(Action::TeleportRandy, "teleport_randy", Text::TeleportRandy, gf::ContactPlace::Randy),
+    CONTACT_TELEPORT(Action::TeleportMoses, "teleport_moses", Text::TeleportMoses, gf::ContactPlace::Moses),
+};
+
+#undef CONTACT_TELEPORT
+
+constexpr bool action_specs_valid() {
+    if (std::size(action_specs) != static_cast<std::size_t>(Action::Count)) return false;
+    for (std::size_t i = 0; i < std::size(action_specs); ++i) {
+        if (static_cast<std::size_t>(action_specs[i].action) != i) return false;
+        for (const auto& option : option_specs)
+            if (std::string_view(option.id) == action_specs[i].id) return false;
+    }
+    return true;
+}
+static_assert(action_specs_valid(), "action_specs must list every Action in enum order, with ids no option uses");
+
+const ActionSpec& action_spec(Action action) {
+    return action_specs[static_cast<std::size_t>(action)];
+}
+
 // Option hotkeys (Settings tab, HKCU\Software\gta6master\OptionHotkeys): a virtual key plus
-// Ctrl, Shift and Alt bits. A key with no modifiers also fires while a modifier is held (Shift is
-// sprint in the game) unless another hotkey uses that key with exactly those modifiers.
+// Ctrl, Shift and Alt bits, for an on/off option (switched) or an action (run). A key with no
+// modifiers also fires while a modifier is held (Shift is sprint in the game) unless another
+// hotkey uses that key with exactly those modifiers.
 constexpr UINT kHotkeyCtrl = 1, kHotkeyShift = 2, kHotkeyAlt = 4;
 
+using HotkeyTarget = std::variant<Option, Action>;
+
+const char* hotkey_target_id(HotkeyTarget target) {
+    if (const auto* option = std::get_if<Option>(&target)) return option_spec(*option).id;
+    return action_spec(std::get<Action>(target)).id;
+}
+
+Text hotkey_target_label(HotkeyTarget target) {
+    if (const auto* option = std::get_if<Option>(&target)) return option_spec(*option).label;
+    return action_spec(std::get<Action>(target)).label;
+}
+
+std::optional<HotkeyTarget> hotkey_target_from_id(std::string_view id) {
+    if (const auto option = option_from_id(id)) return *option;
+    for (const auto& spec : action_specs)
+        if (id == spec.id) return spec.action;
+    return std::nullopt;
+}
+
+// The Settings tab's hotkey list: every option, then every action.
+constexpr int hotkey_target_count = static_cast<int>(Option::Count) + static_cast<int>(Action::Count);
+
+HotkeyTarget hotkey_target_at(int index) {
+    if (index < static_cast<int>(Option::Count)) return static_cast<Option>(index);
+    return static_cast<Action>(index - static_cast<int>(Option::Count));
+}
+
 struct OptionHotkey {
-    Option option{};
+    HotkeyTarget target{};
     UINT key{};
     UINT modifiers{};
 };
@@ -1251,25 +1320,45 @@ private:
         if (clicked) spec.set(value);
         if (pad_favorite_pressed()) toggle_favorite(option);
         ImGui::EndDisabled();
-        const auto* hotkey = option_hotkey(option);
+        hotkey_context_menu(option);
+        ImGui::PopID();
+        return clicked;
+    }
+
+    // Button for a registered action; right-click gives it a hotkey, as for the options.
+    bool action_button(Action action) {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        const auto& spec = action_spec(action);
+        ImGui::PushID(spec.id);
+        ImGui::BeginDisabled(!spec.available());
+        const bool clicked = ImGui::Button(text(spec.label));
+        if (clicked) spec.run();
+        ImGui::EndDisabled();
+        hotkey_context_menu(action);
+        ImGui::PopID();
+        return clicked;
+    }
+
+    // After the last item: its right-click menu (Set hotkey, Remove hotkey) and its key, if any.
+    void hotkey_context_menu(HotkeyTarget target) {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        const auto* hotkey = option_hotkey(target);
         if (ImGui::BeginPopupContextItem("option_hotkey_menu")) {
-            if (ImGui::MenuItem(text(Text::OptionHotkeySet))) begin_hotkey_capture(option);
-            if (hotkey && ImGui::MenuItem(text(Text::OptionHotkeyRemove))) remove_option_hotkey(option);
+            if (ImGui::MenuItem(text(Text::OptionHotkeySet))) begin_hotkey_capture(target);
+            if (hotkey && ImGui::MenuItem(text(Text::OptionHotkeyRemove))) remove_option_hotkey(target);
             ImGui::EndPopup();
         }
         if (hotkey) {
             ImGui::SameLine();
             ImGui::TextDisabled("[%s]", hotkey_name(hotkey->key, hotkey->modifiers).c_str());
         }
-        ImGui::PopID();
-        return clicked;
     }
 
     // ---- Option hotkeys ----------------------------------------------------------------------
 
-    const OptionHotkey* option_hotkey(Option option) const {
+    const OptionHotkey* option_hotkey(HotkeyTarget target) const {
         for (const auto& hotkey : option_hotkeys_)
-            if (hotkey.option == option) return &hotkey;
+            if (hotkey.target == target) return &hotkey;
         return nullptr;
     }
 
@@ -1298,14 +1387,14 @@ private:
             start = end + 1;
             const auto equals = entry.find('=');
             if (equals == std::string_view::npos) continue;
-            const auto option = option_from_id(entry.substr(0, equals));
+            const auto target = hotkey_target_from_id(entry.substr(0, equals));
             const auto code = std::string(entry.substr(equals + 1));
             char* parsed_end{};
             const auto value = std::strtoul(code.c_str(), &parsed_end, 16);
-            if (!option || code.empty() || *parsed_end) continue;
+            if (!target || code.empty() || *parsed_end) continue;
             const UINT key = value & 0xFF, modifiers = (value >> 8) & 7;
-            if (!hotkey_key_allowed(key) || option_hotkey(*option)) continue;
-            option_hotkeys_.push_back({*option, key, modifiers});
+            if (!hotkey_key_allowed(key) || option_hotkey(*target)) continue;
+            option_hotkeys_.push_back({*target, key, modifiers});
         }
         if (!option_hotkeys_.empty())
             gta6master_log::write("Option hotkeys: " + std::to_string(option_hotkeys_.size()) + " loaded.");
@@ -1317,7 +1406,7 @@ private:
             wchar_t code[16]{};
             swprintf(code, std::size(code), L"%X", (hotkey.modifiers << 8) | hotkey.key);
             if (!data.empty()) data += L',';
-            for (const char* c = option_spec(hotkey.option).id; *c; ++c) data += static_cast<wchar_t>(*c);
+            for (const char* c = hotkey_target_id(hotkey.target); *c; ++c) data += static_cast<wchar_t>(*c);
             data += L'=';
             data += code;
         }
@@ -1327,28 +1416,29 @@ private:
             gta6master_log::write("Could not save preference OptionHotkeys.");
     }
 
-    // One hotkey per option, one option per key: the new one replaces both.
-    void set_option_hotkey(Option option, UINT key, UINT modifiers) {
+    // One hotkey per option or action, one per key: the new one replaces both.
+    void set_option_hotkey(HotkeyTarget target, UINT key, UINT modifiers) {
         std::erase_if(option_hotkeys_, [&](const OptionHotkey& hotkey) {
-            return hotkey.option == option || (hotkey.key == key && hotkey.modifiers == modifiers);
+            return hotkey.target == target || (hotkey.key == key && hotkey.modifiers == modifiers);
         });
-        option_hotkeys_.push_back({option, key, modifiers});
+        option_hotkeys_.push_back({target, key, modifiers});
         option_hotkey_down_.clear();
         save_option_hotkeys();
-        gta6master_log::write("Option hotkey " + hotkey_name(key, modifiers) + " now switches " +
-            option_spec(option).id + ".");
+        gta6master_log::write("Option hotkey " + hotkey_name(key, modifiers) +
+            (std::holds_alternative<Action>(target) ? " now runs " : " now switches ") +
+            hotkey_target_id(target) + ".");
     }
 
-    void remove_option_hotkey(Option option) {
-        if (!std::erase_if(option_hotkeys_, [option](const OptionHotkey& hotkey) { return hotkey.option == option; }))
+    void remove_option_hotkey(HotkeyTarget target) {
+        if (!std::erase_if(option_hotkeys_, [target](const OptionHotkey& hotkey) { return hotkey.target == target; }))
             return;
         option_hotkey_down_.clear();
         save_option_hotkeys();
-        gta6master_log::write(std::string("Option hotkey removed from ") + option_spec(option).id + ".");
+        gta6master_log::write(std::string("Option hotkey removed from ") + hotkey_target_id(target) + ".");
     }
 
-    void begin_hotkey_capture(Option option) {
-        hotkey_capture_ = option;
+    void begin_hotkey_capture(HotkeyTarget target) {
+        hotkey_capture_ = target;
         hotkey_capture_armed_ = false;
         hotkey_capture_reserved_ = false;
         hotkey_capture_open_ = true;
@@ -1368,7 +1458,7 @@ private:
             hotkey_capture_.reset();
             return;
         }
-        const auto label = visible_label(text(option_spec(*hotkey_capture_).label));
+        const auto label = visible_label(text(hotkey_target_label(*hotkey_capture_)));
         ImGui::PushTextWrapPos(420.0f * dpi_scale_);
         ImGui::Text(text(Text::OptionHotkeyCapture), label.c_str());
         if (hotkey_capture_reserved_)
@@ -1431,11 +1521,28 @@ private:
 
     void switch_option_from_hotkey(HWND game, const OptionHotkey& hotkey) {
         const auto text = [this](Text key) { return i18n::utf8(language_, key); };
-        const auto& spec = option_spec(hotkey.option);
-        const auto label = visible_label(text(spec.label));
         const auto key = hotkey_name(hotkey.key, hotkey.modifiers);
         char message[256]{};
         bool ok = false;
+        if (const auto* action = std::get_if<Action>(&hotkey.target)) {
+            const auto& spec = action_spec(*action);
+            const auto label = visible_label(text(spec.label));
+            if (!spec.available()) {
+                snprintf(message, sizeof(message), text(Text::OptionHotkeyUnavailable), label.c_str());
+                gta6master_log::write("Option hotkey " + key + ": " + spec.id + " is not available.");
+            } else if (spec.run()) {
+                ok = true;
+                snprintf(message, sizeof(message), "%s", label.c_str());
+                gta6master_log::write("Option hotkey " + key + " ran " + spec.id + ".");
+            } else {
+                snprintf(message, sizeof(message), text(Text::ActionHotkeyFailed), label.c_str());
+                gta6master_log::write("Option hotkey " + key + ": " + spec.id + " could not start.");
+            }
+            show_toast(game, message, ok);
+            return;
+        }
+        const auto& spec = option_spec(std::get<Option>(hotkey.target));
+        const auto label = visible_label(text(spec.label));
         if (!spec.available()) {
             snprintf(message, sizeof(message), text(Text::OptionHotkeyUnavailable), label.c_str());
             gta6master_log::write("Option hotkey " + key + ": " + spec.id + " is not available.");
@@ -1450,6 +1557,11 @@ private:
                 gta6master_log::write("Option hotkey " + key + ": " + spec.id + " could not be switched.");
             }
         }
+        show_toast(game, message, ok);
+    }
+
+    // The overlay's short message after a hotkey, for 1.8 s.
+    void show_toast(HWND game, const char* message, bool ok) {
         toast_text_ = message;
         toast_ok_ = ok;
         toast_until_ = GetTickCount64() + 1800;
@@ -1708,6 +1820,11 @@ private:
         if (ImGui::Button(text(Text::ClearWaypoint))) game_features::clear_waypoint();
         ImGui::EndDisabled();
         option_checkbox(Option::AutoWaypoint);
+        section(text(Text::ContactTeleports));
+        ImGui::TextDisabled("%s", text(Text::ContactTeleportsHelp));
+        for (const auto action : {Action::TeleportYasmani, Action::TeleportTyrone, Action::TeleportRandy,
+                 Action::TeleportMoses})
+            action_button(action);
         section(text(Text::TeleportQuick));
         ImGui::SliderFloat(text(Text::TeleportStep), &teleport_step_, 1.0f, 500.0f, "%.0f m");
         ImGui::BeginDisabled(!game_features::position_step_available(game_features::PositionStep::Forward));
@@ -3063,14 +3180,14 @@ private:
         const auto text = [this](Text key) { return i18n::utf8(language_, key); };
         section(text(Text::OptionHotkeysSection));
         ImGui::TextWrapped("%s", text(Text::OptionHotkeysHelp));
-        hotkey_settings_option_ = std::clamp(hotkey_settings_option_, 0, static_cast<int>(Option::Count) - 1);
-        const auto selected = static_cast<Option>(hotkey_settings_option_);
+        hotkey_settings_option_ = std::clamp(hotkey_settings_option_, 0, hotkey_target_count - 1);
+        const auto selected = hotkey_target_at(hotkey_settings_option_);
         ImGui::SetNextItemWidth(320.0f * dpi_scale_);
         if (ImGui::BeginCombo(text(Text::OptionHotkeyOption),
-                visible_label(text(option_spec(selected).label)).c_str())) {
-            for (int i = 0; i < static_cast<int>(Option::Count); ++i) {
+                visible_label(text(hotkey_target_label(selected))).c_str())) {
+            for (int i = 0; i < hotkey_target_count; ++i) {
                 ImGui::PushID(i);
-                const auto label = visible_label(text(option_specs[i].label));
+                const auto label = visible_label(text(hotkey_target_label(hotkey_target_at(i))));
                 if (ImGui::Selectable(label.c_str(), i == hotkey_settings_option_)) hotkey_settings_option_ = i;
                 if (i == hotkey_settings_option_) ImGui::SetItemDefaultFocus();
                 ImGui::PopID();
@@ -3088,16 +3205,16 @@ private:
         if (!ImGui::BeginTable("option_hotkeys", 3, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg))
             return;
         for (const auto& hotkey : hotkeys) {
-            ImGui::PushID(option_spec(hotkey.option).id);
+            ImGui::PushID(hotkey_target_id(hotkey.target));
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
             ImGui::AlignTextToFramePadding();
             ImGui::TextUnformatted(hotkey_name(hotkey.key, hotkey.modifiers).c_str());
             ImGui::TableNextColumn();
             ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted(visible_label(text(option_spec(hotkey.option).label)).c_str());
+            ImGui::TextUnformatted(visible_label(text(hotkey_target_label(hotkey.target))).c_str());
             ImGui::TableNextColumn();
-            if (ImGui::SmallButton(text(Text::OptionHotkeyRemove))) remove_option_hotkey(hotkey.option);
+            if (ImGui::SmallButton(text(Text::OptionHotkeyRemove))) remove_option_hotkey(hotkey.target);
             ImGui::PopID();
         }
         ImGui::EndTable();
@@ -3708,7 +3825,7 @@ private:
     float explosive_ammo_size_{1.0f};
     std::vector<OptionHotkey> option_hotkeys_;
     std::vector<bool> option_hotkey_down_;  // Last loop's key state, one per option_hotkeys_ entry.
-    std::optional<Option> hotkey_capture_;  // The option the "press a key" dialog is for.
+    std::optional<HotkeyTarget> hotkey_capture_;  // The option or action the "press a key" dialog is for.
     bool hotkey_capture_open_{};
     bool hotkey_capture_armed_{};           // Every key was up once since the dialog opened.
     bool hotkey_capture_reserved_{};
