@@ -24,6 +24,10 @@ bool refill_armour();
 bool tracker_available() noexcept;
 bool tracker_pending() noexcept;
 bool remove_vehicle_tracker();
+// "Remove tracker from spawned vehicles": when on, vehicle_spawned() removes the tracker of each
+// vehicle the trainer spawns. The setter may be called from any thread.
+void set_remove_tracker_on_spawn(bool enabled) noexcept;
+void vehicle_spawned(native_invoker::Entity vehicle); // Game script thread only.
 bool ped_spawn_available() noexcept;
 bool spawn_ped(std::string_view model_key_hex);
 bool spawn_player_clone_available() noexcept;

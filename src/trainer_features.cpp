@@ -113,6 +113,17 @@ struct TrackerRemoval {
     unsigned attempts{};
     ULONGLONG started{}, last_submit{}, last_check{};
 } tracker_removal;
+// "Remove tracker from spawned vehicles": watches a vehicle the trainer just spawned for a few
+// seconds and removes its tracker, without needing the player to sit in it.
+std::atomic<bool> spawn_tracker_enabled{};
+struct SpawnTracker {
+    Entity vehicle{};
+    std::uint32_t entity_id{};
+    std::uint32_t part{};
+    unsigned attempts{};
+    ULONGLONG started{}, last_submit{}, last_check{};
+    bool active{};
+} spawn_tracker;
 Entity auto_repair_vehicle{};
 ULONGLONG auto_repair_last_check{};
 ULONGLONG auto_repair_last_repair{};
@@ -413,6 +424,63 @@ void tracker_tick(Ped ped, Entity vehicle) {
     ++tracker_removal.attempts;
     invoke<void>(mod_remove, vehicle, tracker_removal.part);
     gta6master_log::write("Tracker removal retry sent. attempt=" + std::to_string(tracker_removal.attempts));
+}
+void spawn_tracker_tick() {
+    if (!spawn_tracker.active) return;
+    const auto now = GetTickCount64();
+    std::uint32_t entity_id{};
+    if (!invoke<bool>(exists, spawn_tracker.vehicle) || !vehicle_entity_id(spawn_tracker.vehicle, entity_id) ||
+        entity_id != spawn_tracker.entity_id) {
+        gta6master_log::write("Spawned vehicle tracker removal stopped: the vehicle disappeared.");
+        spawn_tracker = {};
+        return;
+    }
+    if (now - spawn_tracker.last_check < 250) return;
+    spawn_tracker.last_check = now;
+    TrackerPart current{};
+    const auto scan = scan_tracker(spawn_tracker.vehicle, current);
+    if (scan == TrackerScan::Absent) {
+        if (spawn_tracker.attempts) {
+            gta6master_log::write("Spawned vehicle tracker removal confirmed. attempts=" +
+                std::to_string(spawn_tracker.attempts));
+            game_features::report_status(Text::TrackerRemoved);
+            spawn_tracker = {};
+        } else if (now - spawn_tracker.started >= 10000) {
+            gta6master_log::write("Spawned vehicle has no supported tracker.");
+            spawn_tracker = {};
+        }
+        return;
+    }
+    if (scan == TrackerScan::NotRemovable) {
+        gta6master_log::write("Spawned vehicle tracker is marked as not removable. part=" +
+            std::to_string(current.id));
+        game_features::report_status(Text::TrackerNotRemovable);
+        spawn_tracker = {};
+        return;
+    }
+    if (scan == TrackerScan::Failed) {
+        if (now - spawn_tracker.started >= 10000) {
+            gta6master_log::write("Spawned vehicle tracker removal could not read the vehicle parts.");
+            if (spawn_tracker.attempts) game_features::report_status(Text::TrackerUnconfirmed);
+            spawn_tracker = {};
+        }
+        return;
+    }
+    if (spawn_tracker.attempts && current.id == spawn_tracker.part && now - spawn_tracker.last_submit < 2000) return;
+    if (spawn_tracker.attempts >= 3) {
+        gta6master_log::write("Spawned vehicle tracker removal could not be confirmed. part=" +
+            std::to_string(current.id));
+        game_features::report_status(Text::TrackerUnconfirmed);
+        spawn_tracker = {};
+        return;
+    }
+    spawn_tracker.part = current.id;
+    spawn_tracker.last_submit = now;
+    ++spawn_tracker.attempts;
+    invoke<void>(mod_remove, spawn_tracker.vehicle, current.id);
+    gta6master_log::write("Spawned vehicle tracker removal sent. part=" + std::to_string(current.id) +
+        ", vehicle id=" + std::to_string(spawn_tracker.entity_id) + ", attempt=" +
+        std::to_string(spawn_tracker.attempts));
 }
 void restore_nitro() {
     if (nitro.phase == Nitro::Phase::Idle || nitro.phase == Nitro::Phase::Restoring) return;
@@ -1004,6 +1072,21 @@ bool remove_vehicle_tracker() {
         return Text::TrackerPending;
     });
 }
+void set_remove_tracker_on_spawn(bool enabled) noexcept {
+    spawn_tracker_enabled.store(enabled, std::memory_order_release);
+}
+void vehicle_spawned(Entity vehicle) {
+    if (stopping || !spawn_tracker_enabled.load(std::memory_order_acquire) || !tracker_available() ||
+        !vehicle.IsValid() || !invoke<bool>(exists, vehicle)) return;
+    std::uint32_t id{};
+    if (!vehicle_entity_id(vehicle, id)) {
+        gta6master_log::write("Spawned vehicle tracker removal skipped: the vehicle id could not be read.");
+        return;
+    }
+    const auto now = GetTickCount64();
+    spawn_tracker = {vehicle, id, 0, 0, now, 0, 0, true};
+    gta6master_log::write("Watching the spawned vehicle for a tracker. vehicle id=" + std::to_string(id));
+}
 bool ped_spawn_available() noexcept {
     return handlers({player, exists, coordinates, heading_get, model_is_ped, model_request,
         model_loaded, model_release, create_ped, delete_entity, is_entity_a_ped});
@@ -1093,6 +1176,7 @@ void tick() {
     for (std::size_t i = 0; i < count; ++i) needed |= desired[i].load() || applied[i].active;
     needed |= nitro.phase != Nitro::Phase::Idle;
     needed |= tracker_is_pending.load(std::memory_order_acquire);
+    spawn_tracker_tick();
     if (!needed) return;
     if (!ped.IsValid()) ped = invoke<Ped>(player, 0);
     if (ped.IsValid() && !vehicle.IsValid()) vehicle = invoke<Entity>(current_vehicle, ped, false);
@@ -1151,6 +1235,7 @@ void tick() {
     }
 }
 void restore() {
+    spawn_tracker = {};
     if (ped_spawn_work.active) release_ped_spawn_model();
     if (!spawned_peds.empty() && handlers({exists, delete_entity})) remove_tracked_peds();
     restore_nitro(); // Requests are game-owned; they can finish after this DLL unloads.

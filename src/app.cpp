@@ -1152,6 +1152,12 @@ private:
                 RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value >= 1 && value <= 100)
             explosive_ammo_size_ = static_cast<float>(value) / 10.0f;
         game_features::set_explosive_ammo_size(explosive_ammo_size_);
+        value = 0;
+        size = sizeof(value);
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"RemoveTrackerSpawned",
+                RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS)
+            spawn_remove_tracker_ = value != 0;
+        trainer_features::set_remove_tracker_on_spawn(spawn_remove_tracker_);
 
         load_favorites();
         load_option_hotkeys();
@@ -2453,8 +2459,21 @@ private:
         ImGui::BeginDisabled(!vehicle_spawn::unlocked_spawn_available());
         ImGui::Checkbox(text(Text::SpawnUnlocked), &spawn_unlocked_);
         ImGui::EndDisabled();
+        draw_spawn_remove_tracker();
         ImGui::EndDisabled();
         if (vehicle_spawn::busy() && ImGui::Button(text(Text::StopVehicleSpawn))) vehicle_spawn::cancel();
+    }
+
+    // Saved at once, like Paint spawned vehicles: it is a lasting preference, unlike the other
+    // spawn options.
+    void draw_spawn_remove_tracker() {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        ImGui::BeginDisabled(!trainer_features::tracker_available());
+        if (ImGui::Checkbox(text(Text::SpawnRemoveTracker), &spawn_remove_tracker_)) {
+            trainer_features::set_remove_tracker_on_spawn(spawn_remove_tracker_);
+            save_preference(L"RemoveTrackerSpawned", spawn_remove_tracker_ ? 1u : 0u);
+        }
+        ImGui::EndDisabled();
     }
 
     void spawn_vehicle_model(std::uint64_t model) {
@@ -2785,6 +2804,7 @@ private:
         ImGui::BeginDisabled(!vehicle_spawn::unlocked_spawn_available());
         ImGui::Checkbox(text(Text::SpawnUnlocked), &spawn_unlocked_);
         ImGui::EndDisabled();
+        draw_spawn_remove_tracker();
         ImGui::SliderFloat(text(Text::SpawnDistance), &spawn_distance_, 1.0f, 50.0f, "%.0f");
         ImGui::EndDisabled();
         if (vehicle_spawn::busy() && ImGui::Button(text(Text::StopVehicleSpawn))) vehicle_spawn::cancel();
@@ -3865,6 +3885,7 @@ private:
     float vehicle_steer_bias_{};
     bool spawn_enter_vehicle_{true};  // Spawn options start on: the usual way to use a spawn.
     bool spawn_unlocked_{true};
+    bool spawn_remove_tracker_{}; // RemoveTrackerSpawned, off by default.
     int speed_unit_{1};
     UINT menu_hotkey_primary_{VK_INSERT};
     bool close_requested_{}; // Set by the X button in draw(), handled by run().

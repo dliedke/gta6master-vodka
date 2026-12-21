@@ -827,3 +827,4 @@ MESSAGE(TeleportTyrone, "Teleport to Tyrone###teleport_tyrone", "传送到 Tyron
 MESSAGE(TeleportRandy, "Teleport to Randy###teleport_randy", "传送到 Randy###teleport_randy")
 MESSAGE(TeleportMoses, "Teleport to Moses###teleport_moses", "传送到 Moses###teleport_moses")
 MESSAGE(ActionHotkeyFailed, "%s: could not start right now", "%s：当前无法开始")
+MESSAGE(SpawnRemoveTracker, "Remove tracker from spawned vehicles###spawn_remove_tracker", "移除生成载具的追踪器###spawn_remove_tracker")

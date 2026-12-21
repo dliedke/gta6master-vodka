@@ -1052,6 +1052,7 @@ void tick() {
         gta6master_log::write("New matching vehicle detected for request " + std::to_string(work.request_id) +
             ": GUID low=" + std::to_string(result.Low) + ", high=" + std::to_string(result.High));
         vehicle_paint::vehicle_spawned(result);
+        trainer_features::vehicle_spawned(result);
         if (!work.enter_when_ready && !work.unlock_when_ready) {
             finish(Text::SpawnDetected);
         } else {
