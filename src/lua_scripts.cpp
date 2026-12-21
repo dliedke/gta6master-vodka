@@ -2,6 +2,7 @@
 
 #include "focus_lock.hpp"
 #include "game_features.hpp"
+#include "super_jump.hpp"
 #include "i18n.hpp"
 #include "logger.hpp"
 #include "native_invoker.hpp"
@@ -1050,6 +1051,11 @@ constexpr TrainerOption kTrainerOptions[]{
         game_features::set_one_shot_kill_enabled},
     {"teleport_gun", game_features::shooting_modifiers_available, game_features::teleport_gun_enabled,
         game_features::set_teleport_gun_enabled},
+    {"explosive_ammo", game_features::explosive_ammo_available, game_features::explosive_ammo_enabled,
+        game_features::set_explosive_ammo_enabled},
+    {"super_jump", super_jump::available, super_jump::enabled, super_jump::set_enabled},
+    {"super_jump_explosive_landing", super_jump::available, super_jump::explosive_landing,
+        super_jump::set_explosive_landing},
     {"auto_walk", game_features::auto_walk_available, game_features::auto_walk_enabled,
         game_features::set_auto_walk_enabled},
     {"drunk_effect", game_features::drunk_effect_available, game_features::drunk_effect_enabled,

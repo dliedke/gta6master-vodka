@@ -29,6 +29,7 @@ Inject into `vodka.exe`, not `vodka-launcher.exe`. While the menu is open, the g
 
 - **Search.** Type in the **Search (Ctrl+F)** box at the top of the menu to find any option on any tab. Checkboxes can be switched right in the results; other results open their tab and highlight the control. Click the empty box to see your recent searches.
 - **Favorites.** Click the ☆ star next to an option to add it to favorites. A **Favorites** tab appears once you have at least one.
+- **Hotkeys for options.** Right-click an option in any tab, or use **Settings > Option hotkeys**, and press a key (Ctrl, Shift and Alt combinations work too). The key then switches that option on and off from the game, and a short message in the game shows the new state. Good for **Super jump** (Player tab) and **Explosive ammo** (Weapons tab), both ported from Kerosene.
 - **Turn on favorites at startup.** In the Favorites tab, check **Turn on favorite options automatically when the trainer starts**. After the game is ready, your favorite options switch on one at a time.
 - **Auto-inject.** The loader injects into `vodka.exe` as soon as it finds it. It waits until the game has been running for about 15 seconds. If you unload the trainer manually, it is not injected again into the same game window.
 - **Pause while the menu is open.** Turn on **Options > Pause the game (Esc) before showing the trainer** in the loader. Opening the trainer with its hotkey presses Esc in the game first, and closing the menu presses Esc again to resume. Use it only when the game is not already paused, or the Esc resumes it.
@@ -44,14 +45,14 @@ Inject into `vodka.exe`, not `vodka-launcher.exe`. While the menu is open, the g
 
 | Tab | Highlights |
 | --- | --- |
-| Player | God mode, health and armour, unlimited stamina, wanted level and never wanted, fast run, invisibility, no ragdoll, one-shot kill, teleport gun, BuckMe bank deposits |
+| Player | God mode, health and armour, unlimited stamina, wanted level and never wanted, fast run, invisibility, no ragdoll, one-shot kill, teleport gun, super jump, BuckMe bank deposits |
 | Attributes | Character ranks, criminal profile and score, relationship (both can be locked) and cash |
 | Vehicle | Spawn from 329 models by category, with favorites and recent, paint (primary and secondary colour), repair and auto-repair, boost, nitro, bulletproof tyres, infinite fuel, doors, lights, extras, speedometer overlay |
-| Weapons | Get and equip weapons, weapon collections, ammo refill and infinite ammo |
+| Weapons | Get and equip weapons, weapon collections, ammo refill, infinite ammo and explosive ammo |
 | Map | Waypoint teleport and auto-teleport, saved locations, coordinates, undo teleport |
 | World | Time and weather control, game speed (0.1x-2x), traffic and pedestrian density, blackout, nearby-area actions |
 | Scripts | Your own Lua tabs and automations |
-| Settings | Language, menu keys and the waypoint key |
+| Settings | Language, menu keys, the waypoint key and option hotkeys |
 
 Noclip is not included: in the vodka runner it crashed the game ([#9](https://github.com/dliedke/gta6master-vodka/issues/9)). Use the noclip of the [Kerosene](https://github.com/ACDevkit/Kerosene) mod instead.
 

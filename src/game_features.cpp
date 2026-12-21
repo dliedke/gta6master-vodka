@@ -9,6 +9,7 @@
 #include "player_progress.hpp"
 #include "vehicle_spawn.hpp"
 #include "vehicle_paint.hpp"
+#include "super_jump.hpp"
 
 #include <Windows.h>
 
@@ -234,6 +235,11 @@ std::optional<Position> g_current_target_position;
 ULONGLONG g_position_updated_at{};
 std::atomic<bool> g_one_shot_kill_enabled{};
 std::atomic<bool> g_teleport_gun_enabled{};
+// Explosive ammo, from Kerosene (src/weapons.cpp, MIT, see LICENSE-Kerosene.txt): ADD_EXPLOSION
+// where the shot lands, never right next to the shooter.
+std::atomic<bool> g_explosive_ammo_enabled{};
+std::atomic<std::int32_t> g_explosive_ammo_type{0};
+std::atomic<float> g_explosive_ammo_size{1.0f};
 struct ShotProbe {
     std::int32_t handle{};
     std::uint32_t result_frames{};
@@ -783,7 +789,9 @@ void tick_shooting_modifiers() noexcept {
     ++g_shot_frame;
     const bool one_shot = g_one_shot_kill_enabled.load(std::memory_order_acquire);
     const bool teleport = g_teleport_gun_enabled.load(std::memory_order_acquire);
-    if (!one_shot && !teleport) {
+    const bool explosive = g_explosive_ammo_enabled.load(std::memory_order_acquire) &&
+        native_invoker::find_handler(kAddExplosion);
+    if (!one_shot && !teleport && !explosive) {
         g_shot_probe = {};
         return;
     }
@@ -811,6 +819,21 @@ void tick_shooting_modifiers() noexcept {
         if (one_shot && hit_entity.IsValid() && !(hit_entity == ped) &&
             native_invoker::invoke<bool>(kDoesEntityExist, hit_entity)) {
             native_invoker::invoke<void>(kSetEntityHealth, hit_entity, std::int32_t{0}, ped, false, false);
+        }
+        if (explosive) {
+            // As Kerosene: a shot into a wall at arm's length does not blow up the shooter.
+            const auto size = std::clamp(g_explosive_ammo_size.load(std::memory_order_acquire), 0.1f, 10.0f);
+            const auto position = native_invoker::invoke<NativeVector3>(kGetEntityCoords, ped, true);
+            const float dx = end_position.x - position.x, dy = end_position.y - position.y,
+                dz = end_position.z - position.z;
+            const float too_close = 3.0f * std::max(1.0f, size);
+            if (std::isfinite(dx) && std::isfinite(dy) && std::isfinite(dz) &&
+                dx * dx + dy * dy + dz * dz >= too_close * too_close) {
+                native_invoker::invoke<void>(kAddExplosion,
+                    NativeVector3{end_position.x, end_position.y, end_position.z, 0.0f},
+                    std::clamp(g_explosive_ammo_type.load(std::memory_order_acquire), 0, 80), size,
+                    true, false, 1.0f);
+            }
         }
         if (teleport && native_invoker::invoke<bool>(kDoesEntityExist, ped)) {
             native_invoker::invoke<void>(kSetEntityCoords, ped,
@@ -1034,6 +1057,7 @@ void tick() {
     player_progress::tick();
     trainer_features::tick();
     tick_shooting_modifiers();
+    super_jump::tick();
     tick_auto_waypoint();
     tick_weapon_acquisition();
     tick_weapon_collection_scan();
@@ -1324,6 +1348,7 @@ bool shutdown() {
         g_stopping = true;
         g_one_shot_kill_enabled.store(false, std::memory_order_release);
         g_teleport_gun_enabled.store(false, std::memory_order_release);
+        g_explosive_ammo_enabled.store(false, std::memory_order_release);
         g_shot_probe = {};
         g_auto_waypoint_enabled.store(false, std::memory_order_release);
         g_auto_waypoint_reset_requested.store(true, std::memory_order_release);
@@ -1420,6 +1445,7 @@ bool shutdown() {
             native_invoker::invoke<void>(kSetMaxWantedLevel, std::int32_t{5});
             gta6master_log::write("Never-wanted cleanup restored max wanted level to 5.");
         }
+        super_jump::shutdown();
         vehicle_spawn::shutdown();
         vehicle_paint::shutdown();
         trainer_features::restore();
@@ -1961,6 +1987,37 @@ bool set_teleport_gun_enabled(bool enabled) noexcept {
     if (enabled && !shooting_modifiers_available()) return false;
     g_teleport_gun_enabled.store(enabled, std::memory_order_release);
     return true;
+}
+
+bool explosive_ammo_available() noexcept {
+    return shooting_modifiers_available() && native_invoker::find_handler(kAddExplosion);
+}
+
+bool explosive_ammo_enabled() noexcept {
+    return g_explosive_ammo_enabled.load(std::memory_order_acquire);
+}
+
+bool set_explosive_ammo_enabled(bool enabled) noexcept {
+    if (enabled && !explosive_ammo_available()) return false;
+    if (g_explosive_ammo_enabled.exchange(enabled, std::memory_order_acq_rel) != enabled)
+        gta6master_log::write(enabled ? "Explosive ammo enabled." : "Explosive ammo disabled.");
+    return true;
+}
+
+std::int32_t explosive_ammo_type() noexcept {
+    return g_explosive_ammo_type.load(std::memory_order_acquire);
+}
+
+void set_explosive_ammo_type(std::int32_t type) noexcept {
+    g_explosive_ammo_type.store(std::clamp(type, 0, 80), std::memory_order_release);
+}
+
+float explosive_ammo_size() noexcept {
+    return g_explosive_ammo_size.load(std::memory_order_acquire);
+}
+
+void set_explosive_ammo_size(float size) noexcept {
+    if (std::isfinite(size)) g_explosive_ammo_size.store(std::clamp(size, 0.1f, 10.0f), std::memory_order_release);
 }
 
 void refresh_player_health() {

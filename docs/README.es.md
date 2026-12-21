@@ -29,6 +29,7 @@ Inyecta en `vodka.exe`, no en `vodka-launcher.exe`. Mientras el menú está abie
 
 - **Búsqueda.** Escribe en el cuadro **Buscar (Ctrl+F)** de la parte superior del menú para encontrar cualquier opción de cualquier pestaña. Las casillas se activan directamente en los resultados; los demás resultados abren su pestaña y resaltan el control. Haz clic en el cuadro vacío para ver tus búsquedas recientes.
 - **Favoritos.** Haz clic en la estrella ☆ junto a una opción para añadirla a favoritos. La pestaña **Favoritos** aparece en cuanto tienes al menos uno.
+- **Atajos para opciones.** Haz clic derecho en una opción en cualquier pestaña, o usa **Ajustes > Atajos de opciones**, y pulsa una tecla (también sirven combinaciones con Ctrl, Mayús y Alt). La tecla activa y desactiva esa opción desde el juego, y un mensaje breve en el juego muestra el nuevo estado. Ideal para el **Supersalto** (pestaña Jugador) y la **Munición explosiva** (pestaña Armas), ambos traídos de Kerosene.
 - **Activar favoritos al iniciar.** En la pestaña Favoritos, marca **Activar automáticamente las opciones favoritas al iniciar el trainer**. Cuando el juego esté listo, tus favoritos se activan uno a uno.
 - **Inyección automática.** El loader se inyecta en `vodka.exe` en cuanto lo encuentra. Espera a que el juego lleve unos 15 segundos en marcha. Si descargas el trainer a mano, no se vuelve a inyectar en la misma ventana del juego.
 - **Pausa mientras el menú está abierto.** Activa **Opciones > Pausar el juego (Esc) antes de mostrar el trainer** en el loader. Al abrir el trainer con su tecla, primero se pulsa Esc en el juego, y al cerrar el menú se vuelve a pulsar Esc para reanudarlo. Úsalo solo cuando el juego no esté ya en pausa, o Esc lo reanudará.
@@ -44,14 +45,14 @@ Inyecta en `vodka.exe`, no en `vodka-launcher.exe`. Mientras el menú está abie
 
 | Pestaña | Destacado |
 | --- | --- |
-| Jugador | Modo dios, salud y blindaje, resistencia ilimitada, nivel de búsqueda y nunca buscado, correr rápido, invisibilidad, sin ragdoll, muerte de un disparo, pistola de teletransporte, depósitos bancarios en BuckMe |
+| Jugador | Modo dios, salud y blindaje, resistencia ilimitada, nivel de búsqueda y nunca buscado, correr rápido, invisibilidad, sin ragdoll, muerte de un disparo, pistola de teletransporte, supersalto, depósitos bancarios en BuckMe |
 | Atributos | Rangos del personaje, perfil criminal y puntuación, relación (ambos se pueden bloquear) y dinero |
 | Vehículo | Generar entre 329 modelos por categoría, con favoritos y recientes, pintura (color principal y secundario), reparación y reparación automática, impulso, nitro, neumáticos antibalas, combustible infinito, puertas, luces, extras, velocímetro superpuesto |
-| Armas | Obtener y equipar armas, colecciones de armas, recarga de munición y munición infinita |
+| Armas | Obtener y equipar armas, colecciones de armas, recarga de munición, munición infinita y munición explosiva |
 | Mapa | Teletransporte al punto de ruta y automático, ubicaciones guardadas, coordenadas, deshacer teletransporte |
 | Mundo | Hora y clima, velocidad del juego (0.1x-2x), densidad de tráfico y peatones, apagón, acciones en la zona cercana |
 | Scripts | Tus propias pestañas y automatizaciones en Lua |
-| Ajustes | Idioma, teclas del menú y tecla del punto de ruta |
+| Ajustes | Idioma, teclas del menú, tecla del punto de ruta y atajos de opciones |
 
 El noclip no está incluido: en el runner vodka cerraba el juego ([#9](https://github.com/dliedke/gta6master-vodka/issues/9)). Usa el noclip del mod [Kerosene](https://github.com/ACDevkit/Kerosene).
 

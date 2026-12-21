@@ -54,7 +54,7 @@ trainer.run("acquire_weapon", trainer.catalog("weapons")[1], 100)
 
 | 分类 | 选项 |
 | --- | --- |
-| 玩家 | `invincibility`、`infinite_stamina`、`keep_vitals`、`disable_special_ability`、`one_shot_kill`、`teleport_gun`、`auto_walk`、`drunk_effect`、`first_person`、`fast_run`、`no_gravity`、`entity_no_gravity`、`no_ragdoll`、`invisible`、`infinite_breath`、`auto_heal`、`no_damage`、`freeze_position`、`no_collision`、`only_player_damage`、`infinite_focus` |
+| 玩家 | `invincibility`、`infinite_stamina`、`keep_vitals`、`disable_special_ability`、`one_shot_kill`、`teleport_gun`、`explosive_ammo`、`super_jump`、`super_jump_explosive_landing`、`auto_walk`、`drunk_effect`、`first_person`、`fast_run`、`no_gravity`、`entity_no_gravity`、`no_ragdoll`、`invisible`、`infinite_breath`、`auto_heal`、`no_damage`、`freeze_position`、`no_collision`、`only_player_damage`、`infinite_focus` |
 | 通缉 | `never_wanted`、`disable_wanted`、`everyone_ignore`、`police_ignore` |
 | 传送 | `auto_waypoint` |
 | 载具 | `auto_repair`、`vehicle_invincible`、`vehicle_invisible`、`bulletproof_tyres`、`nitro`、`infinite_fuel`、`auto_upright`、`vehicle_no_gravity` |

@@ -14,6 +14,7 @@
 #include "key_state.hpp"
 #include "pad_filter.hpp"
 #include "menu_search.hpp"
+#include "super_jump.hpp"
 
 #include <d3d11.h>
 #include <xinput.h>
@@ -318,7 +319,7 @@ enum class Option {
     VehicleInvincible, Nitro, InfiniteAmmoAllWeapons, KeepWeaponsOnDeath, AutoRefillAmmo,
     InfiniteAmmoClip, InfiniteAmmo, AutoWaypoint, FollowSystemClock, ClockPause, RandomPedsFlee,
     NoRandomPolice, NoRandomTrains, NoRandomBoats, PauseGame, Blackout, GameSpeed, LockLuciaProfile,
-    LockJasonProfile, LockRelationship, Count
+    LockJasonProfile, LockRelationship, ExplosiveAmmo, SuperJump, SuperJumpExplosiveLanding, Count
 };
 
 struct OptionSpec {
@@ -464,6 +465,16 @@ constexpr OptionSpec option_specs[]{
         [] { return player_progress::relationship_available(); },
         [] { return player_progress::relationship_lock_enabled(); },
         [](bool value) { return player_progress::set_relationship_lock(value); }},
+    {Option::ExplosiveAmmo, "explosive_ammo", Text::ExplosiveAmmo,
+        [] { return gf::explosive_ammo_available() || gf::explosive_ammo_enabled(); },
+        [] { return gf::explosive_ammo_enabled(); }, [](bool value) { return gf::set_explosive_ammo_enabled(value); }},
+    {Option::SuperJump, "super_jump", Text::SuperJump,
+        [] { return super_jump::available() || super_jump::enabled(); },
+        [] { return super_jump::enabled(); }, [](bool value) { return super_jump::set_enabled(value); }},
+    {Option::SuperJumpExplosiveLanding, "super_jump_explosive_landing", Text::SuperJumpExplosiveLanding,
+        [] { return super_jump::available() || super_jump::explosive_landing(); },
+        [] { return super_jump::explosive_landing(); },
+        [](bool value) { return super_jump::set_explosive_landing(value); }},
 };
 
 #undef TRAINER_TOGGLE
@@ -510,6 +521,73 @@ std::optional<Option> option_from_id(std::string_view id) {
     for (const auto& spec : option_specs)
         if (id == spec.id) return spec.option;
     return std::nullopt;
+}
+
+// Option hotkeys (Settings tab, HKCU\Software\gta6master\OptionHotkeys): a virtual key plus
+// Ctrl, Shift and Alt bits. A key with no modifiers also fires while a modifier is held (Shift is
+// sprint in the game) unless another hotkey uses that key with exactly those modifiers.
+constexpr UINT kHotkeyCtrl = 1, kHotkeyShift = 2, kHotkeyAlt = 4;
+
+struct OptionHotkey {
+    Option option{};
+    UINT key{};
+    UINT modifiers{};
+};
+
+UINT held_hotkey_modifiers() {
+    return (key_down(VK_CONTROL) ? kHotkeyCtrl : 0u) | (key_down(VK_SHIFT) ? kHotkeyShift : 0u) |
+        (key_down(VK_MENU) ? kHotkeyAlt : 0u);
+}
+
+// Keys a hotkey can use: not the left and right mouse buttons, modifiers, Win or Esc.
+bool hotkey_key_allowed(UINT key) {
+    return (key >= 0x04 && key <= 0x06) || key == VK_BACK || key == VK_TAB || key == VK_RETURN ||
+        key == VK_PAUSE || key == VK_CAPITAL || (key >= VK_SPACE && key <= VK_DOWN) ||
+        key == VK_INSERT || key == VK_DELETE || (key >= '0' && key <= '9') || (key >= 'A' && key <= 'Z') ||
+        (key >= VK_NUMPAD0 && key <= VK_DIVIDE) || (key >= VK_F1 && key <= VK_F24) ||
+        key == VK_NUMLOCK || key == VK_SCROLL || (key >= VK_OEM_1 && key <= VK_OEM_3) ||
+        (key >= VK_OEM_4 && key <= VK_OEM_8) || key == VK_OEM_102;
+}
+
+std::string hotkey_key_name(UINT key) {
+    char name[64]{};
+    if (key >= 0x04 && key <= 0x06) {
+        sprintf_s(name, "Mouse %u", key - 0x04 + 3);
+        return name;
+    }
+    if (key >= VK_F1 && key <= VK_F24) {
+        sprintf_s(name, "F%u", key - VK_F1 + 1);
+        return name;
+    }
+    bool extended = false;
+    for (const UINT candidate : {VK_INSERT, VK_DELETE, VK_HOME, VK_END, VK_PRIOR, VK_NEXT, VK_LEFT, VK_RIGHT,
+             VK_UP, VK_DOWN, VK_DIVIDE, VK_NUMLOCK})
+        if (key == candidate) extended = true;
+    const UINT scan = MapVirtualKeyW(key, MAPVK_VK_TO_VSC);
+    wchar_t wide[64]{};
+    if (scan && GetKeyNameTextW(static_cast<LONG>((scan << 16) | (extended ? 1u << 24 : 0u)), wide,
+            static_cast<int>(std::size(wide))) > 0) {
+        const int size = WideCharToMultiByte(CP_UTF8, 0, wide, -1, name, static_cast<int>(sizeof(name)),
+            nullptr, nullptr);
+        if (size > 1) return name;
+    }
+    sprintf_s(name, "Key 0x%02X", key);
+    return name;
+}
+
+std::string hotkey_name(UINT key, UINT modifiers) {
+    std::string result;
+    if (modifiers & kHotkeyCtrl) result += "Ctrl+";
+    if (modifiers & kHotkeyShift) result += "Shift+";
+    if (modifiers & kHotkeyAlt) result += "Alt+";
+    return result + hotkey_key_name(key);
+}
+
+// A label without its ImGui ID ("God mode###god_mode" -> "God mode").
+std::string visible_label(const char* label) {
+    std::string_view view(label);
+    if (const auto at = view.find("##"); at != std::string_view::npos) view = view.substr(0, at);
+    return std::string(view);
 }
 
 // The favorite option whose checkbox shows this text, if any.
@@ -801,6 +879,13 @@ public:
                 !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId) ? pad.tab_step : 0;
             const bool escape_pressed = escape && !previous_escape;
             const bool waypoint_pressed = waypoint_hotkey && !previous_waypoint_hotkey;
+            poll_option_hotkeys(game, foreground == game && !IsIconic(game) &&
+                (!IsWindowVisible(window_) || overlay_active_));
+            // The hotkey message is over: back to the speedometer alone, or nothing.
+            if (overlay_active_ && overlay_toast_layout_ && !toast_visible()) {
+                if (IsWindowVisible(window_)) show_overlay(game);
+                else if (!overlay_enabled_) overlay_active_ = overlay_toast_layout_ = false;
+            }
             previous_menu_primary = menu_primary;
             previous_menu_secondary = menu_secondary;
             previous_escape = escape;
@@ -823,12 +908,15 @@ public:
 #endif
                 // While a text field has focus, the menu keys (Insert, Home, End, Delete...) edit
                 // the text instead of closing the menu. Esc still clears or closes.
-                const bool typing = foreground == window_ && ImGui::GetIO().WantTextInput;
+                // The same while the option hotkey dialog waits for a key.
+                const bool typing = (foreground == window_ && ImGui::GetIO().WantTextInput) ||
+                    hotkey_capture_.has_value();
                 // Esc clears an active search before it closes the menu.
                 if (escape_pressed && foreground == window_ && consume_search_escape()) {
                     if (FAILED(draw())) break;
                 } else if ((menu_pressed && !typing && (foreground == window_ || foreground == game)) ||
-                    (escape_pressed && foreground == window_) || pad_back || close_requested_) {
+                    (escape_pressed && foreground == window_ && !hotkey_capture_) || pad_back ||
+                    close_requested_) {
                     close_requested_ = false;
                     close(game);
                 } else if (!test_override &&
@@ -838,8 +926,8 @@ public:
                     break;
                 }
             } else if (foreground == game && !IsIconic(game)) {
-                if (overlay_enabled_ && overlay_active_) {
-                    show_speedometer_overlay(game);
+                if (overlay_active_ && (overlay_enabled_ || toast_visible())) {
+                    show_overlay(game);
                     if (FAILED(draw())) break;
                 } else if (menu_pressed) {
                     if (pause_game_before_menu(game)) previous_escape = true;
@@ -977,7 +1065,27 @@ private:
             const auto found = std::find(std::begin(menu_hotkey_options), std::end(menu_hotkey_options), stored);
             return found == std::end(menu_hotkey_options) ? fallback : static_cast<UINT>(stored);
         };
+        value = 0;
+        size = sizeof(value);
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"SuperJumpHeight",
+                RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value >= 2 && value <= 50)
+            super_jump_height_ = static_cast<float>(value);
+        super_jump::set_height(super_jump_height_);
+        value = 0;
+        size = sizeof(value);
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"ExplosiveAmmoType",
+                RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value <= 80)
+            explosive_ammo_type_ = static_cast<int>(value);
+        game_features::set_explosive_ammo_type(explosive_ammo_type_);
+        value = 0;
+        size = sizeof(value);
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"ExplosiveAmmoSize",
+                RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value >= 1 && value <= 100)
+            explosive_ammo_size_ = static_cast<float>(value) / 10.0f;
+        game_features::set_explosive_ammo_size(explosive_ammo_size_);
+
         load_favorites();
+        load_option_hotkeys();
         load_recent_searches();
         load_vehicle_lists();
         load_paint_preferences();
@@ -1143,8 +1251,218 @@ private:
         if (clicked) spec.set(value);
         if (pad_favorite_pressed()) toggle_favorite(option);
         ImGui::EndDisabled();
+        const auto* hotkey = option_hotkey(option);
+        if (ImGui::BeginPopupContextItem("option_hotkey_menu")) {
+            if (ImGui::MenuItem(text(Text::OptionHotkeySet))) begin_hotkey_capture(option);
+            if (hotkey && ImGui::MenuItem(text(Text::OptionHotkeyRemove))) remove_option_hotkey(option);
+            ImGui::EndPopup();
+        }
+        if (hotkey) {
+            ImGui::SameLine();
+            ImGui::TextDisabled("[%s]", hotkey_name(hotkey->key, hotkey->modifiers).c_str());
+        }
         ImGui::PopID();
         return clicked;
+    }
+
+    // ---- Option hotkeys ----------------------------------------------------------------------
+
+    const OptionHotkey* option_hotkey(Option option) const {
+        for (const auto& hotkey : option_hotkeys_)
+            if (hotkey.option == option) return &hotkey;
+        return nullptr;
+    }
+
+    bool hotkey_reserved(UINT key, UINT modifiers) const {
+        return modifiers == 0 &&
+            (key == menu_hotkey_primary_ || key == menu_hotkey_secondary_ || key == waypoint_hotkey_);
+    }
+
+    // "god_mode=7A,super_jump=178": the id, then (modifiers << 8 | key) in hex.
+    void load_option_hotkeys() {
+        option_hotkeys_.clear();
+        DWORD size{};
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"OptionHotkeys", RRF_RT_REG_SZ,
+                nullptr, nullptr, &size) != ERROR_SUCCESS || size <= sizeof(wchar_t))
+            return;
+        std::wstring stored(size / sizeof(wchar_t), L'\0');
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"OptionHotkeys", RRF_RT_REG_SZ,
+                nullptr, stored.data(), &size) != ERROR_SUCCESS)
+            return;
+        stored.resize(wcsnlen(stored.c_str(), stored.size()));
+        const auto entries = utf8(stored);
+        std::size_t start = 0;
+        while (start < entries.size()) {
+            const auto end = std::min(entries.find(',', start), entries.size());
+            const auto entry = std::string_view(entries).substr(start, end - start);
+            start = end + 1;
+            const auto equals = entry.find('=');
+            if (equals == std::string_view::npos) continue;
+            const auto option = option_from_id(entry.substr(0, equals));
+            const auto code = std::string(entry.substr(equals + 1));
+            char* parsed_end{};
+            const auto value = std::strtoul(code.c_str(), &parsed_end, 16);
+            if (!option || code.empty() || *parsed_end) continue;
+            const UINT key = value & 0xFF, modifiers = (value >> 8) & 7;
+            if (!hotkey_key_allowed(key) || option_hotkey(*option)) continue;
+            option_hotkeys_.push_back({*option, key, modifiers});
+        }
+        if (!option_hotkeys_.empty())
+            gta6master_log::write("Option hotkeys: " + std::to_string(option_hotkeys_.size()) + " loaded.");
+    }
+
+    void save_option_hotkeys() {
+        std::wstring data;
+        for (const auto& hotkey : option_hotkeys_) {
+            wchar_t code[16]{};
+            swprintf(code, std::size(code), L"%X", (hotkey.modifiers << 8) | hotkey.key);
+            if (!data.empty()) data += L',';
+            for (const char* c = option_spec(hotkey.option).id; *c; ++c) data += static_cast<wchar_t>(*c);
+            data += L'=';
+            data += code;
+        }
+        const auto bytes = static_cast<DWORD>((data.size() + 1) * sizeof(wchar_t));
+        if (RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"OptionHotkeys", REG_SZ,
+                data.c_str(), bytes) != ERROR_SUCCESS)
+            gta6master_log::write("Could not save preference OptionHotkeys.");
+    }
+
+    // One hotkey per option, one option per key: the new one replaces both.
+    void set_option_hotkey(Option option, UINT key, UINT modifiers) {
+        std::erase_if(option_hotkeys_, [&](const OptionHotkey& hotkey) {
+            return hotkey.option == option || (hotkey.key == key && hotkey.modifiers == modifiers);
+        });
+        option_hotkeys_.push_back({option, key, modifiers});
+        option_hotkey_down_.clear();
+        save_option_hotkeys();
+        gta6master_log::write("Option hotkey " + hotkey_name(key, modifiers) + " now switches " +
+            option_spec(option).id + ".");
+    }
+
+    void remove_option_hotkey(Option option) {
+        if (!std::erase_if(option_hotkeys_, [option](const OptionHotkey& hotkey) { return hotkey.option == option; }))
+            return;
+        option_hotkey_down_.clear();
+        save_option_hotkeys();
+        gta6master_log::write(std::string("Option hotkey removed from ") + option_spec(option).id + ".");
+    }
+
+    void begin_hotkey_capture(Option option) {
+        hotkey_capture_ = option;
+        hotkey_capture_armed_ = false;
+        hotkey_capture_reserved_ = false;
+        hotkey_capture_open_ = true;
+    }
+
+    // Main window, every frame: the "press a key" dialog. It waits until every key is up, then
+    // takes the next allowed key with the modifiers held at that moment.
+    void draw_hotkey_capture() {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        if (!hotkey_capture_) return;
+        const auto title = visible_label(text(Text::OptionHotkeySet)) + "###option_hotkey_capture";
+        if (hotkey_capture_open_) {
+            ImGui::OpenPopup(title.c_str());
+            hotkey_capture_open_ = false;
+        }
+        if (!ImGui::BeginPopupModal(title.c_str(), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            hotkey_capture_.reset();
+            return;
+        }
+        const auto label = visible_label(text(option_spec(*hotkey_capture_).label));
+        ImGui::PushTextWrapPos(420.0f * dpi_scale_);
+        ImGui::Text(text(Text::OptionHotkeyCapture), label.c_str());
+        if (hotkey_capture_reserved_)
+            ImGui::TextColored(ImVec4(0.95f, 0.55f, 0.30f, 1.0f), "%s", text(Text::OptionHotkeyReserved));
+        ImGui::PopTextWrapPos();
+        bool done = ImGui::Button(text(Text::OptionHotkeyCancel));
+        UINT pressed = 0;
+        bool any_down = key_down(VK_ESCAPE);
+        for (UINT key = 1; key < 0xFF; ++key) {
+            if (!hotkey_key_allowed(key) || !key_down(static_cast<int>(key))) continue;
+            any_down = true;
+            if (!pressed) pressed = key;
+        }
+        if (!hotkey_capture_armed_) {
+            hotkey_capture_armed_ = !any_down;
+        } else if (key_down(VK_ESCAPE)) {
+            done = true;
+        } else if (pressed) {
+            const UINT modifiers = held_hotkey_modifiers();
+            if (hotkey_reserved(pressed, modifiers)) {
+                hotkey_capture_reserved_ = true;
+                hotkey_capture_armed_ = false;
+            } else {
+                set_option_hotkey(*hotkey_capture_, pressed, modifiers);
+                done = true;
+            }
+        }
+        if (done) {
+            hotkey_capture_.reset();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+
+    // Menu thread, every loop: switches an option when its hotkey goes down while the game has
+    // focus and the menu is closed. Key states are tracked always, so a key held while the menu
+    // closes does not fire.
+    void poll_option_hotkeys(HWND game, bool live) {
+        if (option_hotkey_down_.size() != option_hotkeys_.size())
+            option_hotkey_down_.assign(option_hotkeys_.size(), true);
+        const UINT modifiers = held_hotkey_modifiers();
+        std::optional<std::size_t> fire;
+        for (std::size_t i = 0; i < option_hotkeys_.size(); ++i) {
+            const auto& hotkey = option_hotkeys_[i];
+            const bool down = key_down(static_cast<int>(hotkey.key));
+            const bool pressed = down && !option_hotkey_down_[i];
+            option_hotkey_down_[i] = down;
+            if (!live || !pressed || fire || hotkey_reserved(hotkey.key, hotkey.modifiers)) continue;
+            if (hotkey.modifiers == modifiers) {
+                fire = i;
+            } else if (hotkey.modifiers == 0 &&
+                       std::none_of(option_hotkeys_.begin(), option_hotkeys_.end(), [&](const OptionHotkey& other) {
+                           return other.key == hotkey.key && other.modifiers == modifiers;
+                       })) {
+                fire = i;
+            }
+        }
+        if (fire) switch_option_from_hotkey(game, option_hotkeys_[*fire]);
+    }
+
+    void switch_option_from_hotkey(HWND game, const OptionHotkey& hotkey) {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        const auto& spec = option_spec(hotkey.option);
+        const auto label = visible_label(text(spec.label));
+        const auto key = hotkey_name(hotkey.key, hotkey.modifiers);
+        char message[256]{};
+        bool ok = false;
+        if (!spec.available()) {
+            snprintf(message, sizeof(message), text(Text::OptionHotkeyUnavailable), label.c_str());
+            gta6master_log::write("Option hotkey " + key + ": " + spec.id + " is not available.");
+        } else {
+            const bool wanted = !spec.enabled();
+            if (spec.set(wanted)) {
+                ok = true;
+                snprintf(message, sizeof(message), "%s: %s", label.c_str(), text(wanted ? Text::On : Text::Off));
+                gta6master_log::write("Option hotkey " + key + " switched " + spec.id + (wanted ? " on." : " off."));
+            } else {
+                snprintf(message, sizeof(message), text(Text::OptionHotkeyFailed), label.c_str());
+                gta6master_log::write("Option hotkey " + key + ": " + spec.id + " could not be switched.");
+            }
+        }
+        toast_text_ = message;
+        toast_ok_ = ok;
+        toast_until_ = GetTickCount64() + 1800;
+        show_overlay(game);
+    }
+
+    bool toast_visible() const { return toast_until_ && GetTickCount64() < toast_until_; }
+
+    void hide_overlay() {
+        overlay_active_ = false;
+        overlay_toast_layout_ = false;
+        RemovePropW(window_, L"gta6master.speedometer.overlay");
+        ShowWindow(window_, SW_HIDE);
     }
 
     // Section header inside a tab. The search shows it next to the controls below it.
@@ -1248,7 +1566,7 @@ private:
         if (was_open && had_focus)
             for (int i = 0; i < 50 && key_down(VK_ESCAPE); ++i) Sleep(10);
         if (allow_overlay && overlay_enabled_ && IsWindow(game) && !IsIconic(game)) {
-            show_speedometer_overlay(game);
+            show_overlay(game);
             if (had_focus) SetForegroundWindow(game);
         } else {
             overlay_active_ = false;
@@ -1286,13 +1604,21 @@ private:
         return true;
     }
 
-    void show_speedometer_overlay(HWND game) {
+    // The window below the game while the menu is closed: the speedometer (Vehicle tab) and, for
+    // a moment after an option hotkey, the option's new state above it.
+    void show_overlay(HWND game) {
         RECT bounds{};
         if (!GetWindowRect(game, &bounds)) return;
-        const int overlay_width = static_cast<int>(320 * dpi_scale_);
-        const int overlay_height = static_cast<int>(82 * dpi_scale_);
+        const bool toast = toast_visible();
+        if (!toast && !overlay_enabled_) {
+            hide_overlay();
+            return;
+        }
+        const int overlay_width = static_cast<int>((toast ? 420 : 320) * dpi_scale_);
+        const int overlay_height = static_cast<int>(((overlay_enabled_ ? 82 : 0) + (toast ? 40 : 0)) * dpi_scale_);
         if (!resize_window(overlay_width, overlay_height)) return;
         overlay_active_ = true;
+        overlay_toast_layout_ = toast;
         SetPropW(window_, L"gta6master.speedometer.overlay", reinterpret_cast<HANDLE>(1));
         set_window_interactive(false);
         const int x = bounds.left + (bounds.right - bounds.left - overlay_width) / 2;
@@ -1730,6 +2056,15 @@ private:
             game_features::set_move_rate_multiplier(move_rate_);
         for (const auto option : {Option::FastRun, Option::NoGravity, Option::EntityNoGravity})
             option_checkbox(option);
+        option_checkbox(Option::SuperJump);
+        ImGui::SetNextItemWidth(220.0f * dpi_scale_);
+        if (ImGui::SliderFloat(text(Text::SuperJumpHeight), &super_jump_height_, 2.0f, 50.0f, "%.0f m",
+                ImGuiSliderFlags_AlwaysClamp))
+            super_jump::set_height(super_jump_height_);
+        if (ImGui::IsItemDeactivatedAfterEdit())
+            save_preference(L"SuperJumpHeight", static_cast<DWORD>(std::lround(super_jump_height_)));
+        option_checkbox(Option::SuperJumpExplosiveLanding);
+        ImGui::TextWrapped("%s", text(Text::SuperJumpHelp));
         section(text(Text::PlayerProtectionSection));
         ImGui::BeginDisabled(!trainer_features::armour_available());
         if (ImGui::Button(text(Text::RefillArmour))) trainer_features::refill_armour();
@@ -2599,6 +2934,20 @@ private:
         for (const auto option : {Option::InfiniteAmmoAllWeapons, Option::KeepWeaponsOnDeath,
                 Option::AutoRefillAmmo, Option::InfiniteAmmoClip, Option::InfiniteAmmo})
             option_checkbox(option);
+        option_checkbox(Option::ExplosiveAmmo);
+        ImGui::SetNextItemWidth(220.0f * dpi_scale_);
+        if (ImGui::SliderInt(text(Text::ExplosiveAmmoType), &explosive_ammo_type_, 0, 80, "%d",
+                ImGuiSliderFlags_AlwaysClamp))
+            game_features::set_explosive_ammo_type(explosive_ammo_type_);
+        if (ImGui::IsItemDeactivatedAfterEdit())
+            save_preference(L"ExplosiveAmmoType", static_cast<DWORD>(explosive_ammo_type_));
+        ImGui::SetNextItemWidth(220.0f * dpi_scale_);
+        if (ImGui::SliderFloat(text(Text::ExplosiveAmmoSize), &explosive_ammo_size_, 0.1f, 10.0f, "%.1fx",
+                ImGuiSliderFlags_AlwaysClamp))
+            game_features::set_explosive_ammo_size(explosive_ammo_size_);
+        if (ImGui::IsItemDeactivatedAfterEdit())
+            save_preference(L"ExplosiveAmmoSize", static_cast<DWORD>(std::lround(explosive_ammo_size_ * 10.0f)));
+        ImGui::TextWrapped("%s", text(Text::ExplosiveAmmoHelp));
     }
 
     void draw_favorites_tab() {
@@ -2706,6 +3055,52 @@ private:
                 ImGuiSliderFlags_AlwaysClamp)) apply_opacity();
         if (ImGui::IsItemDeactivatedAfterEdit())
             save_preference(L"MenuOpacity", static_cast<DWORD>(menu_opacity_));
+        draw_option_hotkeys();
+    }
+
+    // Settings tab: pick an option and give it a key, and the list of option hotkeys.
+    void draw_option_hotkeys() {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        section(text(Text::OptionHotkeysSection));
+        ImGui::TextWrapped("%s", text(Text::OptionHotkeysHelp));
+        hotkey_settings_option_ = std::clamp(hotkey_settings_option_, 0, static_cast<int>(Option::Count) - 1);
+        const auto selected = static_cast<Option>(hotkey_settings_option_);
+        ImGui::SetNextItemWidth(320.0f * dpi_scale_);
+        if (ImGui::BeginCombo(text(Text::OptionHotkeyOption),
+                visible_label(text(option_spec(selected).label)).c_str())) {
+            for (int i = 0; i < static_cast<int>(Option::Count); ++i) {
+                ImGui::PushID(i);
+                const auto label = visible_label(text(option_specs[i].label));
+                if (ImGui::Selectable(label.c_str(), i == hotkey_settings_option_)) hotkey_settings_option_ = i;
+                if (i == hotkey_settings_option_) ImGui::SetItemDefaultFocus();
+                ImGui::PopID();
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(text(Text::OptionHotkeySet))) begin_hotkey_capture(selected);
+        if (option_hotkeys_.empty()) {
+            ImGui::TextDisabled("%s", text(Text::OptionHotkeyNone));
+            return;
+        }
+        // Copy: Remove edits the list while it is drawn.
+        const auto hotkeys = option_hotkeys_;
+        if (!ImGui::BeginTable("option_hotkeys", 3, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg))
+            return;
+        for (const auto& hotkey : hotkeys) {
+            ImGui::PushID(option_spec(hotkey.option).id);
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(hotkey_name(hotkey.key, hotkey.modifiers).c_str());
+            ImGui::TableNextColumn();
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(visible_label(text(option_spec(hotkey.option).label)).c_str());
+            ImGui::TableNextColumn();
+            if (ImGui::SmallButton(text(Text::OptionHotkeyRemove))) remove_option_hotkey(hotkey.option);
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
     }
 
     // Call right after an InputText: the footer's hints treat a focused text field apart from
@@ -3125,13 +3520,19 @@ private:
             constexpr auto overlay_flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                 ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoInputs;
             ImGui::Begin("gta6master-speedometer", nullptr, overlay_flags);
-            if (const auto speed_kmh = trainer_features::current_vehicle_speed_kmh()) {
+            if (overlay_toast_layout_) {
+                ImGui::TextColored(toast_ok_ ? ImVec4(0.43f, 0.85f, 0.87f, 1.0f) : ImVec4(0.95f, 0.55f, 0.30f, 1.0f),
+                    "%s", toast_text_.c_str());
+            }
+            if (!overlay_enabled_) {
+            } else if (const auto speed_kmh = trainer_features::current_vehicle_speed_kmh()) {
                 const auto speed = speed_unit_ == 0 ? *speed_kmh * (1.0f / 1.609344f) : *speed_kmh;
                 ImGui::Text(text(speed_unit_ == 0 ? Text::VehicleSpeedMph : Text::VehicleSpeedKmh), speed);
             } else {
                 ImGui::TextDisabled("%s", text(Text::SpeedometerNoVehicle));
             }
-            if (const auto condition = trainer_features::current_vehicle_engine_condition()) {
+            if (const auto condition = overlay_enabled_ ? trainer_features::current_vehicle_engine_condition() :
+                    std::nullopt) {
                 const auto percent = std::min(100, static_cast<int>(
                     condition->current * 100.0f / condition->maximum + 0.5f));
                 ImGui::SameLine();
@@ -3224,6 +3625,7 @@ private:
         ImGui::BeginChild("MenuStatus", ImVec2(0.0f, footer_height), ImGuiChildFlags_Borders);
         draw_status_line();
         ImGui::EndChild();
+        draw_hotkey_capture();
         ImGui::End();
         if (search_view_hold_ && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) search_view_hold_ = false;
         ImGui::Render();
@@ -3301,6 +3703,20 @@ private:
     float camera_shake_amplitude_{};
     float timecycle_strength_{1.0f};
     int world_explosion_type_{};
+    float super_jump_height_{5.0f};
+    int explosive_ammo_type_{};
+    float explosive_ammo_size_{1.0f};
+    std::vector<OptionHotkey> option_hotkeys_;
+    std::vector<bool> option_hotkey_down_;  // Last loop's key state, one per option_hotkeys_ entry.
+    std::optional<Option> hotkey_capture_;  // The option the "press a key" dialog is for.
+    bool hotkey_capture_open_{};
+    bool hotkey_capture_armed_{};           // Every key was up once since the dialog opened.
+    bool hotkey_capture_reserved_{};
+    int hotkey_settings_option_{};
+    std::string toast_text_;                // The overlay's message after an option hotkey.
+    bool toast_ok_{};
+    ULONGLONG toast_until_{};
+    bool overlay_toast_layout_{};           // The overlay is sized and drawn with the message.
     float traffic_density_{1.0f};
     float pedestrian_density_{1.0f};
     float stamina_depletion_{1.0f};
