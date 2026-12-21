@@ -29,6 +29,7 @@ Injiziere in `vodka.exe`, nicht in `vodka-launcher.exe`. Solange das Menü geöf
 
 - **Suche.** Tippe in das Feld **Suchen (Strg+F)** oben im Menü, um jede Option auf jedem Tab zu finden. Kontrollkästchen lassen sich direkt in den Ergebnissen umschalten; andere Ergebnisse öffnen ihren Tab und heben das Element hervor. Ein Klick in das leere Feld zeigt deine letzten Suchen.
 - **Favoriten.** Klicke auf den ☆-Stern neben einer Option, um sie zu den Favoriten hinzuzufügen. Sobald es mindestens einen Favoriten gibt, erscheint der Tab **Favoriten**.
+- **Tasten für Optionen.** Klicke eine Option in einem beliebigen Tab mit der rechten Maustaste an oder nutze **Einstellungen > Tasten für Optionen** und drücke eine Taste (auch Kombinationen mit Strg, Umschalt und Alt). Die Taste schaltet die Option dann im Spiel ein und aus, und eine kurze Meldung im Spiel zeigt den neuen Zustand. Praktisch für **Supersprung** (Tab Spieler) und **Explosive Munition** (Tab Waffen), beide aus Kerosene übernommen.
 - **Favoriten beim Start einschalten.** Aktiviere im Tab Favoriten **Favorisierte Optionen beim Start des Trainers automatisch einschalten**. Sobald das Spiel bereit ist, werden deine Favoriten nacheinander eingeschaltet.
 - **Automatisches Injizieren.** Der Loader injiziert in `vodka.exe`, sobald er es findet. Er wartet, bis das Spiel etwa 15 Sekunden läuft. Wenn du den Trainer manuell entlädst, wird er nicht erneut in dasselbe Spielfenster injiziert.
 - **Pause, solange das Menü offen ist.** Schalte im Loader **Optionen > Spiel vor dem Anzeigen des Trainers pausieren (Esc)** ein. Beim Öffnen des Trainers per Hotkey wird im Spiel zuerst Esc gedrückt und beim Schließen des Menüs erneut, damit das Spiel weiterläuft. Nutze das nur, wenn das Spiel nicht schon pausiert ist, sonst setzt Esc es fort.
@@ -44,14 +45,14 @@ Injiziere in `vodka.exe`, nicht in `vodka-launcher.exe`. Solange das Menü geöf
 
 | Tab | Highlights |
 | --- | --- |
-| Spieler | Gottmodus, Gesundheit und Panzerung, unbegrenzte Ausdauer, Fahndungslevel und nie gesucht, schnelles Laufen, Unsichtbarkeit, kein Ragdoll, One-Shot-Kill, Teleport-Waffe, BuckMe-Bankeinzahlungen |
+| Spieler | Gottmodus, Gesundheit und Panzerung, unbegrenzte Ausdauer, Fahndungslevel und nie gesucht, schnelles Laufen, Unsichtbarkeit, kein Ragdoll, One-Shot-Kill, Teleport-Waffe, Supersprung, BuckMe-Bankeinzahlungen |
 | Attribute | Charakterränge, kriminelles Profil und Wert, Beziehung (beides sperrbar) und Geld |
 | Fahrzeug | Spawnen aus 329 Modellen nach Kategorie, mit Favoriten und zuletzt erzeugten, Lackierung (Primär- und Sekundärfarbe), Reparatur und Auto-Reparatur, Boost, Nitro, kugelsichere Reifen, unbegrenzter Treibstoff, Türen, Lichter, Extras, Tacho-Overlay |
-| Waffen | Waffen erhalten und ausrüsten, Waffensammlungen, Munition auffüllen und unbegrenzte Munition |
+| Waffen | Waffen erhalten und ausrüsten, Waffensammlungen, Munition auffüllen, unbegrenzte Munition und explosive Munition |
 | Karte | Teleport zum Wegpunkt und Auto-Teleport, gespeicherte Orte, Koordinaten, Teleport rückgängig machen |
 | Welt | Zeit und Wetter, Spieltempo (0.1x-2x), Verkehrs- und Fußgängerdichte, Stromausfall, Aktionen in der Umgebung |
 | Skripte | Eigene Lua-Tabs und Automatisierungen |
-| Einstellungen | Sprache, Menütasten und Wegpunkt-Taste |
+| Einstellungen | Sprache, Menütasten, Wegpunkt-Taste und Tasten für Optionen |
 
 Noclip ist nicht enthalten: Im vodka-Runner brachte es das Spiel zum Absturz ([#9](https://github.com/dliedke/gta6master-vodka/issues/9)). Nutze stattdessen das Noclip der [Kerosene](https://github.com/ACDevkit/Kerosene)-Mod.
 

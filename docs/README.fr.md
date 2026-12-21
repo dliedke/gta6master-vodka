@@ -29,6 +29,7 @@ Injectez dans `vodka.exe`, pas dans `vodka-launcher.exe`. Tant que le menu est o
 
 - **Recherche.** Tapez dans la zone **Rechercher (Ctrl+F)** en haut du menu pour trouver n’importe quelle option dans n’importe quel onglet. Les cases à cocher se basculent directement dans les résultats ; les autres résultats ouvrent leur onglet et mettent le contrôle en évidence. Cliquez dans la zone vide pour voir vos recherches récentes.
 - **Favoris.** Cliquez sur l’étoile ☆ à côté d’une option pour l’ajouter aux favoris. Un onglet **Favoris** apparaît dès que vous en avez au moins un.
+- **Raccourcis pour les options.** Faites un clic droit sur une option dans n’importe quel onglet, ou utilisez **Paramètres > Raccourcis des options**, puis appuyez sur une touche (les combinaisons avec Ctrl, Maj et Alt fonctionnent aussi). La touche active et désactive alors l’option depuis le jeu, et un court message dans le jeu indique le nouvel état. Idéal pour le **Super saut** (onglet Joueur) et les **Munitions explosives** (onglet Armes), tous deux repris de Kerosene.
 - **Activer les favoris au démarrage.** Dans l’onglet Favoris, cochez **Activer automatiquement les options favorites au démarrage du trainer**. Une fois le jeu prêt, vos favoris s’activent un par un.
 - **Injection automatique.** Le loader s’injecte dans `vodka.exe` dès qu’il le trouve. Il attend que le jeu tourne depuis environ 15 secondes. Si vous déchargez le trainer à la main, il n’est pas réinjecté dans la même fenêtre de jeu.
 - **Pause pendant que le menu est ouvert.** Activez **Options > Mettre le jeu en pause (Échap) avant d’afficher le trainer** dans le loader. Ouvrir le trainer avec son raccourci appuie d’abord sur Échap dans le jeu, et fermer le menu appuie de nouveau sur Échap pour reprendre. Utilisez-le seulement quand le jeu n’est pas déjà en pause, sinon Échap le relance.
@@ -44,14 +45,14 @@ Injectez dans `vodka.exe`, pas dans `vodka-launcher.exe`. Tant que le menu est o
 
 | Onglet | Points forts |
 | --- | --- |
-| Joueur | Mode dieu, santé et armure, endurance illimitée, niveau de recherche et jamais recherché, course rapide, invisibilité, pas de ragdoll, mort en un tir, pistolet de téléportation, dépôts bancaires BuckMe |
+| Joueur | Mode dieu, santé et armure, endurance illimitée, niveau de recherche et jamais recherché, course rapide, invisibilité, pas de ragdoll, mort en un tir, pistolet de téléportation, super saut, dépôts bancaires BuckMe |
 | Attributs | Rangs du personnage, profil criminel et score, relation (les deux peuvent être verrouillés) et argent |
 | Véhicule | Apparition parmi 329 modèles par catégorie, avec favoris et récents, peinture (couleur principale et secondaire), réparation et réparation automatique, boost, nitro, pneus pare-balles, carburant infini, portes, phares, extras, compteur de vitesse en surimpression |
-| Armes | Obtenir et équiper des armes, collections d’armes, recharge et munitions infinies |
+| Armes | Obtenir et équiper des armes, collections d’armes, recharge, munitions infinies et munitions explosives |
 | Carte | Téléportation au point de passage et automatique, lieux enregistrés, coordonnées, annulation de téléportation |
 | Monde | Heure et météo, vitesse du jeu (0.1x-2x), densité de la circulation et des piétons, panne de courant, actions sur la zone proche |
 | Scripts | Vos propres onglets et automatisations Lua |
-| Paramètres | Langue, touches du menu et touche du point de passage |
+| Paramètres | Langue, touches du menu, touche du point de passage et raccourcis des options |
 
 Le noclip n'est pas inclus : dans le runner vodka, il faisait planter le jeu ([#9](https://github.com/dliedke/gta6master-vodka/issues/9)). Utilisez plutôt le noclip du mod [Kerosene](https://github.com/ACDevkit/Kerosene).
 

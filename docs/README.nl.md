@@ -29,6 +29,7 @@ Injecteer in `vodka.exe`, niet in `vodka-launcher.exe`. Zolang het menu open is,
 
 - **Zoeken.** Typ in het vak **Zoeken (Ctrl+F)** boven in het menu om elke optie op elk tabblad te vinden. Selectievakjes schakel je direct in de resultaten; andere resultaten openen hun tabblad en markeren het element. Klik in het lege vak om je recente zoekopdrachten te zien.
 - **Favorieten.** Klik op de ster ☆ naast een optie om die aan je favorieten toe te voegen. Zodra je er minstens één hebt, verschijnt het tabblad **Favorieten**.
+- **Sneltoetsen voor opties.** Klik met de rechtermuisknop op een optie op een willekeurig tabblad, of gebruik **Instellingen > Sneltoetsen voor opties**, en druk op een toets (combinaties met Ctrl, Shift en Alt werken ook). De toets zet die optie dan in het spel aan en uit, en een kort bericht in het spel toont de nieuwe stand. Handig voor **Supersprong** (tabblad Speler) en **Explosieve munitie** (tabblad Wapens), allebei overgenomen uit Kerosene.
 - **Favorieten aanzetten bij het starten.** Vink op het tabblad Favorieten **Favoriete opties automatisch inschakelen bij het starten van de trainer** aan. Zodra het spel klaar is, gaan je favorieten een voor een aan.
 - **Automatisch injecteren.** De loader injecteert in `vodka.exe` zodra hij het vindt. Hij wacht tot het spel ongeveer 15 seconden draait. Als je de trainer handmatig ontlaadt, wordt hij niet opnieuw in hetzelfde spelvenster geïnjecteerd.
 - **Pauze zolang het menu open is.** Zet **Opties > Spel pauzeren (Esc) voordat de trainer verschijnt** aan in de loader. Als je de trainer met zijn sneltoets opent, wordt eerst Esc in het spel ingedrukt, en bij het sluiten van het menu nog een keer om verder te spelen. Gebruik dit alleen als het spel nog niet gepauzeerd is, anders hervat Esc het spel.
@@ -44,14 +45,14 @@ Injecteer in `vodka.exe`, niet in `vodka-launcher.exe`. Zolang het menu open is,
 
 | Tabblad | Hoogtepunten |
 | --- | --- |
-| Speler | Godmodus, gezondheid en pantser, onbeperkt uithoudingsvermogen, wanted-niveau en nooit gezocht, snel rennen, onzichtbaarheid, geen ragdoll, in één schot dood, teleportgeweer, BuckMe-bankstortingen |
+| Speler | Godmodus, gezondheid en pantser, onbeperkt uithoudingsvermogen, wanted-niveau en nooit gezocht, snel rennen, onzichtbaarheid, geen ragdoll, in één schot dood, teleportgeweer, supersprong, BuckMe-bankstortingen |
 | Attributen | Rangen van het personage, crimineel profiel en score, relatie (beide te vergrendelen) en geld |
 | Voertuig | Spawnen uit 329 modellen per categorie, met favorieten en recent, lak (primaire en secundaire kleur), reparatie en automatische reparatie, boost, nitro, kogelvrije banden, oneindige brandstof, deuren, lichten, extra's, snelheidsmeter-overlay |
-| Wapens | Wapens krijgen en uitrusten, wapencollecties, munitie bijvullen en oneindige munitie |
+| Wapens | Wapens krijgen en uitrusten, wapencollecties, munitie bijvullen, oneindige munitie en explosieve munitie |
 | Kaart | Teleporteren naar het waypoint en automatisch, opgeslagen locaties, coördinaten, teleport ongedaan maken |
 | Wereld | Tijd en weer, spelsnelheid (0.1x-2x), verkeers- en voetgangersdichtheid, stroomuitval, acties in de omgeving |
 | Scripts | Je eigen Lua-tabbladen en automatiseringen |
-| Instellingen | Taal, menutoetsen en waypoint-toets |
+| Instellingen | Taal, menutoetsen, waypoint-toets en sneltoetsen voor opties |
 
 Noclip zit er niet in: in de vodka-runner liet het de game crashen ([#9](https://github.com/dliedke/gta6master-vodka/issues/9)). Gebruik in plaats daarvan de noclip van de [Kerosene](https://github.com/ACDevkit/Kerosene)-mod.
 

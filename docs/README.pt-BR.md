@@ -29,6 +29,7 @@ Injete no `vodka.exe`, não no `vodka-launcher.exe`. Enquanto o menu está abert
 
 - **Pesquisa.** Digite na caixa **Pesquisar (Ctrl+F)** no topo do menu para achar qualquer opção em qualquer aba. As caixas de seleção podem ser ligadas direto nos resultados; os outros resultados abrem a aba e destacam o controle. Clique na caixa vazia para ver as pesquisas recentes.
 - **Favoritos.** Clique na estrela ☆ ao lado de uma opção para adicioná-la aos favoritos. A aba **Favoritos** aparece quando você tem pelo menos um.
+- **Atalhos para opções.** Clique com o botão direito em uma opção em qualquer aba, ou use **Configurações > Atalhos de opções**, e aperte uma tecla (combinações com Ctrl, Shift e Alt também funcionam). A tecla passa a ligar e desligar essa opção dentro do jogo, e uma mensagem curta no jogo mostra o novo estado. Ótimo para o **Super pulo** (aba Jogador) e a **Munição explosiva** (aba Armas), as duas trazidas do Kerosene.
 - **Ativar favoritos ao iniciar.** Na aba Favoritos, marque **Ativar automaticamente as opções favoritas ao iniciar o trainer**. Quando o jogo estiver pronto, seus favoritos são ativados um de cada vez.
 - **Injeção automática.** O loader se injeta no `vodka.exe` assim que o encontra. Ele espera o jogo estar rodando há uns 15 segundos. Se você descarregar o trainer manualmente, ele não é injetado de novo na mesma janela do jogo.
 - **Pausa enquanto o menu está aberto.** Marque **Opções > Pausar o jogo (Esc) antes de mostrar o trainer** no loader. Ao abrir o trainer pela tecla de atalho, ele aperta Esc no jogo primeiro, e ao fechar o menu aperta Esc de novo para continuar. Use só quando o jogo não estiver pausado, senão o Esc tira a pausa.
@@ -44,14 +45,14 @@ Injete no `vodka.exe`, não no `vodka-launcher.exe`. Enquanto o menu está abert
 
 | Aba | Destaques |
 | --- | --- |
-| Jogador | Modo deus, vida e colete, fôlego infinito, nível de procurado e nunca procurado, corrida rápida, invisibilidade, sem ragdoll, morte com um tiro, arma de teleporte, depósitos no banco BuckMe |
+| Jogador | Modo deus, vida e colete, fôlego infinito, nível de procurado e nunca procurado, corrida rápida, invisibilidade, sem ragdoll, morte com um tiro, arma de teleporte, super pulo, depósitos no banco BuckMe |
 | Atributos | Níveis do personagem, perfil criminal e pontuação, relacionamento (ambos podem ser travados) e dinheiro |
 | Veículo | Gerar entre 329 modelos por categoria, com favoritos e recentes, pintura (cor primária e secundária), reparo e reparo automático, boost, nitro, pneus à prova de balas, combustível infinito, portas, luzes, extras, velocímetro na tela |
-| Armas | Pegar e equipar armas, coleções de armas, recarga de munição e munição infinita |
+| Armas | Pegar e equipar armas, coleções de armas, recarga de munição, munição infinita e munição explosiva |
 | Mapa | Teleporte para o waypoint e automático, locais salvos, coordenadas, desfazer teleporte |
 | Mundo | Hora e clima, velocidade do jogo (0.1x-2x), densidade de trânsito e pedestres, apagão, ações na área próxima |
 | Scripts | Suas próprias abas e automações em Lua |
-| Configurações | Idioma, teclas do menu e tecla do waypoint |
+| Configurações | Idioma, teclas do menu, tecla do waypoint e atalhos de opções |
 
 O noclip não está incluído: no runner vodka ele travava o jogo ([#9](https://github.com/dliedke/gta6master-vodka/issues/9)). Use o noclip do mod [Kerosene](https://github.com/ACDevkit/Kerosene).
 

@@ -100,6 +100,14 @@ bool set_special_ability_disabled(bool disabled) noexcept;
 bool set_one_shot_kill_enabled(bool enabled) noexcept;
 [[nodiscard]] bool teleport_gun_enabled() noexcept;
 bool set_teleport_gun_enabled(bool enabled) noexcept;
+// Explosive ammo: an explosion where each shot lands (type 0-80, size 0.1-10).
+[[nodiscard]] bool explosive_ammo_available() noexcept;
+[[nodiscard]] bool explosive_ammo_enabled() noexcept;
+bool set_explosive_ammo_enabled(bool enabled) noexcept;
+[[nodiscard]] std::int32_t explosive_ammo_type() noexcept;
+void set_explosive_ammo_type(std::int32_t type) noexcept;
+[[nodiscard]] float explosive_ammo_size() noexcept;
+void set_explosive_ammo_size(float size) noexcept;
 void refresh_player_health();
 [[nodiscard]] std::optional<PlayerHealth> player_health();
 bool restore_health();
