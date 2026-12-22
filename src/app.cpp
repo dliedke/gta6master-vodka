@@ -987,10 +987,12 @@ public:
             const bool waypoint_pressed = waypoint_hotkey && !previous_waypoint_hotkey;
             poll_option_hotkeys(game, foreground == game && !IsIconic(game) &&
                 (!IsWindowVisible(window_) || overlay_active_));
-            // The hotkey message is over: back to the speedometer alone, or nothing.
-            if (overlay_active_ && overlay_toast_layout_ && !toast_visible()) {
+            // Something in the overlay came or went (the hotkey message, the noclip controls).
+            update_noclip_pad();
+            const auto wanted_layout = wanted_overlay();
+            if (overlay_active_ && wanted_layout != overlay_layout_) {
                 if (IsWindowVisible(window_)) show_overlay(game);
-                else if (!overlay_enabled_) overlay_active_ = overlay_toast_layout_ = false;
+                else if (wanted_layout.empty()) hide_overlay();
             }
             previous_menu_primary = menu_primary;
             previous_menu_secondary = menu_secondary;
@@ -1003,8 +1005,9 @@ public:
                     open(game);
                 } else if (IsIconic(game) || foreground != game) {
                     ShowWindow(window_, SW_HIDE);
-                } else if (FAILED(draw())) {
-                    break;
+                } else {
+                    if (waypoint_pressed) game_features::teleport_to_waypoint();
+                    if (FAILED(draw())) break;
                 }
             } else if (IsWindowVisible(window_)) {
 #if defined(GTA6MASTER_TESTING)
@@ -1032,14 +1035,17 @@ public:
                     break;
                 }
             } else if (foreground == game && !IsIconic(game)) {
-                if (overlay_active_ && (overlay_enabled_ || toast_visible())) {
-                    show_overlay(game);
-                    if (FAILED(draw())) break;
-                } else if (menu_pressed) {
+                if (menu_pressed) {
                     if (pause_game_before_menu(game)) previous_escape = true;
                     open(game);
-                } else if (waypoint_pressed) {
-                    game_features::teleport_to_waypoint();
+                } else {
+                    if (waypoint_pressed) game_features::teleport_to_waypoint();
+                    // A Lua script can switch noclip on without the menu or a hotkey, so its controls
+                    // do not wait for an overlay to be there.
+                    if (wanted_layout.noclip || (overlay_active_ && !wanted_layout.empty())) {
+                        show_overlay(game);
+                        if (FAILED(draw())) break;
+                    }
                 }
             }
             // The game reads a neutral pad while the menu has focus (pad_filter).
@@ -1641,7 +1647,7 @@ private:
 
     void hide_overlay() {
         overlay_active_ = false;
-        overlay_toast_layout_ = false;
+        overlay_layout_ = {};
         RemovePropW(window_, L"gta6master.speedometer.overlay");
         ShowWindow(window_, SW_HIDE);
     }
@@ -1746,7 +1752,7 @@ private:
         // back, so the game does not read it as a press of its own.
         if (was_open && had_focus)
             for (int i = 0; i < 50 && key_down(VK_ESCAPE); ++i) Sleep(10);
-        if (allow_overlay && overlay_enabled_ && IsWindow(game) && !IsIconic(game)) {
+        if (allow_overlay && !wanted_overlay().empty() && IsWindow(game) && !IsIconic(game)) {
             show_overlay(game);
             if (had_focus) SetForegroundWindow(game);
         } else {
@@ -1785,21 +1791,166 @@ private:
         return true;
     }
 
-    // The window below the game while the menu is closed: the speedometer (Vehicle tab) and, for
-    // a moment after an option hotkey, the option's new state above it.
+    // Key and button hints: small key caps, each group followed by what it does.
+    struct Hint {
+        std::vector<std::string> chips;
+        std::string label;
+    };
+
+    // Works outside a frame too, for the size of the overlay window.
+    static float hint_text_width(const std::string& value, float font_size) {
+        return std::ceil(ImGui::GetIO().Fonts->Fonts[0]->CalcTextSizeA(font_size, FLT_MAX, 0.0f, value.c_str()).x);
+    }
+
+    float hints_width(const std::vector<Hint>& hints, float font_size) const {
+        float width = 0.0f;
+        for (const auto& hint : hints) {
+            if (width > 0.0f) width += kHintGap * dpi_scale_;
+            for (const auto& chip : hint.chips)
+                width += hint_text_width(chip, font_size) + (kHintPadX * 2.0f + kHintChipGap) * dpi_scale_;
+            width += (kHintLabelGap - kHintChipGap) * dpi_scale_ + hint_text_width(hint.label, font_size);
+        }
+        return width;
+    }
+
+    // Painted, not laid out as items. `center_y` is the middle of the line.
+    void paint_hints(const std::vector<Hint>& hints, float x, float center_y, float font_size, ImU32 chip_text,
+                     ImU32 label_text) const {
+        auto* draw = ImGui::GetWindowDrawList();
+        auto* font = ImGui::GetIO().Fonts->Fonts[0];
+        const ImU32 chip_fill = ImGui::GetColorU32(ImGuiCol_FrameBg, 0.8f);
+        const ImU32 chip_border = ImGui::GetColorU32(ImGuiCol_TextDisabled, 0.45f);
+        const float pad_x = kHintPadX * dpi_scale_;
+        const float pad_y = 1.0f * dpi_scale_;
+        const float chip_height = font_size + pad_y * 2.0f;
+        const float top = center_y - chip_height * 0.5f;
+        for (const auto& hint : hints) {
+            for (const auto& chip : hint.chips) {
+                const float width = hint_text_width(chip, font_size) + pad_x * 2.0f;
+                draw->AddRectFilled(ImVec2(x, top), ImVec2(x + width, top + chip_height), chip_fill, 3.0f * dpi_scale_);
+                draw->AddRect(ImVec2(x, top), ImVec2(x + width, top + chip_height), chip_border, 3.0f * dpi_scale_);
+                draw->AddText(font, font_size, ImVec2(x + pad_x, top + pad_y), chip_text, chip.c_str());
+                x += width + kHintChipGap * dpi_scale_;
+            }
+            x += (kHintLabelGap - kHintChipGap) * dpi_scale_;
+            draw->AddText(font, font_size, ImVec2(x, top + pad_y), label_text, hint.label.c_str());
+            x += hint_text_width(hint.label, font_size) + kHintGap * dpi_scale_;
+        }
+    }
+
+    // What the overlay window shows; it is resized when this changes.
+    struct OverlayLayout {
+        bool toast{};
+        bool speedometer{};
+        bool noclip{};
+        bool pad{};            // The noclip controls are the controller's.
+        float noclip_speed{};
+        [[nodiscard]] bool empty() const { return !toast && !speedometer && !noclip; }
+        bool operator==(const OverlayLayout&) const = default;
+    };
+
+    OverlayLayout wanted_overlay() const {
+        OverlayLayout layout{toast_visible(), overlay_enabled_};
+        if (noclip::enabled()) {
+            layout.noclip = true;
+            layout.pad = noclip_pad_;
+            layout.noclip_speed = noclip::speed();
+        }
+        return layout;
+    }
+
+    // Which controls the noclip bar shows: those of the device used last. The runner turns the
+    // keyboard and the mouse into a pad, so a pad only counts while no key is down, and for a
+    // moment after one the readings may still be the key's.
+    void update_noclip_pad() {
+        if (!noclip::enabled()) return;
+        const auto now = GetTickCount64();
+        for (int key = VK_LBUTTON; key < 0xFF; ++key) {
+            if (key >= VK_GAMEPAD_A && key <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT) continue;
+            if (!key_down(key)) continue;
+            noclip_pad_ = false;
+            noclip_key_time_ = now;
+            return;
+        }
+        XINPUT_GAMEPAD pad{};
+        if (noclip_pad_ || now - noclip_key_time_ < 300 || !pad_filter::latest(pad)) return;
+        constexpr int stick = 10000;
+        noclip_pad_ = pad.wButtons != 0 || pad.bLeftTrigger > XINPUT_GAMEPAD_TRIGGER_THRESHOLD ||
+            pad.bRightTrigger > XINPUT_GAMEPAD_TRIGGER_THRESHOLD || std::abs(int{pad.sThumbLX}) > stick ||
+            std::abs(int{pad.sThumbLY}) > stick;
+    }
+
+    std::string noclip_title() const {
+        char speed[32]{};
+        snprintf(speed, sizeof(speed), "  %.1fx", overlay_layout_.noclip_speed);
+        return visible_label(i18n::utf8(language_, Text::Noclip)) + speed;
+    }
+
+    // The controls while noclip is on, as in Kerosene's bar.
+    std::vector<Hint> noclip_hints() const {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        std::vector<Hint> hints;
+        if (overlay_layout_.pad) {
+            hints.push_back({{text(Text::NoclipPadStick)}, text(Text::NoclipHintMove)});
+            hints.push_back({{"RT/R2", "LT/L2"}, text(Text::NoclipHintUpDown)});
+            hints.push_back({{"A \xC3\x97"}, text(Text::NoclipHintFast)});  // ×
+        } else {
+            hints.push_back({{text(Text::NoclipKeyMove)}, text(Text::NoclipHintMove)});
+            hints.push_back({{text(Text::NoclipKeyUp), text(Text::NoclipKeyDown)}, text(Text::NoclipHintUpDown)});
+            hints.push_back({{text(Text::NoclipKeyFast)}, text(Text::NoclipHintFast)});
+            hints.push_back({{"Alt"}, text(Text::NoclipHintSlow)});
+        }
+        if (const auto* hotkey = option_hotkey(Option::Noclip))
+            hints.push_back({{hotkey_name(hotkey->key, hotkey->modifiers)}, text(Text::NoclipHintOff)});
+        return hints;
+    }
+
+    float noclip_font_size() const { return std::round(14.0f * dpi_scale_); }
+
+    float noclip_bar_width() const {
+        const float size = noclip_font_size();
+        return hint_text_width(noclip_title(), size) + kHintGap * dpi_scale_ + hints_width(noclip_hints(), size);
+    }
+
+    // The bottom row of the overlay window, with an accent line on top.
+    void draw_noclip_bar() const {
+        const auto display = ImGui::GetIO().DisplaySize;
+        const float top = display.y - kNoclipBarHeight * dpi_scale_;
+        const float size = noclip_font_size();
+        const ImU32 accent = IM_COL32(110, 217, 222, 255);
+        auto* draw = ImGui::GetWindowDrawList();
+        // Over the window's border too, which is where the line is when the bar is alone.
+        draw->PushClipRectFullScreen();
+        draw->AddRectFilled(ImVec2(0.0f, top), ImVec2(display.x, top + 2.0f * dpi_scale_), accent);
+        draw->PopClipRect();
+        float x = std::max(0.0f, (display.x - noclip_bar_width()) * 0.5f);
+        const float center = top + (kNoclipBarHeight * 0.5f + 1.0f) * dpi_scale_;
+        const auto title = noclip_title();
+        draw->AddText(ImGui::GetIO().Fonts->Fonts[0], size, ImVec2(x, center - size * 0.5f), accent, title.c_str());
+        x += hint_text_width(title, size) + kHintGap * dpi_scale_;
+        const ImU32 color = ImGui::GetColorU32(ImGuiCol_Text);
+        paint_hints(noclip_hints(), x, center, size, color, color);
+    }
+
+    // The window below the game while the menu is closed. From top to bottom: for a moment after
+    // an option hotkey, the option's new state; the speedometer (Vehicle tab); the noclip controls.
     void show_overlay(HWND game) {
         RECT bounds{};
         if (!GetWindowRect(game, &bounds)) return;
-        const bool toast = toast_visible();
-        if (!toast && !overlay_enabled_) {
+        const auto layout = wanted_overlay();
+        if (layout.empty()) {
             hide_overlay();
             return;
         }
-        const int overlay_width = static_cast<int>((toast ? 420 : 320) * dpi_scale_);
-        const int overlay_height = static_cast<int>(((overlay_enabled_ ? 82 : 0) + (toast ? 40 : 0)) * dpi_scale_);
+        overlay_layout_ = layout;
+        float width = layout.toast ? 420.0f : layout.speedometer ? 320.0f : 0.0f;
+        width *= dpi_scale_;
+        if (layout.noclip) width = std::max(width, noclip_bar_width() + 32.0f * dpi_scale_);
+        const int overlay_width = std::clamp(static_cast<int>(width), 1, std::max(1, static_cast<int>(bounds.right - bounds.left)));
+        const int overlay_height = static_cast<int>(((layout.speedometer ? 82.0f : 0.0f) + (layout.toast ? 40.0f : 0.0f) +
+            (layout.noclip ? kNoclipBarHeight : 0.0f)) * dpi_scale_);
         if (!resize_window(overlay_width, overlay_height)) return;
         overlay_active_ = true;
-        overlay_toast_layout_ = toast;
         SetPropW(window_, L"gta6master.speedometer.overlay", reinterpret_cast<HANDLE>(1));
         set_window_interactive(false);
         const int x = bounds.left + (bounds.right - bounds.left - overlay_width) / 2;
@@ -3575,10 +3726,6 @@ private:
             io.MouseWheel != 0.0f)
             pad_hints_ = false;
 
-        struct Hint {
-            std::vector<const char*> chips;
-            std::string label;
-        };
         std::vector<Hint> hints;
         if (pad_hints_ && controller_shortcut_ && controller_.connected()) {
             if (menu_search::focused_item_inputable() && !text_field_focused_)
@@ -3590,31 +3737,14 @@ private:
             hints.push_back({{"LB/L1", "RB/R1"}, text(Text::PadHintTabs)});
         }
 
-        ImGui::PushFont(nullptr, 13.0f);
-        const float pad_x = 5.0f * dpi_scale_;
-        const float pad_y = 1.0f * dpi_scale_;
-        const float chip_gap = 4.0f * dpi_scale_;
-        const float label_gap = 5.0f * dpi_scale_;
-        const float hint_gap = 14.0f * dpi_scale_;
-        const auto chip_width = [&](const char* chip) { return ImGui::CalcTextSize(chip).x + pad_x * 2.0f; };
-        const auto measure_hints = [&] {
-            float width = 0.0f;
-            for (const auto& hint : hints) {
-                if (width > 0.0f) width += hint_gap;
-                for (const auto* chip : hint.chips) width += chip_width(chip) + chip_gap;
-                width += label_gap - chip_gap + ImGui::CalcTextSize(hint.label.c_str()).x;
-            }
-            return width;
-        };
         // Too narrow: the status comes first, and the general hints go before the item's own.
+        const float font_size = std::round(13.0f * dpi_scale_);
         const float available = ImGui::GetContentRegionAvail().x;
-        float hints_width = measure_hints();
-        while (!hints.empty() && hints_width > available * 0.7f) {
+        float width = hints_width(hints, font_size);
+        while (!hints.empty() && width > available * 0.7f) {
             hints.pop_back();
-            hints_width = measure_hints();
+            width = hints_width(hints, font_size);
         }
-        const float small_height = ImGui::GetFontSize();
-        ImGui::PopFont();
 
         const ImVec2 line = ImGui::GetCursorScreenPos();
         const float line_height = ImGui::GetTextLineHeight();
@@ -3622,32 +3752,12 @@ private:
             ImGui::TextWrapped("%s", text(game_features::status()));
             return;
         }
-        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + available - hints_width - hint_gap);
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + available - width - kHintGap * dpi_scale_);
         ImGui::TextUnformatted(text(game_features::status()));
         ImGui::PopTextWrapPos();
 
-        ImGui::PushFont(nullptr, 13.0f);
-        auto* draw = ImGui::GetWindowDrawList();
-        const ImU32 chip_fill = ImGui::GetColorU32(ImGuiCol_FrameBg, 0.8f);
-        const ImU32 chip_border = ImGui::GetColorU32(ImGuiCol_TextDisabled, 0.45f);
-        const ImU32 chip_text = ImGui::GetColorU32(ImGuiCol_Text, 0.75f);
-        const ImU32 label_text = ImGui::GetColorU32(ImGuiCol_TextDisabled);
-        const float chip_height = small_height + pad_y * 2.0f;
-        const float top = line.y + (line_height - chip_height) * 0.5f;
-        float x = line.x + available - hints_width;
-        for (const auto& hint : hints) {
-            for (const auto* chip : hint.chips) {
-                const float width = chip_width(chip);
-                draw->AddRectFilled(ImVec2(x, top), ImVec2(x + width, top + chip_height), chip_fill, 3.0f * dpi_scale_);
-                draw->AddRect(ImVec2(x, top), ImVec2(x + width, top + chip_height), chip_border, 3.0f * dpi_scale_);
-                draw->AddText(ImVec2(x + pad_x, top + pad_y), chip_text, chip);
-                x += width + chip_gap;
-            }
-            x += label_gap - chip_gap;
-            draw->AddText(ImVec2(x, top + pad_y), label_text, hint.label.c_str());
-            x += ImGui::CalcTextSize(hint.label.c_str()).x + hint_gap;
-        }
-        ImGui::PopFont();
+        paint_hints(hints, line.x + available - width, line.y + line_height * 0.5f, font_size,
+            ImGui::GetColorU32(ImGuiCol_Text, 0.75f), ImGui::GetColorU32(ImGuiCol_TextDisabled));
     }
 
     // Selects the previous (-1) or next (1) tab of the current tab bar, wrapping around, and
@@ -3945,24 +4055,25 @@ private:
             constexpr auto overlay_flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                 ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoInputs;
             ImGui::Begin("gta6master-speedometer", nullptr, overlay_flags);
-            if (overlay_toast_layout_) {
+            if (overlay_layout_.toast) {
                 ImGui::TextColored(toast_ok_ ? ImVec4(0.43f, 0.85f, 0.87f, 1.0f) : ImVec4(0.95f, 0.55f, 0.30f, 1.0f),
                     "%s", toast_text_.c_str());
             }
-            if (!overlay_enabled_) {
+            if (!overlay_layout_.speedometer) {
             } else if (const auto speed_kmh = trainer_features::current_vehicle_speed_kmh()) {
                 const auto speed = speed_unit_ == 0 ? *speed_kmh * (1.0f / 1.609344f) : *speed_kmh;
                 ImGui::Text(text(speed_unit_ == 0 ? Text::VehicleSpeedMph : Text::VehicleSpeedKmh), speed);
             } else {
                 ImGui::TextDisabled("%s", text(Text::SpeedometerNoVehicle));
             }
-            if (const auto condition = overlay_enabled_ ? trainer_features::current_vehicle_engine_condition() :
+            if (const auto condition = overlay_layout_.speedometer ? trainer_features::current_vehicle_engine_condition() :
                     std::nullopt) {
                 const auto percent = std::min(100, static_cast<int>(
                     condition->current * 100.0f / condition->maximum + 0.5f));
                 ImGui::SameLine();
                 ImGui::Text(text(Text::VehicleEnginePercent), percent);
             }
+            if (overlay_layout_.noclip) draw_noclip_bar();
             ImGui::End();
             ImGui::Render();
             constexpr float overlay_background[] = {0.071f, 0.078f, 0.094f, 1.0f};
@@ -4148,7 +4259,15 @@ private:
     std::string toast_text_;                // The overlay's message after an option hotkey.
     bool toast_ok_{};
     ULONGLONG toast_until_{};
-    bool overlay_toast_layout_{};           // The overlay is sized and drawn with the message.
+    OverlayLayout overlay_layout_{};        // What the overlay is sized for and draws.
+    bool noclip_pad_{};                     // The controller was used last while flying.
+    ULONGLONG noclip_key_time_{};           // When a key was last down while flying.
+    // Hint sizes before DPI scaling.
+    static constexpr float kHintPadX = 5.0f;
+    static constexpr float kHintChipGap = 4.0f;
+    static constexpr float kHintLabelGap = 5.0f;
+    static constexpr float kHintGap = 14.0f;
+    static constexpr float kNoclipBarHeight = 38.0f;
     float traffic_density_{1.0f};
     float pedestrian_density_{1.0f};
     float stamina_depletion_{1.0f};

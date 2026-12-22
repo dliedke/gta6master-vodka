@@ -33,7 +33,7 @@ Injecteer in `vodka.exe`, niet in `vodka-launcher.exe`. Zolang het menu open is,
 
 ## Nieuw in deze fork
 
-- **Noclip.** Zet **Noclip** aan op het tabblad Speler, of geef het een sneltoets, om door alles heen te vliegen, te voet of in een voertuig. WASD beweegt in de kijkrichting van de camera, Spatie / Ctrl omhoog en omlaag, Shift snel, Alt langzaam. Controller: linkerstick, RT / LT omhoog en omlaag, A snel. Direct eronder staan **Noclip-snelheid** en **Noclip-transparantie**. Als je het uitzet, val je vanaf waar je bent, en tot je landt doet niets je pijn. Overgenomen uit [Kerosene](https://github.com/ACDevkit/Kerosene).
+- **Noclip.** Zet **Noclip** aan op het tabblad Speler, of geef het een sneltoets, om door alles heen te vliegen, te voet of in een voertuig. WASD beweegt in de kijkrichting van de camera, Spatie / Ctrl omhoog en omlaag, Shift snel, Alt langzaam. Controller: linkerstick, RT / LT omhoog en omlaag, A snel. Tijdens het vliegen staat de besturing onder in beeld. Direct eronder staan **Noclip-snelheid** en **Noclip-transparantie**. Als je het uitzet, val je vanaf waar je bent, en tot je landt doet niets je pijn. Overgenomen uit [Kerosene](https://github.com/ACDevkit/Kerosene).
 
 - **Sneeuw.** Zet **Sneeuw (experimenteel)** aan op het tabblad Wereld. Er vallen grote, zachte vlokken en de straten, daken, auto's en planten worden in een paar seconden wit, overdag en 's nachts. De schuifregelaars **Sneeuwval** en **Sneeuw op de grond** bepalen hoeveel. Als je het uitzet, smelt de sneeuw. Het is alleen een visueel effect: de wegen worden niet glad, en het kost wat prestaties.
 

@@ -33,7 +33,7 @@ Injiziere in `vodka.exe`, nicht in `vodka-launcher.exe`. Solange das Menü geöf
 
 ## Neu in diesem Fork
 
-- **Noclip.** Schalte im Tab Spieler **Noclip** ein oder lege eine Taste dafür fest, um durch alles hindurchzufliegen, zu Fuß oder im Fahrzeug. WASD bewegt in Blickrichtung der Kamera, Leertaste / Strg hoch und runter, Umschalt schnell, Alt langsam. Controller: linker Stick, RT / LT hoch und runter, A schnell. Direkt darunter stehen **Noclip-Tempo** und **Noclip-Transparenz**. Beim Ausschalten fällst du dort herunter, wo du bist, und bis zur Landung verletzt dich nichts. Portiert aus [Kerosene](https://github.com/ACDevkit/Kerosene).
+- **Noclip.** Schalte im Tab Spieler **Noclip** ein oder lege eine Taste dafür fest, um durch alles hindurchzufliegen, zu Fuß oder im Fahrzeug. WASD bewegt in Blickrichtung der Kamera, Leertaste / Strg hoch und runter, Umschalt schnell, Alt langsam. Controller: linker Stick, RT / LT hoch und runter, A schnell. Beim Fliegen steht die Steuerung unten im Bild. Direkt darunter stehen **Noclip-Tempo** und **Noclip-Transparenz**. Beim Ausschalten fällst du dort herunter, wo du bist, und bis zur Landung verletzt dich nichts. Portiert aus [Kerosene](https://github.com/ACDevkit/Kerosene).
 
 - **Schnee.** Schalte im Tab Welt **Schnee (experimentell)** ein. Große, weiche Flocken fallen, und Straßen, Dächer, Autos und Pflanzen werden in wenigen Sekunden weiß, bei Tag und bei Nacht. Die Regler **Schneefall** und **Schnee am Boden** bestimmen, wie viel. Beim Ausschalten schmilzt der Schnee. Das ist nur ein optischer Effekt: Die Straßen werden nicht rutschig, und er kostet etwas Leistung.
 
