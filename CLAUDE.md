@@ -95,3 +95,17 @@ Releases are built locally from `build/ci`: first set `updater::current_version`
 `tools/release.ps1` automates this: `-Prepare` sets the next free date tag in `src/updater.hpp`, `-DryRun` builds, runs every test and packages, and `-NotesFile <whats-new.md>` publishes (only from a clean, pushed `main`; the file holds just the What's new bullets, the rest of the notes is copied from the latest release). `-InstallLocal` installs `build/ci` into `build/install` after closing the loader there and unloading its DLL (use it for test builds the user plays). Keep its package list in sync with the workflow's `$packageFiles`.
 
 Only commit, push or release when the user asks. When the user says "publicar" (publish), they mean create a new release: version bump, commit, push and `tools/release.ps1 -NotesFile`, not just commit and push. The unattended PR and issue watcher (`tools/repo-watcher/`, see `docs/repo-watcher.md`) is such a request: its prompts tell the agent when to commit, push and release through `tools/release.ps1`.
+
+### Second repository (keep both in sync)
+
+The repository lives in two places, and both must always have the same `main`, the same tags and the same latest release:
+
+| Remote | URL | Role |
+| --- | --- | --- |
+| `origin` | `https://github.com/dliedke/gta6master-vodka.git` | The main one: issues, PRs, CI, releases and the auto-updater. |
+| `gtahub` | `https://git.gtahub.st/dliedke/gta6master-vodka.git` | A copy of `main`, the tags and the releases (from 2026-12-22.7 on). |
+
+- After every push to `origin` and every PR merged on GitHub, run `tools/sync-gtahub.ps1 -NoRelease`. After every release, run `tools/sync-gtahub.ps1`: it also copies the latest GitHub release (title, notes and ZIP). It checks that both sides match, and running it again is harmless.
+- This is part of any push or release the user asks for, so it needs no separate request. A failure on `gtahub` does not undo or block the one on `origin`: report it and say that the copy is behind.
+- Never force-push or delete anything on `gtahub` to make it match. If it has commits that `origin` does not, stop and ask the user.
+- The login is kept by Git Credential Manager; never write a password or token into the URL, a file or a log.
