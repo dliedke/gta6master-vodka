@@ -10,12 +10,16 @@ Un trainer per la modalità giocatore singolo di GTA VI su Windows x64, che funz
 
 <p align="center">☕ Se il trainer ha reso il tuo gioco più divertente, offrimi un caffè. Aiuta a continuare con gli aggiornamenti. Grazie mille per il supporto! ❤️</p>
 
-<p align="center">
-  <img src="images/menu-favorites.png" alt="Preferiti" width="49%">
-  <img src="images/menu-vehicle.png" alt="Veicolo" width="49%">
-  <img src="images/snow-night.jpg" alt="Neve di notte" width="49%">
-  <img src="images/snow-day.jpg" alt="Neve di giorno" width="49%">
-</p>
+<table align="center">
+  <tr>
+    <td align="center" width="50%"><img src="images/menu-favorites.png" alt="Preferiti"><br><em>Scheda Preferiti: i tuoi veicoli e le tue opzioni in un solo posto</em></td>
+    <td align="center" width="50%"><img src="images/menu-vehicle.png" alt="Veicolo"><br><em>Scheda Veicolo: generazione tra 329 modelli</em></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="images/snow-night.jpg" alt="Neve di notte"><br><em>Neve di notte (scheda Mondo)</em></td>
+    <td align="center" width="50%"><img src="images/snow-day.jpg" alt="Neve di giorno"><br><em>Neve di giorno (scheda Mondo)</em></td>
+  </tr>
+</table>
 
 ## Avvio rapido
 
@@ -29,19 +33,34 @@ Inietta in `vodka.exe`, non in `vodka-launcher.exe`. Mentre il menu è aperto, i
 
 ## Novità di questo fork
 
+- **Neve.** Attiva **Neve (sperimentale)** nella scheda Mondo. Cadono fiocchi grandi e soffici, e strade, tetti, auto e piante diventano bianchi in pochi secondi, di giorno e di notte. I cursori **Intensità della nevicata** e **Neve a terra** regolano la quantità. Quando la disattivi, la neve si scioglie. È solo un effetto visivo: le strade non diventano scivolose, e riduce un po' le prestazioni.
+
 - **Ricerca.** Scrivi nella casella **Cerca (Ctrl+F)** in alto nel menu per trovare qualsiasi opzione in qualsiasi scheda. Le caselle di controllo si attivano direttamente nei risultati; gli altri risultati aprono la loro scheda ed evidenziano il controllo. Fai clic sulla casella vuota per vedere le ricerche recenti.
+
 - **Preferiti.** Fai clic sulla stella ☆ accanto a un'opzione per aggiungerla ai preferiti. La scheda **Preferiti** compare quando ne hai almeno uno.
+
 - **Tasti rapidi per le opzioni.** Fai clic destro su un'opzione in qualsiasi scheda, oppure usa **Impostazioni > Tasti rapidi delle opzioni**, e premi un tasto (funzionano anche le combinazioni con Ctrl, Maiusc e Alt). Il tasto attiva e disattiva poi l'opzione dal gioco, e un breve messaggio nel gioco mostra il nuovo stato. Utile per il **Super salto** (scheda Giocatore) e le **Munizioni esplosive** (scheda Armi), entrambi presi da Kerosene.
+
 - **Teletrasporto dai contatti.** La sezione **Contatti** della scheda Mappa ha un pulsante per ciascuno: **Teletrasporto da Yasmani**, **Tyrone**, **Randy** e **Moses**, con lo stesso arrivo di un waypoint sulla loro icona della mappa. Fai clic destro su un pulsante per assegnargli un tasto rapido, come per le opzioni.
+
 - **Attiva i preferiti all'avvio.** Nella scheda Preferiti, spunta **Attiva automaticamente le opzioni preferite all'avvio del trainer**. Quando il gioco è pronto, i preferiti si attivano uno alla volta.
+
 - **Iniezione automatica.** Il loader si inietta in `vodka.exe` appena lo trova. Aspetta che il gioco sia in esecuzione da circa 15 secondi. Se scarichi il trainer a mano, non viene iniettato di nuovo nella stessa finestra di gioco.
+
 - **Pausa con il menu aperto.** Attiva **Opzioni > Metti in pausa il gioco (Esc) prima di mostrare il trainer** nel loader. Aprendo il trainer con il suo tasto, prima viene premuto Esc nel gioco, e chiudendo il menu Esc viene premuto di nuovo per riprendere. Usalo solo quando il gioco non è già in pausa, altrimenti Esc lo fa ripartire.
+
 - **Controller.** Tieni premuto **RT (R2)** e premi **croce direzionale sinistra** per aprire o chiudere il menu. La croce direzionale si sposta nel menu, **A (×)** seleziona e **B (○)** torna indietro o chiude il menu, **LB / RB (L1 / R1)** cambiano scheda, **Y (△)** aggiunge o rimuove dai preferiti l’elemento evidenziato. **X (□)** su un veicolo apre i suoi colori da preferito. Su un cursore, la croce sinistra / destra cambia il valore. Puoi disattivare la scorciatoia in **Impostazioni**.
+
 - **Aggiornamenti automatici.** All'avvio il loader cerca una nuova versione su GitHub, mostra le novità e chiede prima di installarla. Verifica il download, scarica il trainer dal gioco, sostituisce i file e si riavvia. Disattivali con **Opzioni > Cerca aggiornamenti all'avvio**, oppure controlla a mano con **Opzioni > Cerca aggiornamenti ora**. Una versione rifiutata non viene più proposta all'avvio.
+
 - **Più lingue.** Inglese, cinese semplificato, tedesco, francese, spagnolo, italiano, portoghese brasiliano, olandese, giapponese e arabo.
+
 - **Scaricamento alla chiusura.** Chiudere `gta6master.exe` scarica il trainer dai giochi in cui era stato iniettato.
+
 - **Icona del trainer.** I programmi usano l'icona di GTA VI con un badge «T» rosso.
+
 - I tasti del menu evitano le scorciatoie F5–F10 di vodka: **Insert**/**Home** aprono il menu e **End** teletrasporta al waypoint. Puoi cambiarli in **Impostazioni**.
+
 - Casella **Modalità dio** nella scheda **Giocatore** e **Munizioni infinite (tutte le armi)** nella scheda **Armi**.
 
 ## Funzionalità

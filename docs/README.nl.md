@@ -10,12 +10,16 @@ Een singleplayer-trainer voor GTA VI op Windows x64 die werkt met de runners [vo
 
 <p align="center">☕ Maakt de trainer je spel leuker? Trakteer me dan op een kopje koffie. Zo blijven de updates komen. Heel erg bedankt voor je steun! ❤️</p>
 
-<p align="center">
-  <img src="images/menu-favorites.png" alt="Favorieten" width="49%">
-  <img src="images/menu-vehicle.png" alt="Voertuig" width="49%">
-  <img src="images/snow-night.jpg" alt="Sneeuw 's nachts" width="49%">
-  <img src="images/snow-day.jpg" alt="Sneeuw overdag" width="49%">
-</p>
+<table align="center">
+  <tr>
+    <td align="center" width="50%"><img src="images/menu-favorites.png" alt="Favorieten"><br><em>Tabblad Favorieten: je voertuigen en opties op één plek</em></td>
+    <td align="center" width="50%"><img src="images/menu-vehicle.png" alt="Voertuig"><br><em>Tabblad Voertuig: spawnen uit 329 modellen</em></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="images/snow-night.jpg" alt="Sneeuw 's nachts"><br><em>Sneeuw 's nachts (tabblad Wereld)</em></td>
+    <td align="center" width="50%"><img src="images/snow-day.jpg" alt="Sneeuw overdag"><br><em>Sneeuw overdag (tabblad Wereld)</em></td>
+  </tr>
+</table>
 
 ## Snel aan de slag
 
@@ -29,19 +33,34 @@ Injecteer in `vodka.exe`, niet in `vodka-launcher.exe`. Zolang het menu open is,
 
 ## Nieuw in deze fork
 
+- **Sneeuw.** Zet **Sneeuw (experimenteel)** aan op het tabblad Wereld. Er vallen grote, zachte vlokken en de straten, daken, auto's en planten worden in een paar seconden wit, overdag en 's nachts. De schuifregelaars **Sneeuwval** en **Sneeuw op de grond** bepalen hoeveel. Als je het uitzet, smelt de sneeuw. Het is alleen een visueel effect: de wegen worden niet glad, en het kost wat prestaties.
+
 - **Zoeken.** Typ in het vak **Zoeken (Ctrl+F)** boven in het menu om elke optie op elk tabblad te vinden. Selectievakjes schakel je direct in de resultaten; andere resultaten openen hun tabblad en markeren het element. Klik in het lege vak om je recente zoekopdrachten te zien.
+
 - **Favorieten.** Klik op de ster ☆ naast een optie om die aan je favorieten toe te voegen. Zodra je er minstens één hebt, verschijnt het tabblad **Favorieten**.
+
 - **Sneltoetsen voor opties.** Klik met de rechtermuisknop op een optie op een willekeurig tabblad, of gebruik **Instellingen > Sneltoetsen voor opties**, en druk op een toets (combinaties met Ctrl, Shift en Alt werken ook). De toets zet die optie dan in het spel aan en uit, en een kort bericht in het spel toont de nieuwe stand. Handig voor **Supersprong** (tabblad Speler) en **Explosieve munitie** (tabblad Wapens), allebei overgenomen uit Kerosene.
+
 - **Teleporteren naar contacten.** Het onderdeel **Contacten** op het tabblad Kaart heeft een knop voor elk: **Teleporteren naar Yasmani**, **Tyrone**, **Randy** en **Moses**, met dezelfde aankomst als een waypoint op hun kaartpictogram. Klik met de rechtermuisknop op een knop om er een sneltoets aan te geven, zoals bij de opties.
+
 - **Favorieten aanzetten bij het starten.** Vink op het tabblad Favorieten **Favoriete opties automatisch inschakelen bij het starten van de trainer** aan. Zodra het spel klaar is, gaan je favorieten een voor een aan.
+
 - **Automatisch injecteren.** De loader injecteert in `vodka.exe` zodra hij het vindt. Hij wacht tot het spel ongeveer 15 seconden draait. Als je de trainer handmatig ontlaadt, wordt hij niet opnieuw in hetzelfde spelvenster geïnjecteerd.
+
 - **Pauze zolang het menu open is.** Zet **Opties > Spel pauzeren (Esc) voordat de trainer verschijnt** aan in de loader. Als je de trainer met zijn sneltoets opent, wordt eerst Esc in het spel ingedrukt, en bij het sluiten van het menu nog een keer om verder te spelen. Gebruik dit alleen als het spel nog niet gepauzeerd is, anders hervat Esc het spel.
+
 - **Controller.** Houd **RT (R2)** ingedrukt en druk op **D-pad links** om het menu te openen of te sluiten. Met de D-pad beweeg je door het menu, **A (×)** selecteert en **B (○)** gaat terug of sluit het menu, **LB / RB (L1 / R1)** wisselen van tabblad, **Y (△)** zet het gemarkeerde item in of uit de favorieten. **X (□)** op een voertuig opent de favoriete kleuren. Op een schuifregelaar wijzigt D-pad links / rechts de waarde. Zet de sneltoets uit bij **Instellingen**.
+
 - **Automatische updates.** Bij het starten zoekt de loader op GitHub naar een nieuwe versie, toont hij wat er nieuw is en vraagt hij of je die wilt installeren. Hij controleert de download, ontlaadt de trainer, vervangt de bestanden en start opnieuw. Zet dit uit met **Opties > Bij opstarten op updates controleren**, of controleer handmatig met **Opties > Nu op updates controleren**. Een geweigerde versie wordt bij het starten niet opnieuw aangeboden.
+
 - **Meer talen.** Engels, vereenvoudigd Chinees, Duits, Frans, Spaans, Italiaans, Braziliaans Portugees, Nederlands, Japans en Arabisch.
+
 - **Ontladen bij sluiten.** Als je `gta6master.exe` sluit, wordt de trainer ontladen uit de spellen waarin hij is geïnjecteerd.
+
 - **Trainerpictogram.** De programma's gebruiken het GTA VI-pictogram met een rode „T”.
+
 - De menutoetsen botsen niet met de F5–F10-sneltoetsen van vodka: **Insert**/**Home** openen het menu en **End** teleporteert naar het waypoint. Je kunt ze wijzigen bij **Instellingen**.
+
 - Selectievakje **Godmodus** op het tabblad **Speler** en **Oneindige munitie (alle wapens)** op het tabblad **Wapens**.
 
 ## Functies

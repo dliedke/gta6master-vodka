@@ -10,12 +10,16 @@ Ein Einzelspieler-Trainer für GTA VI unter Windows x64, der mit den Runnern [vo
 
 <p align="center">☕ Wenn der Trainer dein Spiel unterhaltsamer gemacht hat, spendier mir gern einen Kaffee. Das hält die Updates am Laufen. Vielen Dank für deine Unterstützung! ❤️</p>
 
-<p align="center">
-  <img src="images/menu-favorites.png" alt="Favoriten" width="49%">
-  <img src="images/menu-vehicle.png" alt="Fahrzeug" width="49%">
-  <img src="images/snow-night.jpg" alt="Schnee bei Nacht" width="49%">
-  <img src="images/snow-day.jpg" alt="Schnee am Tag" width="49%">
-</p>
+<table align="center">
+  <tr>
+    <td align="center" width="50%"><img src="images/menu-favorites.png" alt="Favoriten"><br><em>Tab Favoriten: deine Fahrzeuge und Optionen an einem Ort</em></td>
+    <td align="center" width="50%"><img src="images/menu-vehicle.png" alt="Fahrzeug"><br><em>Tab Fahrzeug: Spawnen aus 329 Modellen</em></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="images/snow-night.jpg" alt="Schnee bei Nacht"><br><em>Schnee bei Nacht (Tab Welt)</em></td>
+    <td align="center" width="50%"><img src="images/snow-day.jpg" alt="Schnee am Tag"><br><em>Schnee am Tag (Tab Welt)</em></td>
+  </tr>
+</table>
 
 ## Schnellstart
 
@@ -29,19 +33,34 @@ Injiziere in `vodka.exe`, nicht in `vodka-launcher.exe`. Solange das Menü geöf
 
 ## Neu in diesem Fork
 
+- **Schnee.** Schalte im Tab Welt **Schnee (experimentell)** ein. Große, weiche Flocken fallen, und Straßen, Dächer, Autos und Pflanzen werden in wenigen Sekunden weiß, bei Tag und bei Nacht. Die Regler **Schneefall** und **Schnee am Boden** bestimmen, wie viel. Beim Ausschalten schmilzt der Schnee. Das ist nur ein optischer Effekt: Die Straßen werden nicht rutschig, und er kostet etwas Leistung.
+
 - **Suche.** Tippe in das Feld **Suchen (Strg+F)** oben im Menü, um jede Option auf jedem Tab zu finden. Kontrollkästchen lassen sich direkt in den Ergebnissen umschalten; andere Ergebnisse öffnen ihren Tab und heben das Element hervor. Ein Klick in das leere Feld zeigt deine letzten Suchen.
+
 - **Favoriten.** Klicke auf den ☆-Stern neben einer Option, um sie zu den Favoriten hinzuzufügen. Sobald es mindestens einen Favoriten gibt, erscheint der Tab **Favoriten**.
+
 - **Tasten für Optionen.** Klicke eine Option in einem beliebigen Tab mit der rechten Maustaste an oder nutze **Einstellungen > Tasten für Optionen** und drücke eine Taste (auch Kombinationen mit Strg, Umschalt und Alt). Die Taste schaltet die Option dann im Spiel ein und aus, und eine kurze Meldung im Spiel zeigt den neuen Zustand. Praktisch für **Supersprung** (Tab Spieler) und **Explosive Munition** (Tab Waffen), beide aus Kerosene übernommen.
+
 - **Zu Kontakten teleportieren.** Der Abschnitt **Kontakte** im Tab Karte hat je eine Schaltfläche **Zu Yasmani teleportieren**, **Tyrone**, **Randy** und **Moses**; du landest dort, wo ein Wegpunkt auf ihrem Kartensymbol dich hinbringt. Mit Rechtsklick gibst du einer Schaltfläche eine Taste, wie bei den Optionen.
+
 - **Favoriten beim Start einschalten.** Aktiviere im Tab Favoriten **Favorisierte Optionen beim Start des Trainers automatisch einschalten**. Sobald das Spiel bereit ist, werden deine Favoriten nacheinander eingeschaltet.
+
 - **Automatisches Injizieren.** Der Loader injiziert in `vodka.exe`, sobald er es findet. Er wartet, bis das Spiel etwa 15 Sekunden läuft. Wenn du den Trainer manuell entlädst, wird er nicht erneut in dasselbe Spielfenster injiziert.
+
 - **Pause, solange das Menü offen ist.** Schalte im Loader **Optionen > Spiel vor dem Anzeigen des Trainers pausieren (Esc)** ein. Beim Öffnen des Trainers per Hotkey wird im Spiel zuerst Esc gedrückt und beim Schließen des Menüs erneut, damit das Spiel weiterläuft. Nutze das nur, wenn das Spiel nicht schon pausiert ist, sonst setzt Esc es fort.
+
 - **Controller.** Halte **RT (R2)** gedrückt und drücke **Steuerkreuz links**, um das Menü zu öffnen oder zu schließen. Mit dem Steuerkreuz bewegst du dich durch das Menü, **A (×)** wählt aus, **B (○)** geht zurück oder schließt das Menü, **LB / RB (L1 / R1)** wechseln den Tab, **Y (△)** fügt das markierte Element den Favoriten hinzu oder entfernt es. **X (□)** öffnet bei einem Fahrzeug die Favoritenfarben. Auf einem Schieberegler ändert Steuerkreuz links / rechts den Wert. Die Tastenkombination lässt sich unter **Einstellungen** abschalten.
+
 - **Automatische Updates.** Der Loader sucht beim Start auf GitHub nach einer neuen Version, zeigt die Neuerungen und fragt vor der Installation nach. Er prüft den Download, entlädt den Trainer, ersetzt seine Dateien und startet neu. Abschalten kannst du das mit **Optionen > Beim Start nach Updates suchen**, manuell prüfen mit **Optionen > Jetzt nach Updates suchen**. Eine abgelehnte Version wird beim Start nicht erneut angeboten.
+
 - **Mehr Sprachen.** Englisch, vereinfachtes Chinesisch, Deutsch, Französisch, Spanisch, Italienisch, brasilianisches Portugiesisch, Niederländisch, Japanisch und Arabisch.
+
 - **Entladen beim Schließen.** Das Schließen von `gta6master.exe` entlädt den Trainer aus den Spielen, in die er injiziert hat.
+
 - **Trainer-Symbol.** Die Programme verwenden das GTA-VI-Symbol mit einem roten „T“.
+
 - Die Menütasten kollidieren nicht mit den F5–F10-Hotkeys von vodka: **Insert**/**Home** öffnen das Menü, **End** teleportiert zum Wegpunkt. Du kannst sie unter **Einstellungen** ändern.
+
 - Checkbox **Gottmodus** im Tab **Spieler** und **Unbegrenzte Munition (alle Waffen)** im Tab **Waffen**.
 
 ## Funktionen

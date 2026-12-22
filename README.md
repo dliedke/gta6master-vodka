@@ -10,12 +10,16 @@ A single-player GTA VI trainer for Windows x64 that runs with the [vodka](https:
 
 <p align="center">☕ If the trainer made your game more fun, consider buying me a coffee. It keeps the updates coming. Thank you so much for the support! ❤️</p>
 
-<p align="center">
-  <img src="docs/images/menu-favorites.png" alt="Favorites" width="49%">
-  <img src="docs/images/menu-vehicle.png" alt="Vehicle" width="49%">
-  <img src="docs/images/snow-night.jpg" alt="Snow at night" width="49%">
-  <img src="docs/images/snow-day.jpg" alt="Snow by day" width="49%">
-</p>
+<table align="center">
+  <tr>
+    <td align="center" width="50%"><img src="docs/images/menu-favorites.png" alt="Favorites"><br><em>Favorites tab: your vehicles and options in one place</em></td>
+    <td align="center" width="50%"><img src="docs/images/menu-vehicle.png" alt="Vehicle"><br><em>Vehicle tab: spawn from 329 models</em></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/images/snow-night.jpg" alt="Snow at night"><br><em>Snow at night (World tab)</em></td>
+    <td align="center" width="50%"><img src="docs/images/snow-day.jpg" alt="Snow by day"><br><em>Snow by day (World tab)</em></td>
+  </tr>
+</table>
 
 ## Quick start
 
@@ -29,19 +33,34 @@ Inject into `vodka.exe`, not `vodka-launcher.exe`. While the menu is open, the g
 
 ## What's new in this fork
 
+- **Snow.** Turn on **Snow (experimental)** on the World tab. Large soft flakes fall, and streets, roofs, cars and plants turn white in a few seconds, by day and by night. The **Snowfall** and **Snow on the ground** sliders set how much. Switched off, it melts away. It is only a visual effect: the roads do not get slippery, and it costs some performance.
+
 - **Search.** Type in the **Search (Ctrl+F)** box at the top of the menu to find any option on any tab. Checkboxes can be switched right in the results; other results open their tab and highlight the control. Click the empty box to see your recent searches.
+
 - **Favorites.** Click the ☆ star next to an option to add it to favorites. A **Favorites** tab appears once you have at least one.
+
 - **Hotkeys for options.** Right-click an option in any tab, or use **Settings > Option hotkeys**, and press a key (Ctrl, Shift and Alt combinations work too). The key then switches that option on and off from the game, and a short message in the game shows the new state. Good for **Super jump** (Player tab) and **Explosive ammo** (Weapons tab), both ported from Kerosene.
+
 - **Teleport to contacts.** The Map tab's **Contacts** section has one button each for **Teleport to Yasmani**, **Tyrone**, **Randy** and **Moses**, landing where a waypoint on their map icon does. Right-click a button to give it a hotkey, as for the options.
+
 - **Turn on favorites at startup.** In the Favorites tab, check **Turn on favorite options automatically when the trainer starts**. After the game is ready, your favorite options switch on one at a time.
+
 - **Auto-inject.** The loader injects into `vodka.exe` as soon as it finds it. It waits until the game has been running for about 15 seconds. If you unload the trainer manually, it is not injected again into the same game window.
+
 - **Pause while the menu is open.** Turn on **Options > Pause the game (Esc) before showing the trainer** in the loader. Opening the trainer with its hotkey presses Esc in the game first, and closing the menu presses Esc again to resume. Use it only when the game is not already paused, or the Esc resumes it.
+
 - **Controller.** Hold **RT (R2)** and press **D-pad Left** to open or close the menu. The D-pad moves through the menu, **A (×)** selects, **B (○)** goes back or closes it, **LB / RB (L1 / R1)** switch tabs, and **Y (△)** adds or removes the highlighted item from favorites. **X (□)** on a vehicle opens its favorite colours. On a slider, D-pad Left / Right change the value. Turn the shortcut off in **Settings**.
+
 - **Automatic updates.** The loader checks GitHub for a new release when it starts. If one is available it shows what's new and asks before installing. It checks the download, unloads the trainer, replaces its files and restarts. Turn this off with **Options > Check for updates at startup**, or check by hand with **Options > Check for updates now**. If you decline a version, it is not offered again at startup.
+
 - **More languages.** English, Simplified Chinese, German, French, Spanish, Italian, Brazilian Portuguese, Dutch, Japanese and Arabic.
+
 - **Unload on close.** Closing `gta6master.exe` unloads the trainer from the games it injected.
+
 - **Trainer icon.** The programs use the GTA VI icon with a red "T" badge.
+
 - The menu keys avoid vodka's F5–F10 hotkeys: **Insert**/**Home** open the menu and **End** teleports to the waypoint. You can change them in **Settings**.
+
 - **God mode** checkbox in the Health section, and **Infinite ammo (all weapons)** on the Weapons tab.
 
 ## Features

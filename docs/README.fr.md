@@ -10,12 +10,16 @@ Un trainer solo pour GTA VI sous Windows x64, qui fonctionne avec les runners [v
 
 <p align="center">☕ Si le trainer a rendu votre partie plus amusante, offrez-moi un café. Ça aide à continuer les mises à jour. Merci beaucoup pour votre soutien ! ❤️</p>
 
-<p align="center">
-  <img src="images/menu-favorites.png" alt="Favoris" width="49%">
-  <img src="images/menu-vehicle.png" alt="Véhicule" width="49%">
-  <img src="images/snow-night.jpg" alt="Neige de nuit" width="49%">
-  <img src="images/snow-day.jpg" alt="Neige de jour" width="49%">
-</p>
+<table align="center">
+  <tr>
+    <td align="center" width="50%"><img src="images/menu-favorites.png" alt="Favoris"><br><em>Onglet Favoris : vos véhicules et options au même endroit</em></td>
+    <td align="center" width="50%"><img src="images/menu-vehicle.png" alt="Véhicule"><br><em>Onglet Véhicule : apparition parmi 329 modèles</em></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="images/snow-night.jpg" alt="Neige de nuit"><br><em>Neige de nuit (onglet Monde)</em></td>
+    <td align="center" width="50%"><img src="images/snow-day.jpg" alt="Neige de jour"><br><em>Neige de jour (onglet Monde)</em></td>
+  </tr>
+</table>
 
 ## Démarrage rapide
 
@@ -29,19 +33,34 @@ Injectez dans `vodka.exe`, pas dans `vodka-launcher.exe`. Tant que le menu est o
 
 ## Nouveautés de ce fork
 
+- **Neige.** Activez **Neige (expérimental)** dans l’onglet Monde. De gros flocons légers tombent, et les rues, les toits, les voitures et les plantes blanchissent en quelques secondes, de jour comme de nuit. Les curseurs **Chute de neige** et **Neige au sol** règlent l’intensité. Une fois désactivée, la neige fond. Ce n’est qu’un effet visuel : les routes ne deviennent pas glissantes, et il coûte un peu de performances.
+
 - **Recherche.** Tapez dans la zone **Rechercher (Ctrl+F)** en haut du menu pour trouver n’importe quelle option dans n’importe quel onglet. Les cases à cocher se basculent directement dans les résultats ; les autres résultats ouvrent leur onglet et mettent le contrôle en évidence. Cliquez dans la zone vide pour voir vos recherches récentes.
+
 - **Favoris.** Cliquez sur l’étoile ☆ à côté d’une option pour l’ajouter aux favoris. Un onglet **Favoris** apparaît dès que vous en avez au moins un.
+
 - **Raccourcis pour les options.** Faites un clic droit sur une option dans n’importe quel onglet, ou utilisez **Paramètres > Raccourcis des options**, puis appuyez sur une touche (les combinaisons avec Ctrl, Maj et Alt fonctionnent aussi). La touche active et désactive alors l’option depuis le jeu, et un court message dans le jeu indique le nouvel état. Idéal pour le **Super saut** (onglet Joueur) et les **Munitions explosives** (onglet Armes), tous deux repris de Kerosene.
+
 - **Téléportation vers les contacts.** La section **Contacts** de l’onglet Carte a un bouton pour chacun : **Se téléporter chez Yasmani**, **Tyrone**, **Randy** et **Moses**, avec la même arrivée qu’un point de passage sur leur icône de la carte. Faites un clic droit sur un bouton pour lui attribuer un raccourci, comme pour les options.
+
 - **Activer les favoris au démarrage.** Dans l’onglet Favoris, cochez **Activer automatiquement les options favorites au démarrage du trainer**. Une fois le jeu prêt, vos favoris s’activent un par un.
+
 - **Injection automatique.** Le loader s’injecte dans `vodka.exe` dès qu’il le trouve. Il attend que le jeu tourne depuis environ 15 secondes. Si vous déchargez le trainer à la main, il n’est pas réinjecté dans la même fenêtre de jeu.
+
 - **Pause pendant que le menu est ouvert.** Activez **Options > Mettre le jeu en pause (Échap) avant d’afficher le trainer** dans le loader. Ouvrir le trainer avec son raccourci appuie d’abord sur Échap dans le jeu, et fermer le menu appuie de nouveau sur Échap pour reprendre. Utilisez-le seulement quand le jeu n’est pas déjà en pause, sinon Échap le relance.
+
 - **Manette.** Maintenez **RT (R2)** et appuyez sur **croix directionnelle gauche** pour ouvrir ou fermer le menu. La croix directionnelle parcourt le menu, **A (×)** sélectionne et **B (○)** revient en arrière ou ferme le menu, **LB / RB (L1 / R1)** changent d’onglet, **Y (△)** ajoute ou retire l’élément sélectionné des favoris. **X (□)** sur un véhicule ouvre ses couleurs de favori. Sur un curseur, la croix gauche / droite modifie la valeur. Désactivez ce raccourci dans **Paramètres**.
+
 - **Mises à jour automatiques.** Au démarrage, le loader cherche une nouvelle version sur GitHub, affiche les nouveautés et demande avant de l’installer. Il vérifie le téléchargement, décharge le trainer, remplace ses fichiers et redémarre. Désactivez-les avec **Options > Rechercher les mises à jour au démarrage**, ou vérifiez à la main avec **Options > Rechercher les mises à jour maintenant**. Une version refusée n’est plus proposée au démarrage.
+
 - **Plus de langues.** Anglais, chinois simplifié, allemand, français, espagnol, italien, portugais du Brésil, néerlandais, japonais et arabe.
+
 - **Déchargement à la fermeture.** Fermer `gta6master.exe` décharge le trainer des jeux dans lesquels il l’a injecté.
+
 - **Icône du trainer.** Les programmes utilisent l’icône de GTA VI avec un badge « T » rouge.
+
 - Les touches du menu évitent les raccourcis F5–F10 de vodka : **Insert**/**Home** ouvrent le menu et **End** téléporte au point de passage. Vous pouvez les changer dans **Paramètres**.
+
 - Case **Mode dieu** dans l’onglet **Joueur**, et **Munitions infinies (toutes les armes)** dans l’onglet **Armes**.
 
 ## Fonctionnalités
