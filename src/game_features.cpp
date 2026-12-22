@@ -65,7 +65,8 @@ constexpr std::uint64_t kSetEntityCoords = 0x53E25C7ADC65CCAE;
 constexpr std::uint64_t kSetEntityHeading = 0xBA3B9AE430D463F9;
 constexpr std::uint64_t kIsPedShooting = 0x32F80E5ECB9E97D7;
 constexpr std::uint64_t kIsPedReloading = 0x739BA6AEDB4EFF39;
-constexpr std::uint64_t kGetFinalRenderedCamCoord = 0x13D4BE90ACAD1FDA;
+constexpr std::uint64_t kGetGameplayCamCoord = 0xF467A691A6ACDFDF;
+constexpr std::uint64_t kGetGameplayCamRot = 0xA7D6A859FDAD2D4A;
 constexpr std::uint64_t kStartExpensiveShapeTest = 0x5CE1AA79C886F927;
 constexpr std::uint64_t kGetShapeTestResult = 0xAEF704E212175383;
 constexpr std::uint64_t kGetEntityHealth = 0x158C3F087DC97878;
@@ -241,14 +242,11 @@ std::atomic<bool> g_teleport_gun_enabled{};
 std::atomic<bool> g_explosive_ammo_enabled{};
 std::atomic<std::int32_t> g_explosive_ammo_type{0};
 std::atomic<float> g_explosive_ammo_size{1.0f};
-struct ShotProbe {
-    std::int32_t handle{};
-    std::uint32_t result_frames{};
-    native_invoker::Ped ped{};
-};
-ShotProbe g_shot_probe;
-std::uint64_t g_shot_frame{};
-std::uint64_t g_last_shot_frame{};
+// Shots are looked at no more often than this, as Kerosene does (an automatic weapon fires every frame
+// as far as IS_PED_SHOOTING is concerned).
+constexpr ULONGLONG kShotInterval = 80;
+ULONGLONG g_next_shot{};
+ULONGLONG g_next_shot_log{};
 std::atomic<bool> g_auto_waypoint_enabled{};
 std::atomic<bool> g_auto_waypoint_reset_requested{};
 ULONGLONG g_auto_waypoint_last_check{};
@@ -795,92 +793,96 @@ native_invoker::Entity current_target(native_invoker::Ped ped) {
 
 bool shooting_modifiers_native_available() noexcept {
     return handlers_available({kGetPlayerPed, kDoesEntityExist, kIsPedShooting,
-        kGetEntityCoords, kGetFinalRenderedCamCoord, kStartExpensiveShapeTest,
+        kGetEntityCoords, kGetGameplayCamCoord, kGetGameplayCamRot, kStartExpensiveShapeTest,
         kGetShapeTestResult, kSetEntityHealth, kSetEntityCoords});
 }
 
+struct AimHit {
+    NativeVector3 position{};
+    native_invoker::Entity entity{};
+};
+
+// Where the crosshair points and what is there: a line from the gameplay camera along its view, as
+// Kerosene's aimHit (src/weapons.cpp, MIT). The line must not start at the character: it stands beside
+// the crosshair, so a line from there passes next to the car that was shot. The probe is synchronous,
+// so the hit is where the car is now and not where it was some frames ago.
+std::optional<AimHit> aim_hit(native_invoker::Entity ignore) {
+    const auto camera = native_invoker::invoke<NativeVector3>(kGetGameplayCamCoord);
+    const auto rotation = native_invoker::invoke<NativeVector3>(kGetGameplayCamRot, std::int32_t{2});
+    if (!std::isfinite(camera.x) || !std::isfinite(camera.y) || !std::isfinite(camera.z) ||
+        !std::isfinite(rotation.x) || !std::isfinite(rotation.z)) return std::nullopt;
+    // Radians: x pitch, z yaw; yaw 0 looks along +Y.
+    constexpr float range = 1000.0f;
+    const float flat = std::cos(rotation.x) * range;
+    const NativeVector3 end{camera.x - std::sin(rotation.z) * flat, camera.y + std::cos(rotation.z) * flat,
+        camera.z + std::sin(rotation.x) * range, 0.0f};
+    const auto handle = native_invoker::invoke<std::int32_t>(kStartExpensiveShapeTest,
+        camera, end, std::int32_t{-1}, ignore, std::int32_t{7});
+    if (!handle) return std::nullopt;
+    alignas(16) std::uint64_t hit[2]{};
+    alignas(16) NativeVector3 position{}, normal{};
+    alignas(16) native_invoker::Entity entity{};
+    const auto state = native_invoker::invoke<std::int32_t>(kGetShapeTestResult, handle,
+        reinterpret_cast<std::uint64_t>(hit), reinterpret_cast<std::uint64_t>(&position),
+        reinterpret_cast<std::uint64_t>(&normal), reinterpret_cast<std::uint64_t>(&entity), false);
+    if (state != 2 || !(hit[0] & 0xFF) || !std::isfinite(position.x) || !std::isfinite(position.y) ||
+        !std::isfinite(position.z)) return std::nullopt;
+    return AimHit{position, entity};
+}
+
 void tick_shooting_modifiers() noexcept {
-    ++g_shot_frame;
     const bool one_shot = g_one_shot_kill_enabled.load(std::memory_order_acquire);
     const bool teleport = g_teleport_gun_enabled.load(std::memory_order_acquire);
     const bool explosive = g_explosive_ammo_enabled.load(std::memory_order_acquire) &&
         native_invoker::find_handler(kAddExplosion);
-    if (!one_shot && !teleport && !explosive) {
-        g_shot_probe = {};
-        return;
-    }
-    if (!shooting_modifiers_native_available()) return;
+    if (!one_shot && !teleport && !explosive) return;
+    const auto now = GetTickCount64();
+    if (now < g_next_shot || !shooting_modifiers_native_available()) return;
 
     const auto ped = native_invoker::invoke<native_invoker::Ped>(kGetPlayerPed, std::int32_t{0});
-    if (!ped.IsValid() || !native_invoker::invoke<bool>(kDoesEntityExist, ped)) {
-        g_shot_probe = {};
-        return;
-    }
-    if (g_shot_probe.handle && !(ped == g_shot_probe.ped)) g_shot_probe = {};
-    if (g_shot_probe.handle) {
-        std::int32_t hit{};
-        NativeVector3 end_position{}, surface_normal{};
-        native_invoker::Entity hit_entity{};
-        const auto state = native_invoker::invoke<std::int32_t>(kGetShapeTestResult,
-            g_shot_probe.handle, reinterpret_cast<std::uint64_t>(&hit),
-            reinterpret_cast<std::uint64_t>(&end_position),
-            reinterpret_cast<std::uint64_t>(&surface_normal),
-            reinterpret_cast<std::uint64_t>(&hit_entity), false);
-        if (state != 2 && ++g_shot_probe.result_frames < 8) return;
-        g_shot_probe = {};
-        if (state != 2 || !hit || !std::isfinite(end_position.x) ||
-            !std::isfinite(end_position.y) || !std::isfinite(end_position.z)) return;
-        if (one_shot && hit_entity.IsValid() && !(hit_entity == ped) &&
-            native_invoker::invoke<bool>(kDoesEntityExist, hit_entity)) {
-            native_invoker::invoke<void>(kSetEntityHealth, hit_entity, std::int32_t{0}, ped, false, false);
-        }
-        if (explosive) {
-            // As Kerosene: a shot into a wall at arm's length does not blow up the shooter.
-            const auto size = std::clamp(g_explosive_ammo_size.load(std::memory_order_acquire), 0.1f, 10.0f);
-            const auto position = native_invoker::invoke<NativeVector3>(kGetEntityCoords, ped, true);
-            const float dx = end_position.x - position.x, dy = end_position.y - position.y,
-                dz = end_position.z - position.z;
-            const float too_close = 3.0f * std::max(1.0f, size);
-            if (std::isfinite(dx) && std::isfinite(dy) && std::isfinite(dz) &&
-                dx * dx + dy * dy + dz * dz >= too_close * too_close) {
-                native_invoker::invoke<void>(kAddExplosion,
-                    NativeVector3{end_position.x, end_position.y, end_position.z, 0.0f},
-                    std::clamp(g_explosive_ammo_type.load(std::memory_order_acquire), 0, 80), size,
-                    true, false, 1.0f);
-            }
-        }
-        if (teleport && native_invoker::invoke<bool>(kDoesEntityExist, ped)) {
-            native_invoker::invoke<void>(kSetEntityCoords, ped,
-                NativeVector3{end_position.x, end_position.y, end_position.z + 1.0f, 0.0f},
-                false, false, false, false, -1.0f);
-        }
-        return;
-    }
-    if (!native_invoker::invoke<bool>(kIsPedShooting, ped) ||
-        (g_last_shot_frame && g_shot_frame - g_last_shot_frame < 6)) return;
+    if (!ped.IsValid() || !native_invoker::invoke<bool>(kDoesEntityExist, ped) ||
+        !native_invoker::invoke<bool>(kIsPedShooting, ped)) return;
+    g_next_shot = now + kShotInterval;
 
+    // From a car, its own body is between the camera and the target.
+    const auto self = native_invoker::find_handler(kGetVehiclePedIsIn) ? current_target(ped)
+                                                                    : native_invoker::Entity{ped};
+    const auto hit = aim_hit(self);
     const auto position = native_invoker::invoke<NativeVector3>(kGetEntityCoords, ped, true);
-    const auto camera = native_invoker::invoke<NativeVector3>(kGetFinalRenderedCamCoord);
-    if (!std::isfinite(position.x) || !std::isfinite(position.y) || !std::isfinite(position.z) ||
-        !std::isfinite(camera.x) || !std::isfinite(camera.y) || !std::isfinite(camera.z)) return;
-    NativeVector3 from{position.x, position.y, position.z + 0.6f, 0.0f};
-    const float camera_length = std::sqrt(camera.x * camera.x + camera.y * camera.y + camera.z * camera.z);
-    NativeVector3 direction{};
-    if (camera_length > 0.5f && camera_length < 1.5f) {
-        direction = {camera.x / camera_length, camera.y / camera_length, camera.z / camera_length, 0.0f};
-    } else {
-        const NativeVector3 delta{from.x - camera.x, from.y - camera.y, from.z - camera.z, 0.0f};
-        const float length = std::sqrt(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
-        if (!std::isfinite(length) || length < 0.01f) return;
-        direction = {delta.x / length, delta.y / length, delta.z / length, 0.0f};
+    const float dx = hit ? hit->position.x - position.x : 0.0f, dy = hit ? hit->position.y - position.y : 0.0f,
+        dz = hit ? hit->position.z - position.z : 0.0f;
+    const float distance = std::sqrt(dx * dx + dy * dy + dz * dz);
+    // As Kerosene, a shot into a wall at arm's length does not blow up the shooter. Kerosene also skips
+    // a big blast up to 3 m times its size away, so at size 5 a car 15 m away did nothing; here the
+    // blast is made as small as the distance needs instead.
+    constexpr float closest = 3.0f;
+    const auto size = std::min(std::clamp(g_explosive_ammo_size.load(std::memory_order_acquire), 0.1f, 10.0f),
+        std::max(1.0f, distance / closest));
+    const auto type = std::clamp(g_explosive_ammo_type.load(std::memory_order_acquire), 0, 80);
+    const bool blast = explosive && hit && std::isfinite(distance) && distance >= closest;
+    if (explosive && now >= g_next_shot_log) {
+        g_next_shot_log = now + 2000;
+        char message[192]{};
+        if (hit) sprintf_s(message, "Explosive ammo: %s %.1f m away at (%.1f, %.1f, %.1f), type %d, size %.1f%s.",
+            hit->entity.IsValid() ? "hit something" : "hit the map", distance, hit->position.x,
+            hit->position.y, hit->position.z, type, size, blast ? "" : "; too close, no blast");
+        else sprintf_s(message, "Explosive ammo: the shot hit nothing within 1000 m.");
+        gta6master_log::write(message);
     }
-    const NativeVector3 start{from.x + direction.x, from.y + direction.y, from.z + direction.z, 0.0f};
-    const NativeVector3 end{from.x + direction.x * 150.0f,
-        from.y + direction.y * 150.0f, from.z + direction.z * 150.0f, 0.0f};
-    g_last_shot_frame = g_shot_frame;
-    const auto handle = native_invoker::invoke<std::int32_t>(kStartExpensiveShapeTest,
-        start, end, std::int32_t{31}, ped, std::int32_t{0});
-    if (handle) g_shot_probe = {handle, 0, ped};
+    if (!hit) return;
+    if (one_shot && hit->entity.IsValid() && !(hit->entity == ped) && !(hit->entity == self) &&
+        native_invoker::invoke<bool>(kDoesEntityExist, hit->entity)) {
+        native_invoker::invoke<void>(kSetEntityHealth, hit->entity, std::int32_t{0}, ped, false, false);
+    }
+    if (blast) {
+        native_invoker::invoke<void>(kAddExplosion,
+            NativeVector3{hit->position.x, hit->position.y, hit->position.z, 0.0f}, type, size, true, false, 1.0f);
+    }
+    if (teleport && native_invoker::invoke<bool>(kDoesEntityExist, ped)) {
+        native_invoker::invoke<void>(kSetEntityCoords, ped,
+            NativeVector3{hit->position.x, hit->position.y, hit->position.z + 1.0f, 0.0f},
+            false, false, false, false, -1.0f);
+    }
 }
 
 void stop_vehicle_burnout() noexcept {
@@ -1364,7 +1366,6 @@ bool shutdown() {
         g_one_shot_kill_enabled.store(false, std::memory_order_release);
         g_teleport_gun_enabled.store(false, std::memory_order_release);
         g_explosive_ammo_enabled.store(false, std::memory_order_release);
-        g_shot_probe = {};
         g_auto_waypoint_enabled.store(false, std::memory_order_release);
         g_auto_waypoint_reset_requested.store(true, std::memory_order_release);
         g_auto_walk_enabled.store(false, std::memory_order_release);
