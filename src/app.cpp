@@ -14,6 +14,7 @@
 #include "key_state.hpp"
 #include "pad_filter.hpp"
 #include "menu_search.hpp"
+#include "pad_navigation.hpp"
 #include "snow.hpp"
 #include "super_jump.hpp"
 
@@ -21,6 +22,7 @@
 #include <xinput.h>
 #include <wrl/client.h>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <optional>
 #include <string_view>
@@ -52,7 +54,8 @@ using Microsoft::WRL::ComPtr;
 using i18n::Text;
 
 // Controller shortcut: hold RT (R2) and press D-pad Left to open or close the menu (RB + D-pad
-// Left is the Kerosene mod's), B closes it, LB and RB switch tabs.
+// Left is the Kerosene mod's), B closes it, LB and RB switch tabs. The D-pad and both sticks move
+// through the menu (pad_navigation).
 // D-pad Left does nothing on foot in the game. XInput is loaded on demand (like the ImGui
 // backend), and a slot that reported no controller is only asked again every 2 s, because
 // XInputGetState on an empty slot is slow.
@@ -63,10 +66,12 @@ public:
         bool back{};     // B went down this poll.
         int tab_step{};  // -1 or 1: LB or RB was tapped (released without another button).
         bool connected{};
-        bool activity{};  // A button went down or the left stick moved this poll.
+        bool activity{};  // A button went down or a stick moved this poll.
     };
 
-    Buttons poll() {
+    // `navigate`: the menu has focus. A direction held before that (the player was walking) does
+    // not move through the menu until it is let go.
+    Buttons poll(bool navigate) {
         Buttons result;
         pad_ = XINPUT_GAMEPAD{};
         if (load()) {
@@ -100,39 +105,31 @@ public:
         result.connected = game_connected ||
             std::any_of(std::begin(slots_), std::end(slots_), [](const Slot& slot) { return slot.connected; });
         connected_ = result.connected;
+        const auto step = navigate ? navigation_step() : pad_navigation::Direction::None;
+        if (!navigate) discard_navigation();
         const bool toggle = pad_.bRightTrigger > XINPUT_GAMEPAD_TRIGGER_THRESHOLD && (buttons & XINPUT_GAMEPAD_DPAD_LEFT);
         const bool back = (buttons & XINPUT_GAMEPAD_B) != 0;
         result.toggle = toggle && !previous_toggle_;
         result.back = back && !previous_back_;
         previous_toggle_ = toggle;
         previous_back_ = back;
-        if (bumper_released(lb_, buttons, XINPUT_GAMEPAD_LEFT_SHOULDER)) result.tab_step = -1;
-        if (bumper_released(rb_, buttons, XINPUT_GAMEPAD_RIGHT_SHOULDER)) result.tab_step = 1;
-        result.activity = (buttons & ~previous_buttons_) != 0 ||
-            std::abs(static_cast<int>(pad_.sThumbLX)) > XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE ||
-            std::abs(static_cast<int>(pad_.sThumbLY)) > XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE;
-        // The D-pad repeats at a pad-friendly pace: ImGui's own repeat (after 0.2 s, 25 steps a
-        // second) ran through the list too fast. ImGui only ever sees single presses. Up and Down
-        // (moving through a list) repeat faster than Left and Right (adjusting a slider).
-        const auto now = GetTickCount64();
-        for (std::size_t i = 0; i < std::size(kDpad); ++i) {
-            const WORD mask = kDpad[i].second;
-            if (!(buttons & mask)) continue;
-            const bool vertical = (mask & (XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_DOWN)) != 0;
-            if (!(previous_buttons_ & mask)) {
-                dpad_pulses_ |= mask;
-                dpad_next_[i] = now + (vertical ? kDpadVerticalDelayMs : kDpadRepeatDelayMs);
-            } else if (now >= dpad_next_[i]) {
-                dpad_pulses_ |= mask;
-                dpad_next_[i] = now + (vertical ? kDpadVerticalIntervalMs : kDpadRepeatIntervalMs);
-            }
-        }
+        const bool sideways = step == pad_navigation::Direction::Left || step == pad_navigation::Direction::Right;
+        if (bumper_released(lb_, buttons, XINPUT_GAMEPAD_LEFT_SHOULDER, sideways)) result.tab_step = -1;
+        if (bumper_released(rb_, buttons, XINPUT_GAMEPAD_RIGHT_SHOULDER, sideways)) result.tab_step = 1;
+        result.activity = (buttons & ~previous_buttons_) != 0 || step != pad_navigation::Direction::None;
         previous_buttons_ = buttons;
         return result;
     }
 
-    // Drops D-pad presses not yet given to ImGui (the open combo's D-pad Left is not a move).
-    void discard_navigation() noexcept { dpad_pulses_ = 0; }
+    // Drops the step not yet given to ImGui and ignores the direction until it is let go (the open
+    // combo's D-pad Left is not a move).
+    void discard_navigation() noexcept {
+        mover_.hold();
+        step_ = pad_navigation::Direction::None;
+    }
+
+    // A direction is held: the menu is drawn at a higher rate.
+    [[nodiscard]] bool moving() const noexcept { return mover_.moving(); }
 
     [[nodiscard]] bool connected() const noexcept { return connected_; }
 
@@ -140,7 +137,6 @@ public:
     // compiled out (IMGUI_IMPL_WIN32_DISABLE_GAMEPAD): it only reads XInput slot 0, and two
     // sources for the same keys would fight. Call between the backend's NewFrame and ImGui's.
     void feed_imgui(ImGuiIO& io, bool active) {
-        const WORD pulses = std::exchange(dpad_pulses_, WORD{});
         if (!connected_) {
             io.BackendFlags &= ~ImGuiBackendFlags_HasGamepad;
             return;
@@ -158,12 +154,20 @@ public:
         button(ImGuiKey_GamepadFaceRight, XINPUT_GAMEPAD_B);
         button(ImGuiKey_GamepadFaceUp, XINPUT_GAMEPAD_Y);
         button(ImGuiKey_GamepadFaceDown, XINPUT_GAMEPAD_A);
-        // A press and its release in one frame: ImGui's input queue spreads them over two frames.
-        for (const auto& [key, mask] : kDpad) {
-            if (!active || !(pulses & mask)) continue;
-            io.AddKeyEvent(key, true);
-            io.AddKeyEvent(key, false);
+        // A step is a D-pad press: down in this frame, up in the next. The next step waits for
+        // that, so slow frames never build up a queue that runs on after the button is let go.
+        ImGuiKey pressed = ImGuiKey_None;
+        if (!active) {
+            step_ = pad_navigation::Direction::None;
+        } else if (!step_key_down_ && step_ != pad_navigation::Direction::None) {
+            const auto use = pad_navigation::step(step_);
+            if (use == pad_navigation::Step::Send) pressed = step_key(step_);
+            if (use != pad_navigation::Step::Wait) step_ = pad_navigation::Direction::None;
         }
+        for (const auto key : {ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadDpadUp,
+                 ImGuiKey_GamepadDpadDown})
+            io.AddKeyEvent(key, key == pressed);
+        step_key_down_ = pressed != ImGuiKey_None;
         button(ImGuiKey_GamepadL1, XINPUT_GAMEPAD_LEFT_SHOULDER);
         button(ImGuiKey_GamepadR1, XINPUT_GAMEPAD_RIGHT_SHOULDER);
         button(ImGuiKey_GamepadL3, XINPUT_GAMEPAD_LEFT_THUMB);
@@ -171,15 +175,7 @@ public:
         constexpr float trigger_dead = XINPUT_GAMEPAD_TRIGGER_THRESHOLD;
         analog(ImGuiKey_GamepadL2, pad.bLeftTrigger, trigger_dead, 255.0f);
         analog(ImGuiKey_GamepadR2, pad.bRightTrigger, trigger_dead, 255.0f);
-        constexpr float dead = XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE;
-        analog(ImGuiKey_GamepadLStickLeft, -static_cast<float>(pad.sThumbLX), dead, 32768.0f);
-        analog(ImGuiKey_GamepadLStickRight, pad.sThumbLX, dead, 32767.0f);
-        analog(ImGuiKey_GamepadLStickUp, pad.sThumbLY, dead, 32767.0f);
-        analog(ImGuiKey_GamepadLStickDown, -static_cast<float>(pad.sThumbLY), dead, 32768.0f);
-        analog(ImGuiKey_GamepadRStickLeft, -static_cast<float>(pad.sThumbRX), dead, 32768.0f);
-        analog(ImGuiKey_GamepadRStickRight, pad.sThumbRX, dead, 32767.0f);
-        analog(ImGuiKey_GamepadRStickUp, pad.sThumbRY, dead, 32767.0f);
-        analog(ImGuiKey_GamepadRStickDown, -static_cast<float>(pad.sThumbRY), dead, 32768.0f);
+        // Not the sticks themselves: they arrive as steps, and ImGui would also scroll with the left one.
     }
 
 private:
@@ -196,17 +192,40 @@ private:
         keep_larger(pad_.sThumbRY, pad.sThumbRY);
     }
 
+    // The D-pad and the sticks as steps through the menu; the latest step waits for the next draw.
+    pad_navigation::Direction navigation_step() {
+        const auto axis = [](SHORT value) { return std::clamp(static_cast<float>(value) / 32767.0f, -1.0f, 1.0f); };
+        const auto held = [this](WORD mask) { return (pad_.wButtons & mask) != 0; };
+        const pad_navigation::Pad pad{held(XINPUT_GAMEPAD_DPAD_LEFT), held(XINPUT_GAMEPAD_DPAD_RIGHT),
+            held(XINPUT_GAMEPAD_DPAD_UP), held(XINPUT_GAMEPAD_DPAD_DOWN),
+            axis(pad_.sThumbLX), axis(pad_.sThumbLY), axis(pad_.sThumbRX), axis(pad_.sThumbRY)};
+        const std::chrono::duration<double, std::milli> now = std::chrono::steady_clock::now().time_since_epoch();
+        const auto step = mover_.update(pad, now.count());
+        if (step != pad_navigation::Direction::None) step_ = step;
+        return step;
+    }
+
+    static ImGuiKey step_key(pad_navigation::Direction direction) {
+        switch (direction) {
+        case pad_navigation::Direction::Left: return ImGuiKey_GamepadDpadLeft;
+        case pad_navigation::Direction::Right: return ImGuiKey_GamepadDpadRight;
+        case pad_navigation::Direction::Up: return ImGuiKey_GamepadDpadUp;
+        case pad_navigation::Direction::Down: return ImGuiKey_GamepadDpadDown;
+        default: return ImGuiKey_None;
+        }
+    }
+
     // A bumper switches tabs when it is released, and only when no other button went down while
     // it was held: ImGui uses both bumpers as slower/faster modifiers while a slider is adjusted
-    // with the D-pad.
+    // with the D-pad or a stick (`adjusted`).
     struct Bumper {
         bool held{true};   // Held while the trainer loads: not a press.
         bool chord{true};
     };
 
-    bool bumper_released(Bumper& bumper, WORD buttons, WORD mask) {
+    bool bumper_released(Bumper& bumper, WORD buttons, WORD mask, bool adjusted) {
         const bool down = (buttons & mask) != 0;
-        const bool others_pressed = (buttons & ~previous_buttons_ & ~mask) != 0;
+        const bool others_pressed = adjusted || (buttons & ~previous_buttons_ & ~mask) != 0;
         bool released = false;
         if (down) {
             bumper.chord = bumper.held ? (bumper.chord || others_pressed) : others_pressed;
@@ -244,15 +263,9 @@ private:
     bool previous_toggle_{true};  // A combo held while the trainer loads is not a press.
     bool previous_back_{true};
     WORD previous_buttons_{};
-    static constexpr std::pair<ImGuiKey, WORD> kDpad[]{
-        {ImGuiKey_GamepadDpadLeft, XINPUT_GAMEPAD_DPAD_LEFT}, {ImGuiKey_GamepadDpadRight, XINPUT_GAMEPAD_DPAD_RIGHT},
-        {ImGuiKey_GamepadDpadUp, XINPUT_GAMEPAD_DPAD_UP}, {ImGuiKey_GamepadDpadDown, XINPUT_GAMEPAD_DPAD_DOWN}};
-    static constexpr ULONGLONG kDpadRepeatDelayMs = 350;
-    static constexpr ULONGLONG kDpadRepeatIntervalMs = 100;
-    static constexpr ULONGLONG kDpadVerticalDelayMs = 250;
-    static constexpr ULONGLONG kDpadVerticalIntervalMs = 60;
-    ULONGLONG dpad_next_[std::size(kDpad)]{};
-    WORD dpad_pulses_{};
+    pad_navigation::Mover mover_;
+    pad_navigation::Direction step_{pad_navigation::Direction::None};  // Not yet given to ImGui.
+    bool step_key_down_{};
     XINPUT_GAMEPAD pad_{};  // Merged state of the last poll.
     bool connected_{};
     bool game_pad_connected_{};
@@ -928,7 +941,9 @@ public:
         bool previous_waypoint_hotkey = key_down(waypoint_hotkey_);
         while (true) {
             const bool visible = IsWindowVisible(window_) != FALSE;
-            const auto timeout = visible ? 12u : 30u;
+            // Moving with the controller is drawn at a higher rate, so the page glides evenly.
+            const bool moving = visible && !overlay_active_ && (controller_.moving() || pad_navigation::gliding());
+            const auto timeout = moving ? 6u : visible ? 12u : 30u;
             const DWORD wait = MsgWaitForMultipleObjects(1, &stop, FALSE, timeout, QS_ALLINPUT);
             if (wait == WAIT_OBJECT_0 || wait == WAIT_FAILED || !IsWindow(game)) break;
             MSG message{};
@@ -950,7 +965,8 @@ public:
             const bool menu_secondary = key_down(menu_hotkey_secondary_);
             const bool escape = key_down(VK_ESCAPE);
             const bool waypoint_hotkey = key_down(waypoint_hotkey_);
-            const auto pad = controller_shortcut_ ? controller_.poll() : Controller::Buttons{};
+            const bool menu_focused = visible && !overlay_active_ && foreground == window_;
+            const auto pad = controller_shortcut_ ? controller_.poll(menu_focused) : Controller::Buttons{};
             const bool menu_pressed = (menu_primary && !previous_menu_primary) ||
                 (menu_secondary && !previous_menu_secondary) || pad.toggle;
             if (pad.toggle) controller_.discard_navigation();
@@ -3476,7 +3492,7 @@ private:
     void draw_controller_buttons() {
         const auto text = [this](Text key) { return i18n::utf8(language_, key); };
         const std::string dpad_left = text(Text::ControllerDpadLeft);
-        const std::string dpad_left_right = text(Text::ControllerDpadLeftRight);
+        const std::string sideways = text(Text::ControllerDpadOrStickSideways);
         const auto ps = [&](const char* symbol, Text name) { return std::string(symbol) + " " + text(name); };
         struct Row {
             Text action;
@@ -3485,13 +3501,13 @@ private:
         };
         const Row table[]{
             {Text::ControllerOpenMenu, "RT + " + dpad_left, "R2 + " + dpad_left},
-            {Text::ControllerMove, text(Text::ControllerDpad), text(Text::ControllerDpad)},
+            {Text::ControllerMove, text(Text::ControllerDpadOrStick), text(Text::ControllerDpadOrStick)},
             {Text::ControllerSelect, "A", ps("\xC3\x97", Text::ControllerCross)},            // ×
             {Text::ControllerBack, "B", ps("\xE2\x97\x8B", Text::ControllerCircle)},        // ○
             {Text::ControllerSwitchTabs, "LB / RB", "L1 / R1"},
             {Text::ControllerFavorite, "Y", ps("\xE2\x96\xB3", Text::ControllerTriangle)},  // △
             {Text::ControllerVehicleColors, "X", ps("\xE2\x96\xA1", Text::ControllerSquare)},  // □
-            {Text::ControllerAdjust, dpad_left_right, dpad_left_right},
+            {Text::ControllerAdjust, sideways, sideways},
         };
         constexpr ImGuiTableFlags flags = ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingFixedFit |
             ImGuiTableFlags_PadOuterX | ImGuiTableFlags_NoSavedSettings;
@@ -3884,8 +3900,9 @@ private:
         // The pad drives the menu only while it has focus: the game gets the pad otherwise.
         controller_.feed_imgui(ImGui::GetIO(), controller_shortcut_ && GetForegroundWindow() == window_);
         ImGui::NewFrame();
+        pad_navigation::glide();
         // X belongs to pad_menu_pressed: without an owner, ImGui would also move the focus to the
-        // title bar on a tap and move the window with the stick while it is held.
+        // title bar on a tap.
         ImGui::SetKeyOwner(ImGuiKey_GamepadFaceLeft, ImHashStr("##pad_menu_button"));
         pad_favorite_focused = false;
         pad_menu_hint.reset();

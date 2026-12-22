@@ -49,7 +49,7 @@ Inject into `vodka.exe`, not `vodka-launcher.exe`. While the menu is open, the g
 
 - **Pause while the menu is open.** Turn on **Options > Pause the game (Esc) before showing the trainer** in the loader. Opening the trainer with its hotkey presses Esc in the game first, and closing the menu presses Esc again to resume. Use it only when the game is not already paused, or the Esc resumes it.
 
-- **Controller.** Hold **RT (R2)** and press **D-pad Left** to open or close the menu. The D-pad moves through the menu, **A (×)** selects, **B (○)** goes back or closes it, **LB / RB (L1 / R1)** switch tabs, and **Y (△)** adds or removes the highlighted item from favorites. **X (□)** on a vehicle opens its favorite colours. On a slider, D-pad Left / Right change the value. Turn the shortcut off in **Settings**.
+- **Controller.** Hold **RT (R2)** and press **D-pad Left** to open or close the menu. The D-pad and both analog sticks move through the menu (push a stick further to go faster), **A (×)** selects, **B (○)** goes back or closes it, **LB / RB (L1 / R1)** switch tabs, and **Y (△)** adds or removes the highlighted item from favorites. **X (□)** on a vehicle opens its favorite colours. On a slider, the D-pad or a stick left / right changes the value. Turn the shortcut off in **Settings**.
 
 - **Automatic updates.** The loader checks GitHub for a new release when it starts. If one is available it shows what's new and asks before installing. It checks the download, unloads the trainer, replaces its files and restarts. Turn this off with **Options > Check for updates at startup**, or check by hand with **Options > Check for updates now**. If you decline a version, it is not offered again at startup.
 

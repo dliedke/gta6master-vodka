@@ -79,7 +79,7 @@ set_target_properties(gta6master_cli PROPERTIES OUTPUT_NAME gta6master-cli)
 add_library(gta6master_module SHARED src/app.cpp src/native_invoker.cpp src/game_features.cpp src/logger.cpp src/lua_scripts.cpp
     src/process_memory.cpp src/saved_locations.cpp src/world_features.cpp src/trainer_features.cpp src/player_progress.cpp
     src/vehicle_spawn.cpp src/vehicle_paint.cpp src/super_jump.cpp src/focus_lock.cpp src/game_speed_hook.cpp src/fault_guard.cpp src/host_input.cpp src/pad_filter.cpp
-    src/snow.cpp src/snow_render.cpp src/menu_search.cpp
+    src/snow.cpp src/snow_render.cpp src/menu_search.cpp src/pad_navigation.cpp
     "${imgui_SOURCE_DIR}/imgui.cpp"
     "${imgui_SOURCE_DIR}/imgui_draw.cpp"
     "${imgui_SOURCE_DIR}/imgui_tables.cpp"
@@ -137,7 +137,7 @@ if(BUILD_TESTING)
     add_executable(gta6master_fault_guard_test tests/fault_guard.cpp src/fault_guard.cpp)
     target_include_directories(gta6master_fault_guard_test PRIVATE src)
     add_test(NAME fault_guard_unwinds_before_returning_fault COMMAND gta6master_fault_guard_test)
-    add_executable(gta6master_menu_search_test tests/menu_search.cpp src/menu_search.cpp
+    add_executable(gta6master_menu_search_test tests/menu_search.cpp src/menu_search.cpp src/pad_navigation.cpp
         "${imgui_SOURCE_DIR}/imgui.cpp"
         "${imgui_SOURCE_DIR}/imgui_draw.cpp"
         "${imgui_SOURCE_DIR}/imgui_tables.cpp"
@@ -145,6 +145,13 @@ if(BUILD_TESTING)
     target_include_directories(gta6master_menu_search_test PRIVATE src "${imgui_SOURCE_DIR}")
     target_compile_definitions(gta6master_menu_search_test PRIVATE IMGUI_ENABLE_TEST_ENGINE)
     add_test(NAME menu_search_indexes_and_finds_widgets COMMAND gta6master_menu_search_test)
+    add_executable(gta6master_pad_navigation_test tests/pad_navigation.cpp src/pad_navigation.cpp
+        "${imgui_SOURCE_DIR}/imgui.cpp"
+        "${imgui_SOURCE_DIR}/imgui_draw.cpp"
+        "${imgui_SOURCE_DIR}/imgui_tables.cpp"
+        "${imgui_SOURCE_DIR}/imgui_widgets.cpp")
+    target_include_directories(gta6master_pad_navigation_test PRIVATE src "${imgui_SOURCE_DIR}")
+    add_test(NAME pad_navigation_paces_and_glides COMMAND gta6master_pad_navigation_test)
     add_executable(gta6master_updater_test tests/updater.cpp src/updater.cpp)
     target_include_directories(gta6master_updater_test PRIVATE src)
     target_link_libraries(gta6master_updater_test PRIVATE winhttp bcrypt)

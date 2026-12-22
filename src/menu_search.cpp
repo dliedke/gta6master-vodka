@@ -1,4 +1,5 @@
 #include "menu_search.hpp"
+#include "pad_navigation.hpp"
 
 #include <Windows.h>
 
@@ -211,6 +212,7 @@ void focus_last_item() {
     ImGui::SetFocusID(ImGui::GetItemID(), ImGui::GetCurrentWindow());
     ImGui::SetNavCursorVisible(true);
     ImGui::ScrollToItem();
+    pad_navigation::follow_focus();
 }
 
 void scroll_top_on_tab_change() {
@@ -245,7 +247,7 @@ void ImGuiTestEngineHook_ItemAdd(ImGuiContext* context, ImGuiID id, const ImRect
         (g.NavMoveFlags & ImGuiNavMoveFlags_IsTabbing) ||
         (g.NavMoveDir != ImGuiDir_Left && g.NavMoveDir != ImGuiDir_Right))
         return;
-    // The left stick also moves the focus, but only the D-pad adjusts a slider.
+    // The sticks arrive as D-pad presses too (Controller::feed_imgui in app.cpp).
     if (!ImGui::IsKeyDown(ImGuiKey_GamepadDpadLeft) && !ImGui::IsKeyDown(ImGuiKey_GamepadDpadRight)) return;
     ImGui::NavMoveRequestCancel();
     g.NavActivateId = id;
