@@ -112,7 +112,7 @@ constexpr unsigned kSlots = 24;          // three per frame
 constexpr unsigned kConstantViews = 3;   // per slot
 constexpr UINT kConstantStride = 256;
 constexpr UINT kSrvCount = 5;
-constexpr UINT kRtvCount = 3;
+constexpr UINT kRtvCount = 4;
 constexpr UINT kLightEntries = 1 + 32 * 18;
 
 struct Tune {
@@ -139,7 +139,9 @@ struct Renderer {
     ComPtr<ID3D12PipelineState> ground, light, average, haze, flakes;
     ComPtr<ID3D12DescriptorHeap> views, targets;
     ComPtr<ID3D12Resource> constants, light_buffer;
-    ComPtr<ID3D12Resource> colour_copy, normal_copy, depth_copy;
+    ComPtr<ID3D12Resource> colour_copy, normal_copy, depth_copy, scene_copy;
+    ComPtr<ID3D12Resource> cover_mask;  // how much snow A put on each pixel
+    std::uint64_t mask_frame{};         // the frame it belongs to
     ComPtr<ID3D12Fence> fence;
     HANDLE event{};
     std::uint8_t* mapped{};
@@ -266,7 +268,9 @@ bool make_pipelines(Renderer& r, const Blobs& blobs) {
     ground.BlendState.RenderTarget[0] = over;
     ground.BlendState.RenderTarget[1] = whole;
     ground.BlendState.RenderTarget[2] = over;
-    ground.NumRenderTargets = 3;
+    ground.BlendState.RenderTarget[3] = whole;
+    ground.NumRenderTargets = 4;
+    ground.RTVFormats[3] = DXGI_FORMAT_R8_UNORM;
     ground.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
     ground.RTVFormats[1] = ground.RTVFormats[2] = DXGI_FORMAT_R8G8B8A8_UNORM;
     if (FAILED(status = r.device->CreateGraphicsPipelineState(&ground, IID_PPV_ARGS(&r.ground))))
@@ -276,10 +280,12 @@ bool make_pipelines(Renderer& r, const Blobs& blobs) {
     veil.VS = code(blobs.fullscreen_vs);
     veil.PS = code(blobs.haze_ps);
     veil.BlendState.RenderTarget[0] = over;
+    veil.BlendState.RenderTarget[0].BlendEnable = FALSE;  // it reads a copy of the picture
     veil.NumRenderTargets = 1;
     veil.RTVFormats[0] = DXGI_FORMAT_R16G16B16A16_FLOAT;
     if (FAILED(status = r.device->CreateGraphicsPipelineState(&veil, IID_PPV_ARGS(&r.haze))))
         return log("Snow haze pipeline failed: " + hex(status)), false;
+    veil.BlendState.RenderTarget[0] = over;
     veil.VS = code(blobs.flake_vs);
     veil.PS = code(blobs.flake_ps);
     if (FAILED(status = r.device->CreateGraphicsPipelineState(&veil, IID_PPV_ARGS(&r.flakes))))
@@ -471,14 +477,14 @@ bool same_size(const ComPtr<ID3D12Resource>& copy, const D3D12_RESOURCE_DESC& de
 }
 
 bool make_copy(Renderer& r, ComPtr<ID3D12Resource>& copy, ID3D12Resource* source,
-               DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN) {
+               DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN, D3D12_RESOURCE_FLAGS flags = D3D12_RESOURCE_FLAG_NONE) {
     auto desc = source->GetDesc();
     if (format != DXGI_FORMAT_UNKNOWN) desc.Format = format;
     if (same_size(copy, desc)) return true;
     // Earlier frames may still read the old one.
     if (copy && !r.wait(r.fence_value, 1000)) return false;
     copy.Reset();
-    desc.Flags = D3D12_RESOURCE_FLAG_NONE;
+    desc.Flags = flags;
     desc.Alignment = 0;
     D3D12_HEAP_PROPERTIES heap{};
     heap.Type = D3D12_HEAP_TYPE_DEFAULT;
@@ -537,7 +543,9 @@ Constants make_constants(const Renderer& r, const Camera& camera, std::uint64_t 
 // A: the G-buffer. The colour was just made readable. The others are still what the game's last pass
 // left them as: render targets, or written by its compute shaders.
 List* record_ground(Renderer& r, const GBuffer& g, ID3D12Resource* depth, const Camera& camera) {
-    if (!make_copy(r, r.colour_copy, g.colour) || !make_copy(r, r.normal_copy, g.normal)) return nullptr;
+    if (!make_copy(r, r.colour_copy, g.colour) || !make_copy(r, r.normal_copy, g.normal) ||
+        !make_copy(r, r.cover_mask, g.normal, DXGI_FORMAT_R8_UNORM, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET))
+        return nullptr;
     unsigned slot{};
     auto* list = begin(r, slot);
     if (!list) return nullptr;
@@ -555,7 +563,7 @@ List* record_ground(Renderer& r, const GBuffer& g, ID3D12Resource* depth, const 
     list->CopyResource(r.colour_copy.Get(), g.colour);
     list->CopyResource(r.normal_copy.Get(), g.normal);
     transition(list, std::array{barrier(g.colour, source, target), barrier(g.normal, source, target),
-        barrier(g.specular, specular, target),
+        barrier(g.specular, specular, target), barrier(r.cover_mask.Get(), undefined, target),
         barrier(r.colour_copy.Get(), dest, sampled), barrier(r.normal_copy.Get(), dest, sampled)});
     if (ambient != read) transition(list, std::array{barrier(g.ambient, ambient, read)});
 
@@ -567,19 +575,23 @@ List* record_ground(Renderer& r, const GBuffer& g, ID3D12Resource* depth, const 
     const D3D12_CPU_DESCRIPTOR_HANDLE targets[]{
         target_view(r, slot, 0, g.colour, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB),
         target_view(r, slot, 1, g.normal, DXGI_FORMAT_R8G8B8A8_UNORM),
-        target_view(r, slot, 2, g.specular, DXGI_FORMAT_R8G8B8A8_UNORM)};
+        target_view(r, slot, 2, g.specular, DXGI_FORMAT_R8G8B8A8_UNORM),
+        target_view(r, slot, 3, r.cover_mask.Get(), DXGI_FORMAT_R8_UNORM)};
+    constexpr float bare[4]{};
+    list->ClearRenderTargetView(targets[3], bare, 0, nullptr);
     bind(r, list, slot, g.width, g.height);
     list->SetGraphicsRootConstantBufferView(0,
         write_constants(r, slot, 0, make_constants(r, camera, g.width, g.height)));
     list->SetGraphicsRootShaderResourceView(2, r.light_buffer->GetGPUVirtualAddress());
-    list->OMSetRenderTargets(3, targets, FALSE, nullptr);
+    list->OMSetRenderTargets(4, targets, FALSE, nullptr);
     list->SetPipelineState(r.ground.Get());
     list->DrawInstanced(3, 1, 0, 0);
     transition(list, std::array{barrier(g.colour, target, read), barrier(g.normal, target, normal),
-        barrier(g.specular, target, specular)});
+        barrier(g.specular, target, specular), barrier(r.cover_mask.Get(), target, sampled)});
     if (ambient != read) transition(list, std::array{barrier(g.ambient, read, ambient)});
     if (FAILED(list->Close())) return nullptr;
     r.slots[slot].fence = r.fence_value + 1;
+    r.mask_frame = r.frames;
     return list;
 }
 
@@ -598,26 +610,33 @@ void draw_flakes(Renderer& r, List* list, unsigned slot, Constants values) {
     draw(2, 15.0f, g_tune.close_size, 0.5f, 17.0f, g_tune.close);
 }
 
-// B: the lit picture. Both it and the depth are readable. The veil goes in here; the flakes only
-// when no upscaled picture follows.
+// B: the lit picture. Both it and the depth are readable. Snow under coloured lamps gets its white
+// back and the veil goes in here; the flakes only when no upscaled picture follows.
 List* record_scene(Renderer& r, ID3D12Resource* scene, ID3D12Resource* depth, const Camera& camera) {
-    if (!make_copy(r, r.depth_copy, depth, DXGI_FORMAT_R32_FLOAT)) return nullptr;
+    if (!make_copy(r, r.depth_copy, depth, DXGI_FORMAT_R32_FLOAT) || !make_copy(r, r.scene_copy, scene)) return nullptr;
     const auto desc = scene->GetDesc();
     unsigned slot{};
     auto* list = begin(r, slot);
     if (!list) return nullptr;
     // By the time of C the game may be writing its depth again.
-    transition(list, std::array{barrier(r.depth_copy.Get(), D3D12_BARRIER_LAYOUT_UNDEFINED,
-        D3D12_BARRIER_LAYOUT_COPY_DEST)});
+    constexpr auto undefined = D3D12_BARRIER_LAYOUT_UNDEFINED;
+    constexpr auto dest = D3D12_BARRIER_LAYOUT_COPY_DEST;
+    constexpr auto sampled = D3D12_BARRIER_LAYOUT_SHADER_RESOURCE;
+    transition(list, std::array{barrier(r.depth_copy.Get(), undefined, dest),
+        barrier(r.scene_copy.Get(), undefined, dest)});
     const D3D12_TEXTURE_COPY_LOCATION to{r.depth_copy.Get(), D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, {}};
     const D3D12_TEXTURE_COPY_LOCATION from{depth, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, {}};
     list->CopyTextureRegion(&to, 0, 0, 0, &from, nullptr);
-    transition(list, std::array{barrier(r.depth_copy.Get(), D3D12_BARRIER_LAYOUT_COPY_DEST,
-        D3D12_BARRIER_LAYOUT_SHADER_RESOURCE)});
+    list->CopyResource(r.scene_copy.Get(), scene);
+    transition(list, std::array{barrier(r.depth_copy.Get(), dest, sampled),
+        barrier(r.scene_copy.Get(), dest, sampled)});
 
-    for (UINT i = 0; i < 3; ++i) texture_view(r, slot, i, nullptr, DXGI_FORMAT_R8G8B8A8_UNORM);
+    const bool masked = r.mask_frame == r.frames && r.cover_mask;
+    texture_view(r, slot, 0, nullptr, DXGI_FORMAT_R8G8B8A8_UNORM);
+    texture_view(r, slot, 1, masked ? r.cover_mask.Get() : nullptr, DXGI_FORMAT_R8_UNORM);
+    texture_view(r, slot, 2, nullptr, DXGI_FORMAT_R8G8B8A8_UNORM);
     texture_view(r, slot, 3, r.depth_copy.Get(), DXGI_FORMAT_R32_FLOAT);
-    texture_view(r, slot, 4, scene, DXGI_FORMAT_R16G16B16A16_FLOAT);
+    texture_view(r, slot, 4, r.scene_copy.Get(), DXGI_FORMAT_R16G16B16A16_FLOAT);
     const auto target = target_view(r, slot, 0, scene, DXGI_FORMAT_R16G16B16A16_FLOAT);
     bind(r, list, slot, desc.Width, desc.Height);
     auto values = make_constants(r, camera, desc.Width, desc.Height);
@@ -930,7 +949,7 @@ void STDMETHODCALLTYPE hooked_execute(ID3D12CommandQueue* queue, UINT count, ID3
                     if (r.frames - r.output_frame <= 10) own = record_flakes(r, info.output, camera);
                 }
                 r.output_frame = r.frames;
-            } else if (r.falling > 0.0f && r.outdoors > 0.0f) {
+            } else if ((r.falling > 0.0f || r.cover > 0.0f) && r.outdoors > 0.0f) {
                 own = record_scene(r, info.scene, g_depth, camera);
             }
         }

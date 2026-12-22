@@ -9,6 +9,7 @@
 #include <d3dcompiler.h>
 #include <wrl/client.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -28,7 +29,7 @@ __declspec(dllexport) extern const char* D3D12SDKPath = ".\\D3D12\\";
 namespace {
 
 constexpr char kScene[] = R"hlsl(
-cbuffer C : register(b0) { float2 size; float tan_x; float tan_y; float3 cam; float pad; };
+cbuffer C : register(b0) { float2 size; float tan_x; float tan_y; float3 cam; float pad; float lamp; };
 Texture2D<float4> g0 : register(t0); Texture2D<float4> g1 : register(t1);
 Texture2D<float4> g2 : register(t2); Texture2D<float> depth : register(t3); Texture2D<float4> hdr : register(t4);
 float4 vs(uint id : SV_VertexID) : SV_Position { return float4(id == 2 ? 3 : -1, id == 1 ? 3 : -1, 0, 1); }
@@ -66,6 +67,11 @@ Out gbuffer_ps(float4 pos : SV_Position) {
     if (t < 0) discard;
     float3 p = cam + d * t; float2 h = float2(0.002, 0);
     float3 n = normalize(float3(map(p + h.xyy).x - map(p - h.xyy).x, map(p + h.yxy).x - map(p - h.yxy).x, map(p + h.yyx).x - map(p - h.yyx).x));
+    // Rough asphalt: its grains are in the normals only, as in the game.
+    if (lamp > 0 && id < 0.5 && abs(p.x) < 3.2) {
+        float2 k = floor(p.xy * 50); float a = frac(sin(dot(k, float2(12.9898, 78.233))) * 43758.5453) * 6.2832;
+        n = normalize(n + float3(cos(a), sin(a), 0) * 0.7);
+    }
     float3 c = id < 0.5 ? (abs(p.x) < 3.2 ? 0.06 : float3(0.10, 0.17, 0.05)) : id < 1.5 ? float3(0.45, 0.2, 0.13) :
         id < 2.5 ? float3(0.35, 0.36, 0.4) : id < 3.5 ? float3(0.6, 0.02, 0.02) : id < 4.5 ? float3(0.1, 0.25, 0.5) : 0.1;
     if (id < 0.5 && abs(p.x) < 0.08 && frac(p.y / 4) < 0.5) c = 0.7;
@@ -79,11 +85,12 @@ float4 light_ps(float4 pos : SV_Position) : SV_Target {
     if (z <= 0) return float4(sky, 1);
     float3 p = cam + d * (0.1 / z / d.y); float4 g = g1.Load(int3(pos.xy, 0)); float3 n = unpack(g.yzw);
     float3 sun = normalize(float3(0.5, -0.45, 0.6)); float id;
-    float shadow = march(p + n * 0.03, sun, 40, id) < 0 ? 1 : 0;
+    if (lamp > 0) sun = normalize(float3(0.6, -0.75, 0.2));  // hangs low
+    float shadow = lamp > 0 || march(p + n * 0.03, sun, 40, id) < 0 ? 1 : 0;
     float3 c = g0.Load(int3(pos.xy, 0)).rgb * (saturate(dot(n, sun)) * shadow * float3(5, 4.6, 4) + float3(1.1, 1.3, 1.7) * (0.6 + 0.4 * n.z));
     float s = g2.Load(int3(pos.xy, 0)).r; float e = exp2(g.x * 10);
     c += s * s * pow(saturate(dot(n, normalize(sun - d))), e) * (e + 8) / 25 * 4 * shadow;
-    return float4(c, 1);
+    return float4(lamp > 0 ? c * float3(1, 0.62, 0.12) : c, 1);  // an orange street lamp
 }
 RWTexture2D<float4> upscaled : register(u0);
 [numthreads(8, 8, 1)] void upscale_cs(uint3 id : SV_DispatchThreadID) { upscaled[id.xy] = hdr.Load(int3(id.xy / 2, 0)); }
@@ -101,6 +108,7 @@ struct Host {
     bool upscale{true};
     bool compute_last{};  // the G-buffer's last pass is a compute shader
     bool views{true};     // target views are made anew each frame
+    bool lamp{};          // low orange light on rough asphalt
     ComPtr<ID3D12Device> device;
     ComPtr<ID3D12CommandQueue> queue;
     ComPtr<ID3D12InfoQueue> messages;
@@ -212,7 +220,7 @@ struct Host {
             {D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0, 0, 6}};
         D3D12_ROOT_PARAMETER p[2]{};
         p[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
-        p[0].Constants = {0, 0, 8};
+        p[0].Constants = {0, 0, 9};
         p[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
         p[1].DescriptorTable = {2, ranges};
         D3D12_ROOT_SIGNATURE_DESC rs{2, p, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_NONE};
@@ -287,9 +295,9 @@ struct Host {
         ID3D12DescriptorHeap* heaps[]{srv.Get()};
         list->SetDescriptorHeaps(1, heaps);
         list->SetGraphicsRootSignature(root.Get());
-        const float constants[8]{float(width), float(height), tan_x(), tan_y(), cam[0], cam[1], cam[2],
-            upscale ? 1.0f : 0.0f};
-        list->SetGraphicsRoot32BitConstants(0, 8, constants, 0);
+        const float constants[9]{float(width), float(height), tan_x(), tan_y(), cam[0], cam[1], cam[2],
+            upscale ? 1.0f : 0.0f, lamp ? 1.0f : 0.0f};
+        list->SetGraphicsRoot32BitConstants(0, 9, constants, 0);
         list->SetGraphicsRootDescriptorTable(1, srv->GetGPUDescriptorHandleForHeapStart());
         const D3D12_VIEWPORT viewport{0, 0, float(width * scale), float(height * scale), 0, 1};
         const D3D12_RECT scissor{0, 0, LONG(width * scale), LONG(height * scale)};
@@ -439,6 +447,34 @@ double brightness(const Host& host, const std::vector<std::uint8_t>& image, doub
     return sum / count;
 }
 
+// How orange the street is, 0 to 1.
+double tint(const Host& host, const std::vector<std::uint8_t>& image) {
+    const UINT width = host.width * 2, height = host.height * 2;
+    double red{}, blue{};
+    for (UINT y = 0; y < height * 15 / 100; ++y) for (UINT x = width * 35 / 100; x < width * 6 / 10; ++x) {
+        const auto* p = &image[(std::size_t{y} * width + x) * 3];
+        blue += p[0];
+        red += p[2];
+    }
+    return 1.0 - blue / red;
+}
+
+// How rough the street looks: the usual step between close pixels, against its brightness. The median
+// leaves the flakes in front of it out.
+double grain(const Host& host, const std::vector<std::uint8_t>& image) {
+    const UINT width = host.width * 2, height = host.height * 2;
+    std::vector<int> steps;
+    double sum{};
+    for (UINT y = 0; y < height * 15 / 100; ++y) for (UINT x = width * 35 / 100; x < width * 6 / 10; ++x) {
+        const auto* p = &image[(std::size_t{y} * width + x) * 3];
+        steps.push_back(std::abs(p[2] - p[2 + 8 * 3]));
+        sum += p[2];
+    }
+    const auto middle = steps.begin() + steps.size() / 2;
+    std::nth_element(steps.begin(), middle, steps.end());
+    return *middle / (sum / steps.size());
+}
+
 // Share of the sky (the top of the picture) where a flake's rim is: a step between two neighbours.
 double flakes(const Host& host, const std::vector<std::uint8_t>& image) {
     const UINT width = host.width * 2, height = host.height * 2;
@@ -484,35 +520,45 @@ int main(int argc, char** argv) {
     const double seconds = argc > 4 ? std::strtod(argv[4], nullptr) : 1.5;
     const bool debug = GetEnvironmentVariableW(L"SNOW_TEST_DEBUG", nullptr, 0) != 0;
     if (!host.create(false, debug)) return fail("test scene");
-    std::vector<std::uint8_t> plain, snowy, direct, computed, after;
+    std::vector<std::uint8_t> plain, snowy, direct, computed, lamplit, after;
     for (int i = 0; i < 4; ++i) if (!host.frame(true)) return fail("plain frame");
     if (!host.pixels(plain)) return fail("plain picture");
+    std::vector<std::uint8_t> bare_lamplit;
+    host.lamp = true;
+    for (int i = 0; i < 4; ++i) if (!host.frame(true)) return fail("plain frame");
+    if (!host.pixels(bare_lamplit)) return fail("plain picture");
+    host.lamp = false;
     if (debug) host.complaints();
 
     if (MH_Initialize() != MH_OK) return fail("MinHook");
-    for (int round = 0; round < 3; ++round) {
+    for (int round = 0; round < 4; ++round) {
         host.upscale = round != 1;  // without it the flakes go into the lit picture
         // The game's other way to end the G-buffer, and views it made long ago.
         host.compute_last = round == 2;
         host.views = round != 2;
+        host.lamp = round == 3;
         if (!snow_render::install(print)) return fail("install");
         snow_render::Camera camera{{host.cam[0], host.cam[1], host.cam[2]}, {1, 0, 0}, {0, 0, 1}, {0, 1, 0},
             host.tan_y(), 0.1f, 1.0f, 0.0f};
         snow_render::set_camera(camera);
         snow_render::set_amounts(1.0f, 1.0f);
-        const auto start = GetTickCount64();
+        auto start = GetTickCount64();
         int frames{};
-        for (; GetTickCount64() - start < (round ? 1200 : seconds * 1000); ++frames) {
+        // The ground needs seven seconds to turn all white, which only the lamp round waits for.
+        const double length = round == 0 ? seconds * 1000 : round == 3 ? 7500 : 1200;
+        for (; GetTickCount64() - start < length; ++frames) {
             if (!snow_render::update()) return fail("pipelines");
+            if (frames < 3) start = GetTickCount64();  // a busy computer takes seconds to prepare the shaders
             // Both ways the game can submit its lists.
             if (!host.frame(frames % 2 == 0)) return fail("snow frame");
         }
         std::printf("round %d: %d frames in %.1f s\n", round, frames, (GetTickCount64() - start) / 1000.0);
-        if (!host.pixels(round == 0 ? snowy : round == 1 ? direct : computed)) return fail("snow picture");
+        if (!host.pixels(round == 0 ? snowy : round == 1 ? direct : round == 2 ? computed : lamplit)) return fail("snow picture");
         if (snow_render::melted()) return fail("the snow never drew");
         if (!snow_render::remove() || snow_render::installed()) return fail("remove");
         host.upscale = true;
         host.compute_last = false;
+        host.lamp = false;
         for (int i = 0; i < 4; ++i) if (!host.frame(true)) return fail("frame after the snow");
     }
     if (!host.pixels(after)) return fail("last picture");
@@ -521,6 +567,8 @@ int main(int argc, char** argv) {
     if (debug && host.complaints()) return fail("debug layer messages");
     if (argc > 1 && !save(host, snowy, argv[1])) return fail("saving the picture");
     if (argc > 1) save(host, plain, (std::string(argv[1]) + ".plain.bmp").c_str());
+    if (argc > 1) save(host, bare_lamplit, (std::string(argv[1]) + ".lamp.plain.bmp").c_str());
+    if (argc > 1) save(host, lamplit, (std::string(argv[1]) + ".lamp.bmp").c_str());
 
     // The street at the bottom of the picture.
     const double before = brightness(host, plain, 0.35, 0.85, 0.6, 1.0);
@@ -528,6 +576,12 @@ int main(int argc, char** argv) {
     const double other = brightness(host, computed, 0.35, 0.85, 0.6, 1.0);
     std::printf("street brightness: %.1f plain, %.1f with snow, %.1f after a compute pass\n", before, white, other);
     if (white < before + 15.0 || other < before + 15.0) return fail("the ground did not turn white");
+    const double bare_tint = tint(host, bare_lamplit), snow_tint = tint(host, lamplit);
+    std::printf("tint under an orange lamp: %.2f plain, %.2f with snow\n", bare_tint, snow_tint);
+    if (bare_tint < 0.3 || snow_tint > bare_tint * 0.6) return fail("the snow is not white under a coloured lamp");
+    const double bare_grain = grain(host, bare_lamplit), snow_grain = grain(host, lamplit);
+    std::printf("asphalt grain under a low lamp: %.3f plain, %.3f with snow\n", bare_grain, snow_grain);
+    if (bare_grain < 0.1 || snow_grain > bare_grain * 0.03) return fail("the asphalt shows through the snow");
     const double none = flakes(host, plain), upscaled = flakes(host, snowy), in_scene = flakes(host, direct);
     std::printf("flakes in the sky: %.4f plain, %.4f upscaled, %.4f not upscaled\n", none, upscaled, in_scene);
     if (upscaled < none * 1.5 || in_scene < none * 1.5 || flakes(host, computed) < none * 1.5) return fail("no falling snow");

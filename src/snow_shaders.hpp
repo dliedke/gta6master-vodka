@@ -15,7 +15,7 @@ cbuffer Snow : register(b0) {
     float first;     float smooth_lum;  float shelter;     float unused;
 };
 Texture2D<float4> t_albedo : register(t0);   // copy of target 0: colour, material id in alpha
-Texture2D<float4> t_normal : register(t1);   // copy of target 1: gloss, octahedral world normal
+Texture2D<float4> t_normal : register(t1);   // copy of target 1: gloss, octahedral world normal; in the haze: the snow cover
 Texture2D<float4> t_ambient : register(t2);  // target 3
 Texture2D<float> t_depth : register(t3);     // reversed: 0 is the sky
 Texture2D<float4> t_scene : register(t4);    // lit colour
@@ -88,10 +88,31 @@ float carried(float2 pixel, float z) {
     }
     return saturate(hits * 0.5 - 0.5);
 }
+float3 world_at(float2 pixel, float z) {
+    float2 screen = pixel / size * float2(2, -2) + float2(-1, 1);
+    return cam + (forward + right * screen.x * tan_x + up * screen.y * tan_y) * z;
+}
+// How the surface itself lies, from the depth: the grains of asphalt exist only in its normals.
+float3 lie(float2 pixel, float3 world, float z) {
+    float apart = clamp(round(0.05 / (z * tan_y) * size.y * 0.5), 1.0, 12.0);
+    float3 along[2];
+    [unroll] for (uint k = 0; k < 2; ++k) {
+        float2 offset = k ? float2(0, apart) : float2(apart, 0);
+        float2 a = clamp(pixel + offset, 0.5, size - 0.5), b = clamp(pixel - offset, 0.5, size - 0.5);
+        float za = near_plane / max(t_depth.Load(int3(a, 0)), 1e-7), zb = near_plane / max(t_depth.Load(int3(b, 0)), 1e-7);
+        // The side that is on the same surface.
+        bool first_side = all(a == pixel + offset) && (abs(za - z) < abs(zb - z) || any(b != pixel - offset));
+        along[k] = first_side ? world_at(a, za) - world : world - world_at(b, zb);
+    }
+    float3 g = cross(along[0], along[1]);
+    g /= max(length(g), 1e-12);
+    return dot(g, cam - world) < 0 ? -g : g;
+}
 struct GroundOut {
     float4 albedo : SV_Target0;
     float4 gloss : SV_Target1;
     float4 specular : SV_Target2;
+    float cover : SV_Target3;
 };
 GroundOut ground_ps(float4 pos : SV_Position) {
     int3 at = int3(pos.xy, 0);
@@ -104,9 +125,8 @@ GroundOut ground_ps(float4 pos : SV_Position) {
     float4 packed = t_normal.Load(at);
     float3 own = decode_normal(packed.yzw);
     float lum = dot(albedo.rgb, float3(0.3, 0.6, 0.1));
-    float2 screen = pos.xy / size * float2(2, -2) + float2(-1, 1);
     float z = near_plane / depth;
-    float3 world = cam + (forward + right * screen.x * tan_x + up * screen.y * tan_y) * z;
+    float3 world = world_at(pos.xy, z);
     float2 place = world.xy;
     // The slope of the surface without its grass blades and pebbles: snow fills those.
     float reach = clamp(0.22 / (z * tan_y) * size.y * 0.5, 1.5, 40.0);
@@ -124,6 +144,10 @@ GroundOut ground_ps(float4 pos : SV_Position) {
     }
     float even = smoothstep(0.62, 0.86, length(sum) / count);  // low in a tree crown
     float3 n = normalize(lerp(own, normalize(sum), even * 0.9));
+    // Streets, floors and flat roofs. Grass blades and leaves (5) have no such surface.
+    float3 bed = lie(pos.xy, world, z);
+    float flat = material == 5 ? 0.0 : smoothstep(0.84, 0.95, bed.z);
+    n = normalize(lerp(n, bed, flat));
     float near = saturate(1.0 - z / 90.0);
     float h = lerp(0.5, drifts(place), near);
     float cover = smoothstep(0.55 - 0.45 * ground, 0.95 - 0.55 * ground, n.z + (lum - 0.2) * 0.1 + (h - 0.5) * 0.35);
@@ -137,11 +161,14 @@ GroundOut ground_ps(float4 pos : SV_Position) {
     // surface so shapes stay readable.
     float3 snow = float3(0.66, 0.69, 0.74) * (0.93 + 0.07 * saturate(lum * 3.0)) * (0.92 + 0.12 * h);
     o.albedo = float4(snow, cover * 0.97);
-    // A thick layer hides the small bumps below it.
+    // A thick layer hides the small bumps below it, on level ground all of them: a low lamp draws every
+    // grain of the asphalt that is left.
+    float level = lerp(lerp(0.45, 0.92, smoothstep(0.75, 0.93, n.z)), 1.0, flat);
     float2 slope = float2(drifts(place + float2(0.12, 0)) - h, drifts(place + float2(0, 0.12)) - h) * near;
-    float3 smooth_n = normalize(lerp(n, float3(0, 0, 1), cover * 0.45 * ground) + float3(-slope, 0) * 1.6 * cover * ground);
+    float3 smooth_n = normalize(lerp(n, lerp(float3(0, 0, 1), bed, flat), cover * level * ground) + float3(-slope, 0) * 1.6 * cover * ground);
     o.gloss = float4(lerp(packed.x, 0.28, cover), encode_normal(smooth_n));
     o.specular = float4(0.14, 0.14, 0.14, cover);
+    o.cover = cover;
     return o;
 }
 
@@ -179,12 +206,23 @@ float3 light_at(float2 uv) {
 }
 float3 whiten(float3 c) { return lerp(c, dot(c, float3(0.3, 0.6, 0.1)).xxx * float3(0.97, 1.0, 1.05), 0.88); }
 
+// Snow below an orange street lamp would look like sand. The stronger the tint, the more of it goes; sun
+// and blue shadows keep theirs. Snow also throws light back into its dark corners.
+float3 snow_white(float3 c, float cover) {
+    float high = max(c.r, max(c.g, c.b)), low = min(c.r, min(c.g, c.b));
+    float lum = dot(c, float3(0.3, 0.6, 0.1));
+    float tint = smoothstep(0.2, 0.65, 1.0 - low / max(high, 1e-6));
+    c = lerp(c, lum * float3(0.97, 1.0, 1.05), tint * 0.88 * cover);
+    float average = dot(t_light[0].rgb, float3(0.3, 0.6, 0.1));
+    return c * (1.0 + 0.9 * cover * saturate(1.0 - lum / max(average, 1e-6)));
+}
 // Falling snow far away reads as a white veil that swallows the distance.
 float4 haze_ps(float4 pos : SV_Position) : SV_Target {
     float d = t_depth.Load(int3(pos.xy, 0));
     float dist = d > 0 ? near_plane / d : 4000.0;
     float a = (1.0 - exp(-max(dist - 8.0, 0.0) * haze * 0.0065)) * saturate(haze) * (d > 0 ? 0.85 : 0.6) * outdoors;
-    return float4(whiten(light_at(pos.xy / size)) * 1.15, a);
+    float3 scene = snow_white(t_scene.Load(int3(pos.xy, 0)).rgb, t_normal.Load(int3(pos.xy, 0)).r);
+    return float4(lerp(scene, whiten(light_at(pos.xy / size)) * 1.15, a), 1);
 }
 
 struct Flake {
