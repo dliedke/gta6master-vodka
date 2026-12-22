@@ -3,6 +3,7 @@
 #include "menu_search.hpp"
 
 #include <imgui.h>
+#include <imgui_internal.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -172,6 +173,161 @@ void jump_in_child() {
     check(root_scroll == 0.0f, "a jump never scrolls the root window");
 }
 
+// Another tab opens at the top from its first frame, staying on a tab keeps its scroll, and a
+// search jump into another tab still reaches its widget.
+void tab_change() {
+    int select = -1;
+    int shown = -1;
+    float scroll = 0.0f;
+    float set_scroll = -1.0f;
+    const auto frame = [&] {
+        new_frame();
+        ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+        ImGui::SetNextWindowSize(ImVec2(400.0f, 200.0f));
+        ImGui::Begin("Tabs", nullptr, ImGuiWindowFlags_NoSavedSettings);
+        ImGui::BeginChild("TabPages", ImVec2(0.0f, 150.0f), ImGuiChildFlags_Borders);
+        scroll = ImGui::GetScrollY();
+        if (set_scroll >= 0.0f) ImGui::SetScrollY(set_scroll);
+        set_scroll = -1.0f;
+        if (ImGui::BeginTabBar("Bar")) {
+            for (int tab = 7; tab < 9; ++tab) {
+                const auto label = "Tab " + std::to_string(tab);
+                if (ImGui::BeginTabItem(label.c_str(), nullptr,
+                        select == tab ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None)) {
+                    shown = tab;
+                    draw_tab(tab);
+                    ImGui::EndTabItem();
+                }
+            }
+            select = -1;
+            menu_search::scroll_top_on_tab_change();
+            ImGui::EndTabBar();
+        }
+        ImGui::EndChild();
+        ImGui::End();
+        end_frame();
+    };
+    for (int i = 0; i < 3; ++i) frame();
+    set_scroll = 300.0f;
+    for (int i = 0; i < 3; ++i) frame();
+    check(shown == 7 && scroll == 300.0f, "a tab keeps its scroll while it stays open");
+    select = 8;
+    for (int i = 0; i < 4 && shown != 8; ++i) frame();
+    check(shown == 8 && scroll == 0.0f, "another tab opens at the top from its first frame");
+    menu_search::request_jump(7, "Button 50");
+    select = 7;
+    for (int i = 0; i < 5; ++i) frame();
+    check(shown == 7 && scroll > 100.0f, "a jump into another tab still scrolls to its widget");
+}
+
+// The Vehicle tab's layout: a category list and a clipped vehicle list side by side, driven by a
+// controller. The D-pad must cross between them, even when no row is level with the focused one,
+// and X must open the row's menu.
+void controller_lists() {
+    auto& io = ImGui::GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
+    io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
+    std::string focused;
+    bool popup = false;
+    bool popup_focus = false;
+    int focus_category = 0;
+    int vehicles = 300;
+    const auto frame = [&] {
+        new_frame();
+        ImGui::SetKeyOwner(ImGuiKey_GamepadFaceLeft, ImHashStr("##pad_menu_button"));
+        focused.clear();
+        popup = popup_focus = false;
+        bool enter = false;
+        ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+        ImGui::SetNextWindowSize(ImVec2(600.0f, 500.0f));
+        ImGui::Begin("Lists", nullptr, ImGuiWindowFlags_NoSavedSettings);
+        ImGui::BeginChild("Page", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders);
+        const auto note = [&](const std::string& name) {
+            if (ImGui::IsItemFocused()) focused = name;
+        };
+        constexpr ImGuiChildFlags flags = ImGuiChildFlags_Borders | ImGuiChildFlags_NavFlattened;
+        ImGui::BeginChild("Categories", ImVec2(150.0f, 200.0f), flags);
+        for (int i = 0; i < 5; ++i) {
+            const auto name = "category " + std::to_string(i);
+            ImGui::Selectable(name.c_str());
+            if (i == focus_category) {
+                menu_search::focus_last_item();
+                focus_category = -1;
+            } else if (menu_search::take_nav_move(ImGuiDir_Right)) {
+                enter = true;
+            }
+            note(name);
+        }
+        ImGui::EndChild();
+        ImGui::SameLine();
+        ImGui::BeginChild("Vehicles", ImVec2(0.0f, 200.0f), flags);
+        ImGuiListClipper clipper;
+        clipper.Begin(vehicles);
+        if (enter) clipper.IncludeItemByIndex(0);
+        while (clipper.Step()) {
+            for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i) {
+                ImGui::PushID(i);
+                ImGui::InvisibleButton("##star", ImVec2(16.0f, 16.0f));
+                ImGui::SameLine();
+                const auto name = "vehicle " + std::to_string(i);
+                ImGui::Selectable(name.c_str());
+                if (enter && i == 0) menu_search::focus_last_item();
+                else if (menu_search::take_nav_move(ImGuiDir_Left)) focus_category = 4;
+                note(name);
+                if (ImGui::IsItemFocused() && ImGui::IsKeyPressed(ImGuiKey_GamepadFaceLeft, false))
+                    ImGui::OpenPopup("##menu");
+                if (ImGui::BeginPopupContextItem("##menu")) {
+                    static bool on = false;
+                    popup = true;
+                    ImGui::MenuItem("Remove");
+                    ImGui::Checkbox("Colour", &on);
+                    ImGui::SetItemDefaultFocus();
+                    popup_focus = ImGui::IsItemFocused();
+                    ImGui::EndPopup();
+                }
+                ImGui::PopID();
+            }
+        }
+        ImGui::EndChild();
+        ImGui::Button("Below");
+        note("below");
+        ImGui::EndChild();
+        ImGui::End();
+        end_frame();
+    };
+    const auto press = [&](ImGuiKey key) {
+        io.AddKeyEvent(key, true);
+        frame();
+        frame();
+        io.AddKeyEvent(key, false);
+        for (int i = 0; i < 4; ++i) frame();
+    };
+    for (int i = 0; i < 3; ++i) frame();
+    check(focused == "category 0", "the controller starts on the first category");
+    press(ImGuiKey_GamepadDpadRight);
+    check(focused == "vehicle 0", "D-pad Right moves from the categories to the vehicles");
+    for (int i = 0; i < 30; ++i) press(ImGuiKey_GamepadDpadDown);
+    check(focused == "vehicle 30", "D-pad Down scrolls through the clipped vehicle list");
+    press(ImGuiKey_GamepadFaceLeft);
+    check(popup, "X opens the vehicle's menu and it stays open");
+    check(popup_focus, "the menu starts on the colour option");
+    press(ImGuiKey_GamepadFaceRight);
+    check(!popup && focused == "vehicle 30", "B closes the menu and returns to the vehicle");
+    press(ImGuiKey_GamepadDpadLeft);
+    check(focused == "category 4", "D-pad Left moves back to the open category");
+    press(ImGuiKey_GamepadFaceLeft);
+    check(focused == "category 4", "X leaves the focus alone where it has no use");
+    press(ImGuiKey_GamepadDpadRight);
+    check(focused == "vehicle 0", "D-pad Right reaches a row scrolled out of view");
+    press(ImGuiKey_GamepadDpadLeft);
+    vehicles = 1;
+    press(ImGuiKey_GamepadDpadRight);
+    check(focused == "vehicle 0", "D-pad Right reaches a list shorter than the category's row");
+    press(ImGuiKey_GamepadDpadLeft);
+    press(ImGuiKey_GamepadDpadDown);
+    check(focused == "below", "D-pad Down leaves the lists");
+}
+
 } // namespace
 
 int main() {
@@ -188,6 +344,8 @@ int main() {
     capture();
     jump();
     jump_in_child();
+    tab_change();
+    controller_lists();
     ImGui::DestroyContext();
 
     if (failures == 0) std::printf("menu search tests passed\n");

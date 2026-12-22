@@ -1,5 +1,7 @@
 #pragma once
 
+#include <imgui.h>
+
 #include <cstddef>
 #include <string>
 #include <string_view>
@@ -55,5 +57,17 @@ void request_jump(int tab, std::string_view label);
 // slider, drag or text field. The same hook lets D-pad Left and Right adjust a focused slider
 // without pressing A first.
 [[nodiscard]] bool focused_item_inputable();
+
+// Lists side by side: ImGui only moves sideways to a row at about the same height, so a short list
+// could not be reached from a low row of the other one.
+// True when the last item is focused and the controller (or an arrow key) moves away from it in
+// this direction; ImGui's own move is cancelled, and the caller chooses where the focus goes.
+[[nodiscard]] bool take_nav_move(ImGuiDir direction);
+// Puts the controller's focus on the last item and scrolls to it.
+void focus_last_item();
+
+// Call before EndTabBar: when another tab was chosen this frame, the window around the tab bar
+// opens it at the top. A pending jump still scrolls to its widget afterwards.
+void scroll_top_on_tab_change();
 
 } // namespace menu_search

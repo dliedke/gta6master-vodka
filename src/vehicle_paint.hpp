@@ -2,6 +2,7 @@
 #include "native_invoker.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 // Vehicle paint. GTA VI has no colour setter: paint is a mod item from the game's item database,
 // fitted into a paint slot the way the mod shop does it. A chosen RGB colour is matched to the
@@ -11,6 +12,13 @@ namespace vehicle_paint {
 
 struct Color {
     std::uint8_t r{}, g{}, b{};
+    bool operator==(const Color&) const = default;
+};
+
+struct Scheme {
+    Color primary, secondary;
+    bool paint_secondary{};
+    bool operator==(const Scheme&) const = default;
 };
 
 enum class CatalogState { NotLoaded, Loading, Ready, Failed };
@@ -27,8 +35,9 @@ bool restore_current();
 // Menu thread. Colours applied to every vehicle the spawner creates while enabled.
 void set_spawn_paint(bool enabled, Color primary, Color secondary, bool paint_secondary) noexcept;
 
-void vehicle_spawned(native_invoker::Entity vehicle); // Script thread.
-void tick();                                          // Script thread.
-void shutdown();                                      // Script thread.
+// Script thread. A scheme (a favorite vehicle's own colours) wins over set_spawn_paint.
+void vehicle_spawned(native_invoker::Entity vehicle, const std::optional<Scheme>& scheme);
+void tick();     // Script thread.
+void shutdown(); // Script thread.
 
 } // namespace vehicle_paint

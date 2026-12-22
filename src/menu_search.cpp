@@ -198,6 +198,28 @@ int pending_jump_tab() {
     return state.jump_tab;
 }
 
+bool take_nav_move(ImGuiDir direction) {
+    const ImGuiContext& g = *ImGui::GetCurrentContext();
+    if (!ImGui::IsItemFocused() || !g.NavMoveSubmitted || g.NavMoveDir != direction ||
+        (g.NavMoveFlags & ImGuiNavMoveFlags_IsTabbing))
+        return false;
+    ImGui::NavMoveRequestCancel();
+    return true;
+}
+
+void focus_last_item() {
+    ImGui::SetFocusID(ImGui::GetItemID(), ImGui::GetCurrentWindow());
+    ImGui::SetNavCursorVisible(true);
+    ImGui::ScrollToItem();
+}
+
+void scroll_top_on_tab_change() {
+    // The chosen tab and this scroll both take effect on the next frame, so nothing flickers.
+    const auto* tab_bar = ImGui::GetCurrentTabBar();
+    if (tab_bar && tab_bar->NextSelectedTabId != 0 && tab_bar->NextSelectedTabId != tab_bar->SelectedTabId)
+        ImGui::SetScrollY(0.0f);
+}
+
 bool focused_item_inputable() {
     const ImGuiContext* g = ImGui::GetCurrentContext();
     return g && g->NavId != 0 && g->NavId == state.nav_inputable_id && g->FrameCount - state.nav_inputable_frame <= 1;

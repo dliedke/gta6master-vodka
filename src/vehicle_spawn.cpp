@@ -129,6 +129,7 @@ struct Work {
     float heading{};
     bool enter_when_ready{};
     bool unlock_when_ready{};
+    std::optional<vehicle_paint::Scheme> paint;
     bool postprocessing_started{};
     bool seating_requested{};
     Entity result_vehicle{};
@@ -945,12 +946,13 @@ bool spawn(std::size_t preset, float distance, bool enter_when_ready, bool unloc
     if (preset > 0 && !model) return false;
     return spawn_model(model, distance, enter_when_ready, unlock_when_ready);
 }
-bool spawn_model(std::uint64_t requested_model, float distance, bool enter_when_ready, bool unlock_when_ready) {
+bool spawn_model(std::uint64_t requested_model, float distance, bool enter_when_ready, bool unlock_when_ready,
+    std::optional<vehicle_paint::Scheme> paint) {
     if (!available() || busy() || (enter_when_ready && !seat_available()) ||
         (unlock_when_ready && !unlocked_spawn_available()) || !std::isfinite(distance)) return false;
     distance = std::clamp(distance, 5.0f, 30.0f);
     return game_features::queue_action(Text::ActionQueued,
-        [requested_model, distance, enter_when_ready, unlock_when_ready] {
+        [requested_model, distance, enter_when_ready, unlock_when_ready, paint] {
         if (stopping || busy()) return Text::SpawnBusy;
         const auto ped = invoke<Ped>(get_player, 0);
         if (!ped.IsValid() || !invoke<bool>(exists, ped)) return Text::LocalPlayerNotReady;
@@ -976,6 +978,7 @@ bool spawn_model(std::uint64_t requested_model, float distance, bool enter_when_
         work.model = model;
         work.enter_when_ready = enter_when_ready;
         work.unlock_when_ready = unlock_when_ready;
+        work.paint = paint;
         work.heading = angle;
         work.target = {position.x - std::sin(angle) * distance,
             position.y + std::cos(angle) * distance, position.z + 1.0f};
@@ -1051,7 +1054,7 @@ void tick() {
     else if (match == 1) {
         gta6master_log::write("New matching vehicle detected for request " + std::to_string(work.request_id) +
             ": GUID low=" + std::to_string(result.Low) + ", high=" + std::to_string(result.High));
-        vehicle_paint::vehicle_spawned(result);
+        vehicle_paint::vehicle_spawned(result, work.paint);
         trainer_features::vehicle_spawned(result);
         if (!work.enter_when_ready && !work.unlock_when_ready) {
             finish(Text::SpawnDetected);

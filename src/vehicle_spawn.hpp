@@ -1,8 +1,10 @@
 #pragma once
 #include "i18n.hpp"
 #include "native_invoker.hpp"
+#include "vehicle_paint.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -39,8 +41,10 @@ bool refresh_runtime_catalog();
 [[nodiscard]] bool collect_nearby_vehicle_models_available() noexcept;
 bool collect_nearby_vehicle_models();
 bool spawn(std::size_t preset, float distance, bool enter_when_ready = false, bool unlock_when_ready = false);
-// Model 0 copies the occupied or nearest vehicle's model.
-bool spawn_model(std::uint64_t model, float distance, bool enter_when_ready = false, bool unlock_when_ready = false);
+// Model 0 copies the occupied or nearest vehicle's model. With a paint scheme the vehicle gets those
+// colours instead of the Paint section's spawn colours.
+bool spawn_model(std::uint64_t model, float distance, bool enter_when_ready = false, bool unlock_when_ready = false,
+    std::optional<vehicle_paint::Scheme> paint = std::nullopt);
 bool cancel();
 void tick(); // Script thread only.
 void shutdown(); // Script thread only; submitted requests remain owned by the game.

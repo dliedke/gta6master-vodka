@@ -677,6 +677,17 @@ bool pad_favorite_pressed() {
     return ImGui::IsKeyPressed(ImGuiKey_GamepadFaceUp, false);
 }
 
+// What X does on the focused item, set while a frame is drawn (for the footer's hints).
+std::optional<Text> pad_menu_hint;
+
+// Controller: X (Square) is the right-click of the item the D-pad is on: a vehicle's colour menu,
+// or the secondary colour on a swatch.
+bool pad_menu_pressed(Text hint) {
+    if (!ImGui::IsItemFocused()) return false;
+    pad_menu_hint = hint;
+    return ImGui::IsKeyPressed(ImGuiKey_GamepadFaceLeft, false);
+}
+
 // Draws a clickable star; filled when the option is a favorite. Returns true when clicked.
 bool favorite_star(bool favorite, const char* tooltip) {
     const float size = ImGui::GetFrameHeight();
@@ -2417,6 +2428,66 @@ private:
 
     bool favorites_tab_visible() const { return !favorites_.empty() || !vehicle_favorites_.empty(); }
 
+    // Primary colour, with the secondary one in the lower right half.
+    static void draw_paint_swatch(const vehicle_paint::Scheme& scheme, ImVec2 min, float size) {
+        const auto color = [](vehicle_paint::Color c) {
+            return ImGui::GetColorU32(ImVec4(c.r / 255.0f, c.g / 255.0f, c.b / 255.0f, 1.0f));
+        };
+        const ImVec2 max(min.x + size, min.y + size);
+        auto* draw = ImGui::GetWindowDrawList();
+        draw->AddRectFilled(min, max, color(scheme.primary));
+        if (scheme.paint_secondary)
+            draw->AddTriangleFilled(ImVec2(max.x, min.y), max, ImVec2(min.x, max.y), color(scheme.secondary));
+        draw->AddRect(min, max, ImGui::GetColorU32(ImGuiCol_TextDisabled));
+    }
+
+    // Right-click menu of a vehicle in the Favorites tab and the spawn list.
+    void draw_favorite_vehicle_menu(std::uint64_t model) {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        if (ImGui::MenuItem(text(is_vehicle_favorite(model) ? Text::FavoriteRemove : Text::FavoriteAdd)))
+            toggle_vehicle_favorite(model);
+        ImGui::Separator();
+        draw_favorite_color(model);
+    }
+
+    // Popup contents: the colours a favorite vehicle spawns in. Starts from the Paint section's
+    // colours; changing one turns the option on and makes the vehicle a favorite.
+    void draw_favorite_color(std::uint64_t model) {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        const auto saved = favorite_paints_.find(model);
+        bool painted = saved != favorite_paints_.end();
+        if (ImGui::IsWindowAppearing()) {
+            const auto start = painted ? saved->second : vehicle_paint::Scheme{paint_color(paint_primary_),
+                paint_color(paint_secondary_), paint_secondary_enabled_};
+            set_paint(favorite_primary_, rgb_dword(start.primary));
+            set_paint(favorite_secondary_, rgb_dword(start.secondary));
+            favorite_secondary_enabled_ = start.paint_secondary;
+        }
+        const auto scheme = [this] {
+            return vehicle_paint::Scheme{paint_color(favorite_primary_), paint_color(favorite_secondary_),
+                favorite_secondary_enabled_};
+        };
+        const auto before = scheme();
+        const bool toggled = ImGui::Checkbox(text(Text::FavoriteVehicleColorOn), &painted);
+        // Not on the menu's first row: there, A would remove the favorite.
+        ImGui::SetItemDefaultFocus();
+        ImGui::PushItemWidth(240.0f * dpi_scale_);
+        draw_paint_colors(favorite_primary_, favorite_secondary_, favorite_secondary_enabled_);
+        ImGui::PopItemWidth();
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 26.0f);
+        ImGui::TextDisabled("%s", text(Text::FavoriteVehicleColorHelp));
+        ImGui::PopTextWrapPos();
+        const bool edited = !(scheme() == before);
+        if (edited || (toggled && painted)) {
+            if (!is_vehicle_favorite(model)) toggle_vehicle_favorite(model);
+            favorite_paints_[model] = scheme();
+            favorite_paints_dirty_ = true;
+        } else if (toggled) {
+            favorite_paints_.erase(model);
+            favorite_paints_dirty_ = true;
+        }
+    }
+
     // Favorites tab: one button per favorite vehicle, wrapped to the page width. Spawns with the
     // Vehicle tab's distance, enter and unlocked settings.
     void draw_favorite_vehicles() {
@@ -2435,18 +2506,30 @@ private:
         for (std::size_t i = 0; i < rows.size(); ++i) {
             const auto& row = rows[i];
             const auto name = vehicle_name(row.model, row.preset);
-            const float width = ImGui::CalcTextSize(name.c_str()).x + style.FramePadding.x * 2.0f;
+            const auto paint = favorite_paints_.find(row.model);
+            const bool painted = paint != favorite_paints_.end();
+            const float swatch = ImGui::GetFontSize() * 0.8f;
+            const float width = ImGui::CalcTextSize(name.c_str()).x + style.FramePadding.x * 2.0f +
+                (painted ? swatch + style.ItemInnerSpacing.x : 0.0f);
             if (i > 0 && ImGui::GetItemRectMax().x + style.ItemSpacing.x + width <= right) ImGui::SameLine();
             ImGui::PushID(reinterpret_cast<const void*>(static_cast<std::uintptr_t>(row.model)));
             ImGui::BeginDisabled(!can_spawn);
-            if (ImGui::Button(name.c_str())) spawn_vehicle_model(row.model);
+            ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, ImVec2(0.0f, 0.5f));
+            if (ImGui::Button(name.c_str(), ImVec2(width, 0.0f))) spawn_vehicle_model(row.model);
+            ImGui::PopStyleVar();
+            if (painted) {
+                const auto min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
+                draw_paint_swatch(paint->second, ImVec2(max.x - style.FramePadding.x - swatch,
+                    (min.y + max.y - swatch) * 0.5f), swatch);
+            }
             ImGui::EndDisabled();
             if (pad_favorite_pressed()) toggle_vehicle_favorite(row.model);
+            if (pad_menu_pressed(Text::PadHintColors)) ImGui::OpenPopup("##favorite_vehicle_menu");
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled))
                 ImGui::SetTooltip("%s\n%s", row.preset ? vehicle_spawn::preset_internal_name(row.preset) : name.c_str(),
                     text(Text::FavoriteVehicleTooltip));
             if (ImGui::BeginPopupContextItem("##favorite_vehicle_menu")) {
-                if (ImGui::MenuItem(text(Text::FavoriteRemove))) toggle_vehicle_favorite(row.model);
+                draw_favorite_vehicle_menu(row.model);
                 ImGui::EndPopup();
             }
             ImGui::PopID();
@@ -2477,7 +2560,9 @@ private:
     }
 
     void spawn_vehicle_model(std::uint64_t model) {
-        if (!vehicle_spawn::spawn_model(model, spawn_distance_, spawn_enter_vehicle_, spawn_unlocked_)) return;
+        std::optional<vehicle_paint::Scheme> paint;
+        if (const auto found = favorite_paints_.find(model); found != favorite_paints_.end()) paint = found->second;
+        if (!vehicle_spawn::spawn_model(model, spawn_distance_, spawn_enter_vehicle_, spawn_unlocked_, paint)) return;
         if (!model) return;
         recent_vehicles_.erase(std::remove(recent_vehicles_.begin(), recent_vehicles_.end(), model),
             recent_vehicles_.end());
@@ -2494,24 +2579,39 @@ private:
         const auto found = std::find(vehicle_favorites_.begin(), vehicle_favorites_.end(), model);
         const bool add = found == vehicle_favorites_.end();
         if (add) vehicle_favorites_.push_back(model);
-        else vehicle_favorites_.erase(found);
+        else {
+            vehicle_favorites_.erase(found);
+            if (favorite_paints_.erase(model)) favorite_paints_dirty_ = true;
+        }
         save_model_list(L"VehicleFavorites", vehicle_favorites_);
         gta6master_log::write(std::string(add ? "Vehicle favorite added: " : "Vehicle favorite removed: ") +
             vehicle_name(model, vehicle_spawn::find_preset(model)));
     }
 
-    // REG_SZ of comma-separated hex model keys.
-    static std::vector<std::uint64_t> load_model_list(const wchar_t* name, std::size_t limit) {
-        std::vector<std::uint64_t> models;
+    static std::wstring load_string(const wchar_t* name) {
         DWORD size{};
         if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", name, RRF_RT_REG_SZ, nullptr, nullptr,
                 &size) != ERROR_SUCCESS || size <= sizeof(wchar_t))
-            return models;
+            return {};
         std::wstring stored(size / sizeof(wchar_t), L'\0');
         if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", name, RRF_RT_REG_SZ, nullptr,
                 stored.data(), &size) != ERROR_SUCCESS)
-            return models;
+            return {};
         stored.resize(wcsnlen(stored.c_str(), stored.size()));
+        return stored;
+    }
+
+    static void save_string(const wchar_t* name, const std::wstring& data) {
+        const auto bytes = static_cast<DWORD>((data.size() + 1) * sizeof(wchar_t));
+        if (RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\gta6master", name, REG_SZ, data.c_str(), bytes) !=
+                ERROR_SUCCESS)
+            gta6master_log::write("Could not save preference " + utf8(name) + ".");
+    }
+
+    // REG_SZ of comma-separated hex model keys.
+    static std::vector<std::uint64_t> load_model_list(const wchar_t* name, std::size_t limit) {
+        std::vector<std::uint64_t> models;
+        const auto stored = load_string(name);
         std::size_t start = 0;
         while (start < stored.size() && models.size() < limit) {
             const auto end = std::min(stored.find(L',', start), stored.size());
@@ -2534,14 +2634,53 @@ private:
             if (!data.empty()) data += L',';
             data += key;
         }
-        const auto bytes = static_cast<DWORD>((data.size() + 1) * sizeof(wchar_t));
-        if (RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\gta6master", name, REG_SZ, data.c_str(), bytes) !=
-                ERROR_SUCCESS)
-            gta6master_log::write("Could not save preference " + utf8(name) + ".");
+        save_string(name, data);
+    }
+
+    // REG_SZ of comma-separated "0xMODEL=RRGGBB" or "0xMODEL=RRGGBB/RRGGBB" (with a secondary
+    // colour). Kept apart from VehicleFavorites so older versions still read that list.
+    void load_favorite_paints() {
+        favorite_paints_.clear();
+        const auto stored = load_string(L"VehicleFavoriteColors");
+        std::size_t start = 0;
+        while (start < stored.size()) {
+            const auto end = std::min(stored.find(L',', start), stored.size());
+            const auto item = stored.substr(start, end - start);
+            start = end + 1;
+            wchar_t* at{};
+            const auto model = std::wcstoull(item.c_str(), &at, 16);
+            if (!is_vehicle_favorite(model) || *at != L'=') continue;
+            const auto primary = std::wcstoul(at + 1, &at, 16);
+            const bool two = *at == L'/';
+            const auto secondary = two ? std::wcstoul(at + 1, &at, 16) : 0ul;
+            if (*at != L'\0' || primary > 0xFFFFFF || secondary > 0xFFFFFF) continue;
+            favorite_paints_[model] = {rgb_color(primary), rgb_color(secondary), two};
+        }
+    }
+
+    void save_favorite_paints() {
+        favorite_paints_dirty_ = false;
+        std::wstring data;
+        for (const auto model : vehicle_favorites_) {
+            const auto found = favorite_paints_.find(model);
+            if (found == favorite_paints_.end()) continue;
+            wchar_t entry[48];
+            std::swprintf(entry, std::size(entry), L"0x%016llX=%06lX", static_cast<unsigned long long>(model),
+                rgb_dword(found->second.primary));
+            if (!data.empty()) data += L',';
+            data += entry;
+            if (found->second.paint_secondary) {
+                std::swprintf(entry, std::size(entry), L"/%06lX", rgb_dword(found->second.secondary));
+                data += entry;
+            }
+        }
+        save_string(L"VehicleFavoriteColors", data);
+        gta6master_log::write("Favorite vehicle colours saved (" + std::to_string(favorite_paints_.size()) + ").");
     }
 
     void load_vehicle_lists() {
         vehicle_favorites_ = load_model_list(L"VehicleFavorites", 512);
+        load_favorite_paints();
         recent_vehicles_ = load_model_list(L"RecentVehicles", recent_vehicle_limit);
         spawn_view_ = vehicle_favorites_.empty() ? spawn_view_all : spawn_view_favorites;
     }
@@ -2550,10 +2689,14 @@ private:
         const auto byte = [](float v) { return static_cast<std::uint8_t>(std::lround(std::clamp(v, 0.0f, 1.0f) * 255.0f)); };
         return {byte(rgb[0]), byte(rgb[1]), byte(rgb[2])};
     }
-    static DWORD paint_dword(const float (&rgb)[3]) {
-        const auto c = paint_color(rgb);
+    static DWORD rgb_dword(vehicle_paint::Color c) {
         return (DWORD{c.r} << 16) | (DWORD{c.g} << 8) | c.b;
     }
+    static vehicle_paint::Color rgb_color(DWORD value) {
+        return {static_cast<std::uint8_t>(value >> 16), static_cast<std::uint8_t>(value >> 8),
+            static_cast<std::uint8_t>(value)};
+    }
+    static DWORD paint_dword(const float (&rgb)[3]) { return rgb_dword(paint_color(rgb)); }
     static void set_paint(float (&rgb)[3], DWORD value) {
         rgb[0] = static_cast<float>((value >> 16) & 0xFF) / 255.0f;
         rgb[1] = static_cast<float>((value >> 8) & 0xFF) / 255.0f;
@@ -2589,7 +2732,9 @@ private:
         sync_spawn_paint();
     }
 
-    void draw_vehicle_paint() {
+    // The colour fields and preset swatches of the Paint section and of a favorite vehicle's menu.
+    // Returns true when a change is finished (a dragged colour only once it is let go).
+    bool draw_paint_colors(float (&primary)[3], float (&secondary)[3], bool& secondary_enabled) {
         const auto text = [this](Text key) { return i18n::utf8(language_, key); };
         struct Preset {
             Text name;
@@ -2602,14 +2747,15 @@ private:
             {Text::PaintPresetPink, 0xE65AA0}, {Text::PaintPresetWhite, 0xF0F0F0}, {Text::PaintPresetSilver, 0x9BA0A5},
             {Text::PaintPresetBlack, 0x0C0C0E},
         };
+        bool changed = false;
         const ImGuiColorEditFlags edit_flags = ImGuiColorEditFlags_DisplayRGB | ImGuiColorEditFlags_InputRGB;
-        ImGui::ColorEdit3(text(Text::PaintPrimary), paint_primary_, edit_flags);
-        if (ImGui::IsItemDeactivatedAfterEdit()) save_paint_preferences();
-        ImGui::BeginDisabled(!paint_secondary_enabled_);
-        ImGui::ColorEdit3(text(Text::PaintSecondary), paint_secondary_, edit_flags);
-        if (ImGui::IsItemDeactivatedAfterEdit()) save_paint_preferences();
+        ImGui::ColorEdit3(text(Text::PaintPrimary), primary, edit_flags);
+        if (ImGui::IsItemDeactivatedAfterEdit()) changed = true;
+        ImGui::BeginDisabled(!secondary_enabled);
+        ImGui::ColorEdit3(text(Text::PaintSecondary), secondary, edit_flags);
+        if (ImGui::IsItemDeactivatedAfterEdit()) changed = true;
         ImGui::EndDisabled();
-        if (ImGui::Checkbox(text(Text::PaintSecondaryEnabled), &paint_secondary_enabled_)) save_paint_preferences();
+        if (ImGui::Checkbox(text(Text::PaintSecondaryEnabled), &secondary_enabled)) changed = true;
 
         const float swatch = ImGui::GetFrameHeight();
         const float right_edge = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
@@ -2619,13 +2765,13 @@ private:
             set_paint(rgb, presets[i].rgb);
             if (ImGui::ColorButton("##paint_preset", ImVec4(rgb[0], rgb[1], rgb[2], 1.0f),
                     ImGuiColorEditFlags_NoTooltip, ImVec2(swatch, swatch))) {
-                std::copy(std::begin(rgb), std::end(rgb), paint_primary_);
-                save_paint_preferences();
+                std::copy(std::begin(rgb), std::end(rgb), primary);
+                changed = true;
             }
-            if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) {
-                std::copy(std::begin(rgb), std::end(rgb), paint_secondary_);
-                paint_secondary_enabled_ = true;
-                save_paint_preferences();
+            if (ImGui::IsItemClicked(ImGuiMouseButton_Right) || pad_menu_pressed(Text::PaintSecondary)) {
+                std::copy(std::begin(rgb), std::end(rgb), secondary);
+                secondary_enabled = true;
+                changed = true;
             }
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("%s (#%06lX)\n%s", text(presets[i].name), static_cast<unsigned long>(presets[i].rgb),
@@ -2634,6 +2780,12 @@ private:
             const float next = ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x + swatch;
             if (i + 1 < std::size(presets) && next < right_edge) ImGui::SameLine();
         }
+        return changed;
+    }
+
+    void draw_vehicle_paint() {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        if (draw_paint_colors(paint_primary_, paint_secondary_, paint_secondary_enabled_)) save_paint_preferences();
 
         const bool available = vehicle_paint::available();
         ImGui::BeginDisabled(!available || game_features::queue_busy());
@@ -2702,13 +2854,24 @@ private:
         if (!search_indexing_) {
             const float row_height = ImGui::GetFrameHeight();
             const float pane_height = (row_height + ImGui::GetStyle().ItemSpacing.y) * 13.0f;
-            ImGui::BeginChild("##spawn_categories", ImVec2(190.0f * dpi_scale_, pane_height), ImGuiChildFlags_Borders);
+            // Flattened: the D-pad moves on to the rest of the page. Right on a category opens it
+            // and enters the vehicle list, Left on a vehicle goes back to the open category.
+            bool enter_models = false;
+            constexpr ImGuiChildFlags pane_flags = ImGuiChildFlags_Borders | ImGuiChildFlags_NavFlattened;
+            ImGui::BeginChild("##spawn_categories", ImVec2(190.0f * dpi_scale_, pane_height), pane_flags);
             const auto category_row = [&](int view, const char* name, bool always_enabled) {
                 const auto count = view_count(view);
                 char label[192];
                 std::snprintf(label, sizeof(label), "%s (%u)###spawn_view_%d", name, count, view);
                 ImGui::BeginDisabled(!always_enabled && !count && spawn_view_ != view);
                 if (ImGui::Selectable(label, spawn_view_ == view)) spawn_view_ = view;
+                if (focus_spawn_category_ && spawn_view_ == view) {
+                    menu_search::focus_last_item();
+                    focus_spawn_category_ = false;
+                } else if ((always_enabled || count) && menu_search::take_nav_move(ImGuiDir_Right)) {
+                    spawn_view_ = view;
+                    enter_models = true;
+                }
                 ImGui::EndDisabled();
             };
             category_row(spawn_view_favorites, text(Text::SpawnFavoritesCategory), true);
@@ -2733,7 +2896,7 @@ private:
                         vehicle_spawn::preset_matches(i, spawn_search_))
                         rows.push_back({vehicle_spawn::preset_model(i), i});
             }
-            ImGui::BeginChild("##spawn_models", ImVec2(0.0f, pane_height), ImGuiChildFlags_Borders);
+            ImGui::BeginChild("##spawn_models", ImVec2(0.0f, pane_height), pane_flags);
             if (rows.empty()) {
                 ImGui::PushTextWrapPos(0.0f);
                 ImGui::TextDisabled("%s", text(spawn_search_[0] ? Text::SpawnNoMatches :
@@ -2746,6 +2909,13 @@ private:
             ImGui::PushStyleVar(ImGuiStyleVar_SelectableTextAlign, ImVec2(0.0f, 0.5f));
             ImGuiListClipper clipper;
             clipper.Begin(static_cast<int>(rows.size()), row_height + style.ItemSpacing.y);
+            int enter_row = -1;
+            if (enter_models && !rows.empty()) {
+                const auto selected = std::find_if(rows.begin(), rows.end(),
+                    [this](const SpawnRow& row) { return row.model == spawn_model_; });
+                enter_row = selected == rows.end() ? 0 : static_cast<int>(selected - rows.begin());
+                clipper.IncludeItemByIndex(enter_row);
+            }
             while (clipper.Step()) {
                 for (int r = clipper.DisplayStart; r < clipper.DisplayEnd; ++r) {
                     const auto& row = rows[static_cast<std::size_t>(r)];
@@ -2761,19 +2931,35 @@ private:
                         spawn_model_ = row.model;
                         if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) spawn_vehicle_model(row.model);
                     }
+                    if (r == enter_row) menu_search::focus_last_item();
+                    else if (menu_search::take_nav_move(ImGuiDir_Left)) focus_spawn_category_ = true;
                     if (pad_favorite_pressed()) toggle_vehicle_favorite(row.model);
+                    if (pad_menu_pressed(Text::PadHintColors)) ImGui::OpenPopup("##favorite_vehicle_menu");
                     if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
                         ImGui::SetTooltip("%s\n%s", row.preset ? vehicle_spawn::preset_internal_name(row.preset) :
                             name.c_str(), text(Text::SpawnDoubleClickTooltip));
+                    const auto paint = favorite_paints_.find(row.model);
+                    const bool painted = paint != favorite_paints_.end();
+                    const float swatch = ImGui::GetFontSize() * 0.8f;
+                    if (painted) {
+                        const auto min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
+                        draw_paint_swatch(paint->second, ImVec2(min.x + ImGui::CalcTextSize(name.c_str()).x +
+                            style.ItemSpacing.x * 2.0f, (min.y + max.y - swatch) * 0.5f), swatch);
+                    }
                     if (show_category && row.preset) {
                         const char* category = text(vehicle_spawn::category_name(vehicle_spawn::preset_category(row.preset)));
                         const auto min = ImGui::GetItemRectMin();
                         const auto category_size = ImGui::CalcTextSize(category);
-                        const float name_end = min.x + ImGui::CalcTextSize(name.c_str()).x + style.ItemSpacing.x * 2.0f;
+                        const float name_end = min.x + ImGui::CalcTextSize(name.c_str()).x + style.ItemSpacing.x * 2.0f +
+                            (painted ? swatch + style.ItemSpacing.x : 0.0f);
                         const float x = right - category_size.x - style.FramePadding.x;
                         if (x > name_end)
                             ImGui::GetWindowDrawList()->AddText(ImVec2(x, min.y + (row_height - category_size.y) * 0.5f),
                                 ImGui::GetColorU32(ImGuiCol_TextDisabled), category);
+                    }
+                    if (ImGui::BeginPopupContextItem("##favorite_vehicle_menu")) {
+                        draw_favorite_vehicle_menu(row.model);
+                        ImGui::EndPopup();
                     }
                     ImGui::PopID();
                 }
@@ -2796,6 +2982,18 @@ private:
             if (ImGui::Button(text(favorite ? Text::SpawnFavoriteRemoveSelected : Text::SpawnFavoriteAddSelected)))
                 toggle_vehicle_favorite(spawn_model_);
             ImGui::SameLine();
+            // The same colours as the list's right-click menu, within reach of a controller.
+            if (ImGui::Button(text(Text::FavoriteVehicleColor))) ImGui::OpenPopup("##favorite_color");
+            if (ImGui::BeginPopup("##favorite_color")) {
+                draw_favorite_color(spawn_model_);
+                ImGui::EndPopup();
+            }
+            // Four buttons do not fit one line in every language.
+            const auto& style = ImGui::GetStyle();
+            const float copy_width = ImGui::CalcTextSize(text(Text::SpawnCopyCurrent), nullptr, true).x +
+                style.FramePadding.x * 2.0f;
+            const float right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+            if (ImGui::GetItemRectMax().x + style.ItemSpacing.x + copy_width <= right) ImGui::SameLine();
         }
         if (ImGui::Button(text(Text::SpawnCopyCurrent))) spawn_vehicle_model(0);
         ImGui::BeginDisabled(!vehicle_spawn::seat_available());
@@ -3265,6 +3463,7 @@ private:
             {Text::ControllerBack, "B", ps("\xE2\x97\x8B", Text::ControllerCircle)},        // ○
             {Text::ControllerSwitchTabs, "LB / RB", "L1 / R1"},
             {Text::ControllerFavorite, "Y", ps("\xE2\x96\xB3", Text::ControllerTriangle)},  // △
+            {Text::ControllerVehicleColors, "X", ps("\xE2\x96\xA1", Text::ControllerSquare)},  // □
             {Text::ControllerAdjust, dpad_left_right, dpad_left_right},
         };
         constexpr ImGuiTableFlags flags = ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingFixedFit |
@@ -3303,13 +3502,14 @@ private:
 
         struct Hint {
             std::vector<const char*> chips;
-            const char* label;
+            std::string label;
         };
         std::vector<Hint> hints;
         if (pad_hints_ && controller_shortcut_ && controller_.connected()) {
             if (menu_search::focused_item_inputable() && !text_field_focused_)
                 hints.push_back({{"\xE2\x86\x90 \xE2\x86\x92"}, text(Text::PadHintAdjust)});  // ← →
             if (pad_favorite_focused) hints.push_back({{"Y \xE2\x96\xB3"}, text(Text::PadHintFavorite)});  // △
+            if (pad_menu_hint) hints.push_back({{"X \xE2\x96\xA1"}, visible_label(text(*pad_menu_hint))});  // □
             hints.push_back({{"A \xC3\x97"}, text(Text::ControllerSelect)});                       // ×
             hints.push_back({{"B \xE2\x97\x8B"}, text(Text::PadHintBack)});                       // ○
             hints.push_back({{"LB/L1", "RB/R1"}, text(Text::PadHintTabs)});
@@ -3322,17 +3522,25 @@ private:
         const float label_gap = 5.0f * dpi_scale_;
         const float hint_gap = 14.0f * dpi_scale_;
         const auto chip_width = [&](const char* chip) { return ImGui::CalcTextSize(chip).x + pad_x * 2.0f; };
-        float hints_width = 0.0f;
-        for (const auto& hint : hints) {
-            if (hints_width > 0.0f) hints_width += hint_gap;
-            for (const auto* chip : hint.chips) hints_width += chip_width(chip) + chip_gap;
-            hints_width += label_gap - chip_gap + ImGui::CalcTextSize(hint.label).x;
+        const auto measure_hints = [&] {
+            float width = 0.0f;
+            for (const auto& hint : hints) {
+                if (width > 0.0f) width += hint_gap;
+                for (const auto* chip : hint.chips) width += chip_width(chip) + chip_gap;
+                width += label_gap - chip_gap + ImGui::CalcTextSize(hint.label.c_str()).x;
+            }
+            return width;
+        };
+        // Too narrow: the status comes first, and the general hints go before the item's own.
+        const float available = ImGui::GetContentRegionAvail().x;
+        float hints_width = measure_hints();
+        while (!hints.empty() && hints_width > available * 0.7f) {
+            hints.pop_back();
+            hints_width = measure_hints();
         }
         const float small_height = ImGui::GetFontSize();
         ImGui::PopFont();
 
-        const float available = ImGui::GetContentRegionAvail().x;
-        if (hints_width > available * 0.7f) hints.clear();  // Too narrow: the status comes first.
         const ImVec2 line = ImGui::GetCursorScreenPos();
         const float line_height = ImGui::GetTextLineHeight();
         if (hints.empty()) {
@@ -3361,8 +3569,8 @@ private:
                 x += width + chip_gap;
             }
             x += label_gap - chip_gap;
-            draw->AddText(ImVec2(x, top + pad_y), label_text, hint.label);
-            x += ImGui::CalcTextSize(hint.label).x + hint_gap;
+            draw->AddText(ImVec2(x, top + pad_y), label_text, hint.label.c_str());
+            x += ImGui::CalcTextSize(hint.label.c_str()).x + hint_gap;
         }
         ImGui::PopFont();
     }
@@ -3649,7 +3857,11 @@ private:
         // The pad drives the menu only while it has focus: the game gets the pad otherwise.
         controller_.feed_imgui(ImGui::GetIO(), controller_shortcut_ && GetForegroundWindow() == window_);
         ImGui::NewFrame();
+        // X belongs to pad_menu_pressed: without an owner, ImGui would also move the focus to the
+        // title bar on a tap and move the window with the stick while it is held.
+        ImGui::SetKeyOwner(ImGuiKey_GamepadFaceLeft, ImHashStr("##pad_menu_button"));
         pad_favorite_focused = false;
+        pad_menu_hint.reset();
         text_field_focused_ = false;
         if (overlay_active_) {
             ImGui::SetNextWindowPos(ImVec2(0, 0));
@@ -3755,12 +3967,15 @@ private:
             select_tab_ = MenuTab::Count;
             lua_scripts::draw_registered_tabs();
             step_tab(pad_tab_step_);
+            menu_search::scroll_top_on_tab_change();
             ImGui::EndTabBar();
         }
         ImGui::EndChild();
         ImGui::Separator();
         ImGui::BeginChild("MenuStatus", ImVec2(0.0f, footer_height), ImGuiChildFlags_Borders);
         draw_status_line();
+        // Once the mouse lets go: a dragged colour changes every frame.
+        if (favorite_paints_dirty_ && !ImGui::IsAnyItemActive()) save_favorite_paints();
         ImGui::EndChild();
         draw_hotkey_capture();
         ImGui::End();
@@ -3868,9 +4083,15 @@ private:
     static constexpr int spawn_view_all = -1; // 0 and up: vehicle_spawn categories.
     static constexpr std::size_t recent_vehicle_limit = 12;
     int spawn_view_{spawn_view_all};
+    bool focus_spawn_category_{};  // Controller: Left in the vehicle list, applied on the next frame.
     std::uint64_t spawn_model_{}; // 0: nothing selected.
     std::vector<std::uint64_t> vehicle_favorites_;
     std::vector<std::uint64_t> recent_vehicles_;
+    std::unordered_map<std::uint64_t, vehicle_paint::Scheme> favorite_paints_; // Favorites with their own colours.
+    bool favorite_paints_dirty_{};
+    float favorite_primary_[3]{}; // Being edited in the open colour popup.
+    float favorite_secondary_[3]{};
+    bool favorite_secondary_enabled_{};
     bool search_indexing_{};
     float paint_primary_[3]{0.78f, 0.08f, 0.08f};
     float paint_secondary_[3]{0.05f, 0.05f, 0.055f};

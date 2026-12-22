@@ -381,8 +381,13 @@ void set_spawn_paint(bool enabled, Color primary, Color secondary, bool paint_se
     spawn_enabled.store(enabled, std::memory_order_release);
 }
 
-void vehicle_spawned(Entity vehicle) {
-    if (!spawn_enabled.load(std::memory_order_acquire) || !available() || !vehicle.IsValid()) return;
+void vehicle_spawned(Entity vehicle, const std::optional<Scheme>& scheme) {
+    if (!available() || !vehicle.IsValid()) return;
+    if (scheme) {
+        start_job(vehicle, scheme->primary, scheme->secondary, scheme->paint_secondary, true);
+        return;
+    }
+    if (!spawn_enabled.load(std::memory_order_acquire)) return;
     start_job(vehicle, unpack(spawn_primary_rgb.load(std::memory_order_relaxed)),
         unpack(spawn_secondary_rgb.load(std::memory_order_relaxed)), spawn_secondary.load(std::memory_order_relaxed),
         true);
