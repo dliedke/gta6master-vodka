@@ -37,7 +37,9 @@ The agent's equivalent of a publish script, also usable by hand:
 - Publishing refuses to run unless the tree is clean, on `main`, and `HEAD` is `origin/main`, and
   the tag is new. It installs into a fresh `build\release` (the loader running from
   `build\install` locks its exe), checks the ZIP against the CI package list and that
-  `gta6master.exe` contains the tag, then runs `gh release create --target <full SHA>`.
+  `gta6master.exe` contains the tag, signs the ZIP (`tools/sign-package.ps1`, with a key that only
+  exists in your Windows profile), then runs `gh release create --target <full SHA>` with the ZIP
+  and its `.sig`.
 - `-NotesFile` holds only the "What's new" bullets, each starting with a **bold** summary (the
   loader's update prompt shows those). The rest of the notes (intro, Install, Changes from
   upstream) is copied from the latest release.

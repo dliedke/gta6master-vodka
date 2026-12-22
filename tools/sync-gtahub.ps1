@@ -8,6 +8,9 @@
 # and never deletes anything. The login is the one Git Credential Manager keeps for the host (the
 # first "git push gtahub" asks for it); it is only sent to that host and never printed.
 #
+# The loader installs a package it found through the mirror only with its signature (the .sig asset,
+# made by release.ps1), so that is checked too.
+#
 # Works in Windows PowerShell 5.1 and PowerShell 7. Keep this file ASCII.
 
 param(
@@ -71,6 +74,7 @@ if (-not $target) {
     Write-Host "Created release $($release.tagName)."
 }
 
+$packageName = 'gta6master-vodka-x64.zip'
 $work = Join-Path ([IO.Path]::GetTempPath()) ("gtahub-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $work | Out-Null
 try {
@@ -92,6 +96,11 @@ try {
             -Uri "https://$HostName/$Repo/releases/download/$($release.tagName)/$($asset.name)"
         if ((Get-FileHash $check -Algorithm SHA256).Hash -ne $hash) { throw "$($asset.name) differs on $HostName." }
         Write-Host "$($asset.name): the same on both (SHA-256 $hash)."
+    }
+    if (Test-Path (Join-Path $work "$packageName.sig")) {
+        & (Join-Path $PSScriptRoot 'sign-package.ps1') -Verify -Tag $release.tagName -Package (Join-Path $work $packageName)
+    } else {
+        Write-Warning "$($release.tagName) has no $packageName.sig: the loader will not install it from $HostName."
     }
 } finally { Remove-Item -Recurse -Force $work }
 Write-Host "https://$HostName/$Repo/releases/tag/$($release.tagName)"

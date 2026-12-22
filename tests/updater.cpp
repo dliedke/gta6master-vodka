@@ -1,5 +1,5 @@
 // Offline checks for the loader self-update: tag ordering, release JSON parsing, release-note
-// highlights, and installing a package over a folder (including rollback when a file cannot be
+// highlights, release signatures, and installing a package over a folder (including rollback when a file cannot be
 // replaced).
 #include "updater.hpp"
 
@@ -146,6 +146,33 @@ void release_notes() {
     expect(emoji.size() == 1 && emoji[0] == L"Robot \U0001F916", "UTF-8 outside the BMP survives");
 }
 
+// Made with tools/sign-package.ps1 -Tag 2000-01-01 from a file with the line "gta6master-vodka
+// signature test". A new release key needs a new vector.
+void signatures() {
+    using updater::signature_valid;
+    const std::string hash = "1728b8a5166acd3486950ed775c5d25f48fe4673c1d4c64a1a75dc3f18ed451f";
+    const std::string signature =
+        "e8a2b31ec7c83f23375de67b861d7ca4519377134d7822abd72f5a4f5b480e4d"
+        "a301a19ced29e70f57dc4b4c6222d58fd06614752ebc2701876e98c8b58ce8b4";
+    expect(signature_valid(L"2000-01-01", hash, signature), "a signed package is accepted");
+    expect(signature_valid(L"2000-01-01", hash, signature + "\r\n"), "a line end after the signature is ignored");
+    expect(!signature_valid(L"2000-01-02", hash, signature), "a signature does not count for another tag");
+    expect(!signature_valid(L"2000-01-01\n", hash, signature), "a tag with trailing text is rejected");
+    std::string other = hash;
+    other[0] = '2';
+    expect(!signature_valid(L"2000-01-01", other, signature), "a signature does not count for another package");
+    for (const std::size_t at : {std::size_t{0}, std::size_t{127}}) {
+        other = signature;
+        other[at] = other[at] == '1' ? '2' : '1';
+        expect(!signature_valid(L"2000-01-01", hash, other), "a changed signature is rejected");
+    }
+    expect(!signature_valid(L"2000-01-01", hash, ""), "an empty signature is rejected");
+    expect(!signature_valid(L"2000-01-01", hash, std::string(128, '0')), "a signature of zeros is rejected");
+    expect(!signature_valid(L"2000-01-01", hash, signature.substr(2)), "a short signature is rejected");
+    expect(!signature_valid(L"2000-01-01", hash, signature + "00"), "a long signature is rejected");
+    expect(!signature_valid(L"2000-01-01", hash, "<html>" + signature.substr(6)), "a signature must be hex");
+}
+
 void installs(const fs::path& root) {
     const fs::path target = root / L"install";
     const fs::path package = root / L"package";
@@ -189,6 +216,7 @@ int main() {
     tags();
     releases();
     release_notes();
+    signatures();
     wchar_t temp[MAX_PATH + 1]{};
     GetTempPathW(MAX_PATH + 1, temp);
     const fs::path root = fs::path(temp) / (L"gta6master-updater-test-" + std::to_wstring(GetCurrentProcessId()));

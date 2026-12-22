@@ -23,6 +23,13 @@ constexpr wchar_t mirror_release_url[] =
 // Only packages attached to this repository's releases, or to the mirror's, are accepted.
 constexpr std::wstring_view download_prefix = L"https://github.com/dliedke/gta6master-vodka/releases/download/";
 constexpr std::wstring_view mirror_prefix = L"https://git.gtahub.st/dliedke/gta6master-vodka/releases/download/";
+// Public half (X, Y) of the ECDSA P-256 key that signs the releases; tools/sign-package.ps1 has the
+// private one and reads this. A package that only the mirror vouches for must carry its signature.
+constexpr char release_public_key[] =
+    "625ad67592e1b723e9232703b4b8352c924c96b6c92b99f4dc7031279a65cb75"
+    "f735030c363f6e5dacb95efff3c591aab0766e285b4ba74d34db733ae19b4dc3";
+constexpr wchar_t signature_extension[] = L".sig";
+constexpr std::size_t max_signature_bytes = 1024;
 constexpr std::size_t max_metadata_bytes = 4u << 20;
 constexpr std::uint64_t max_package_bytes = 64u << 20;
 // Backups are named "<file>.gta6update-<n>.old"; remove_leftovers only touches that pattern.
@@ -251,15 +258,21 @@ std::optional<std::string> http_get(const std::wstring& url, std::uint64_t max_b
     return body;
 }
 
-std::optional<std::string> sha256_hex(std::string_view data) {
+using Digest = std::array<unsigned char, 32>;
+
+std::optional<Digest> sha256(std::string_view data) {
     BCRYPT_ALG_HANDLE algorithm{};
     if (!BCRYPT_SUCCESS(BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0))) return std::nullopt;
-    std::array<unsigned char, 32> digest{};
+    Digest digest{};
     const NTSTATUS status = BCryptHash(algorithm, nullptr, 0,
         reinterpret_cast<PUCHAR>(const_cast<char*>(data.data())), static_cast<ULONG>(data.size()),
         digest.data(), static_cast<ULONG>(digest.size()));
     BCryptCloseAlgorithmProvider(algorithm, 0);
     if (!BCRYPT_SUCCESS(status)) return std::nullopt;
+    return digest;
+}
+
+std::string to_hex(const Digest& digest) {
     std::string hex;
     constexpr char digits[] = "0123456789abcdef";
     for (const unsigned char byte : digest) {
@@ -267,6 +280,18 @@ std::optional<std::string> sha256_hex(std::string_view data) {
         hex += digits[byte & 15];
     }
     return hex;
+}
+
+// Exactly 128 hex digits: two 32-byte numbers, a public key (X, Y) or a signature (r, s).
+std::optional<std::array<unsigned char, 64>> read_hex64(std::string_view hex) {
+    std::array<unsigned char, 64> bytes{};
+    if (hex.size() != bytes.size() * 2) return std::nullopt;
+    for (std::size_t i = 0; i < bytes.size(); ++i) {
+        const char* const first = hex.data() + i * 2;
+        const auto [ptr, ec] = std::from_chars(first, first + 2, bytes[i], 16);
+        if (ec != std::errc{} || ptr != first + 2) return std::nullopt;
+    }
+    return bytes;
 }
 
 // Extracts with .NET's ZipFile through Windows PowerShell. Windows' tar.exe cannot decode the UTF-8
@@ -337,6 +362,40 @@ bool is_newer(std::wstring_view candidate, std::wstring_view installed) noexcept
 std::wstring mirror_url(std::wstring_view github_url) {
     if (!github_url.starts_with(download_prefix)) return {};
     return std::wstring(mirror_prefix) + std::wstring(github_url.substr(download_prefix.size()));
+}
+
+bool signature_valid(std::wstring_view tag, std::string_view sha256_hex, std::string_view signature) {
+    if (!parse_tag(tag)) return false; // Also keeps the tag to digits, '-' and '.'.
+    while (!signature.empty() && (signature.back() == '\n' || signature.back() == '\r')) signature.remove_suffix(1);
+    auto signed_bytes = read_hex64(signature);
+    const auto point = read_hex64(release_public_key);
+    // The same text as in tools/sign-package.ps1.
+    std::string message = "gta6master-vodka release\n";
+    for (const wchar_t c : tag) message += static_cast<char>(c);
+    message += '\n';
+    message += sha256_hex;
+    message += '\n';
+    auto digest = sha256(message);
+    if (!signed_bytes || !point || !digest) return false;
+
+    struct {
+        BCRYPT_ECCKEY_BLOB header{BCRYPT_ECDSA_PUBLIC_P256_MAGIC, 32};
+        std::array<unsigned char, 64> point{};
+    } blob;
+    static_assert(sizeof(blob) == sizeof(BCRYPT_ECCKEY_BLOB) + 64);
+    blob.point = *point;
+    BCRYPT_ALG_HANDLE algorithm{};
+    if (!BCRYPT_SUCCESS(BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_ECDSA_P256_ALGORITHM, nullptr, 0))) return false;
+    BCRYPT_KEY_HANDLE key{};
+    bool valid = false;
+    if (BCRYPT_SUCCESS(BCryptImportKeyPair(algorithm, nullptr, BCRYPT_ECCPUBLIC_BLOB, &key,
+            reinterpret_cast<PUCHAR>(&blob), sizeof(blob), 0))) {
+        valid = BCryptVerifySignature(key, nullptr, digest->data(), static_cast<ULONG>(digest->size()),
+            signed_bytes->data(), static_cast<ULONG>(signed_bytes->size()), 0) == 0;
+        BCryptDestroyKey(key);
+    }
+    BCryptCloseAlgorithmProvider(algorithm, 0);
+    return valid;
 }
 
 std::optional<Release> parse_release(std::string_view json, Source source) {
@@ -515,7 +574,11 @@ std::optional<fs::path> download(const Release& release, std::wstring& error) {
         error = L"Refusing to download from " + release.download_url;
         return std::nullopt;
     }
-    auto body = http_get(release.download_url, max_package_bytes, L"application/octet-stream", error);
+    // GitHub's own digest covers a package from either host. Without one, the mirror's word is not
+    // enough: whoever gets into its account could offer any file, so the signature decides.
+    std::wstring source = release.download_url;
+    const bool digest_from_github = source.starts_with(download_prefix) && !release.sha256.empty();
+    auto body = http_get(source, max_package_bytes, L"application/octet-stream", error);
     if (!body) {
         const auto mirror = mirror_url(release.download_url);
         if (mirror.empty()) return std::nullopt;
@@ -526,16 +589,27 @@ std::optional<fs::path> download(const Release& release, std::wstring& error) {
             return std::nullopt;
         }
         error.clear();
+        source = mirror;
     }
     if (release.size && body->size() != release.size) {
         error = L"The download is " + std::to_wstring(body->size()) + L" bytes, but the release lists " +
             std::to_wstring(release.size) + L".";
         return std::nullopt;
     }
-    if (!release.sha256.empty()) {
-        const auto hash = sha256_hex(*body);
-        if (!hash || *hash != release.sha256) {
-            error = L"The download does not match the SHA-256 digest of the release.";
+    const auto hash = sha256(*body);
+    if (!hash || (!release.sha256.empty() && to_hex(*hash) != release.sha256)) {
+        error = L"The download does not match the SHA-256 digest of the release.";
+        return std::nullopt;
+    }
+    if (source.starts_with(mirror_prefix) && !digest_from_github) {
+        const auto signature = http_get(source + signature_extension, max_signature_bytes,
+            L"application/octet-stream", error);
+        if (!signature) {
+            error = L"The package from the mirror has no signature. " + error;
+            return std::nullopt;
+        }
+        if (!signature_valid(release.tag, to_hex(*hash), *signature)) {
+            error = L"The signature of the package from the mirror is not valid for " + release.tag + L".";
             return std::nullopt;
         }
     }

@@ -14,6 +14,9 @@
 # those bold leads. The rest of the release notes (intro, Install, Changes from upstream) is taken
 # from the latest release, with its "## What's new" section replaced.
 #
+# Publishing signs the ZIP with tools\sign-package.ps1 and uploads the signature next to it. The key
+# exists only in the maintainer's Windows profile (see CLAUDE.md -> Signed releases).
+#
 # -InstallLocal is for the maintainer's own copy and for in-game tests: the loader often runs from
 # build\install and its DLL is injected into the game, which locks the files. It closes that loader
 # (which unloads the DLL from the games it injected), detaches the DLL from any other runner, installs,
@@ -39,6 +42,7 @@ $UpdaterHpp  = Join-Path $Root 'src\updater.hpp'
 $CiDir       = Join-Path $Root 'build\ci'
 $TestDir     = Join-Path $Root 'build\test'
 $ZipPath     = Join-Path $Root 'build\gta6master-vodka-x64.zip'
+$SignScript  = Join-Path $PSScriptRoot 'sign-package.ps1'
 $Generator   = 'Visual Studio 18 2026'
 $VersionRx   = 'current_version\[\] = L"([^"]*)"'
 
@@ -213,6 +217,7 @@ if (-not $DryRun) {
     if ((Get-ReleasedTags).ContainsKey($tag)) {
         throw "Tag $tag is already released. Run with -Prepare to pick the next tag, then commit and push."
     }
+    & $SignScript -Check
 
     # Keep the intro, Install and Changes from upstream of the latest release; replace What's new.
     $previous = (Invoke-Tool gh @('release', 'view', '--repo', $Repo, '--json', 'body', '-q', '.body')).Replace("`r`n", "`n")
@@ -268,7 +273,7 @@ if ($exeText.IndexOf($needle, [StringComparison]::Ordinal) -lt 0) {
 }
 
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-if (Test-Path $ZipPath) { Remove-Item $ZipPath -Force }
+foreach ($old in $ZipPath, "$ZipPath.sig") { if (Test-Path $old) { Remove-Item $old -Force } }
 $zip = [IO.Compression.ZipFile]::Open($ZipPath, [IO.Compression.ZipArchiveMode]::Create)
 try {
     foreach ($file in $PackageFiles) {
@@ -288,23 +293,26 @@ try {
 Write-Host "Packaged $ZipPath ($([math]::Round((Get-Item $ZipPath).Length / 1MB, 2)) MB)" -ForegroundColor Green
 
 if ($DryRun) {
+    # Not signed: only what is published gets a signature. Publishing would stop without the key.
+    try { & $SignScript -Check } catch { Write-Warning "This release could not be signed: $_" }
     Write-Host "`nDry run: nothing was published." -ForegroundColor Yellow
     return
 }
 
-Write-Step "Publishing $tag"
+Write-Step "Signing and publishing $tag"
+& $SignScript -Tag $tag -Package $ZipPath
 $notesPath = Join-Path $env:TEMP ("gta6master-release-notes-{0}.md" -f [guid]::NewGuid().ToString('N'))
 [IO.File]::WriteAllText($notesPath, $notes, $Utf8)
 try {
-    Invoke-Tool gh @('release', 'create', $tag, $ZipPath, '--repo', $Repo, '--target', $head,
+    Invoke-Tool gh @('release', 'create', $tag, $ZipPath, "$ZipPath.sig", '--repo', $Repo, '--target', $head,
                      '--title', "GTAVI Master for vodka $tag", '--notes-file', $notesPath) | Out-Host
 } finally {
     Remove-Item $notesPath -Force -ErrorAction SilentlyContinue
 }
 
 $view = Invoke-Tool gh @('release', 'view', $tag, '--repo', $Repo, '--json', 'tagName,isDraft,assets,url') | ConvertFrom-Json
-$asset = @($view.assets | Where-Object { $_.name -eq 'gta6master-vodka-x64.zip' })
-if ($view.isDraft -or $asset.Count -ne 1) { throw "Release $tag was created but looks wrong (draft or missing asset): $($view.url)" }
+$asset = @($view.assets | Where-Object { @('gta6master-vodka-x64.zip', 'gta6master-vodka-x64.zip.sig') -contains $_.name })
+if ($view.isDraft -or $asset.Count -ne 2) { throw "Release $tag was created but looks wrong (draft or missing asset): $($view.url)" }
 $latest = (Invoke-Tool gh @('release', 'view', '--repo', $Repo, '--json', 'tagName', '-q', '.tagName')).Trim()
 if ($latest -ne $tag) { throw "Release $tag was published, but GitHub's latest release is $latest." }
 Write-Host "`nPublished $tag`: $($view.url)" -ForegroundColor Green

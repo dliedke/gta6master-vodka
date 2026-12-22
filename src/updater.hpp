@@ -14,7 +14,7 @@ namespace updater {
 // The release tag this build ships as. Set it to the new tag before building a release (see
 // CLAUDE.md). A build that installs a newer tag but still reports an older version here would
 // offer the same update again, so the loader skips that tag after such an update.
-inline constexpr wchar_t current_version[] = L"2026-12-22.8";
+inline constexpr wchar_t current_version[] = L"2026-12-22.9";
 inline constexpr char package_name[] = "gta6master-vodka-x64.zip";
 
 enum class Source { GitHub, Mirror };
@@ -39,6 +39,10 @@ struct Release {
 // The same package on the mirror; empty for anything but a GitHub release download of this repository.
 [[nodiscard]] std::wstring mirror_url(std::wstring_view github_url);
 
+// Checks the signature tools/sign-package.ps1 made for a release: the content of its .sig file (hex)
+// against the tag, the package's SHA-256 (lowercase hex) and the public key in updater.cpp.
+[[nodiscard]] bool signature_valid(std::wstring_view tag, std::string_view sha256_hex, std::string_view signature);
+
 // Picks the top-level bullets of the "What's new" section of Markdown release notes and shortens
 // each one to its bold lead (plus a parenthesis right after it, such as "(World tab)"), or else
 // to its first sentence, without Markdown. Returns at most `limit` lines; when there are more, the
@@ -51,7 +55,7 @@ struct Release {
 [[nodiscard]] std::optional<Release> fetch_latest(std::wstring& error);
 // Downloads the package (from the mirror when GitHub's download fails; it must still match the size
 // and SHA-256 GitHub listed), checks its size and SHA-256, and extracts it into a fresh folder under
-// %TEMP%. Returns the folder that holds the package files.
+// %TEMP%. A package from the mirror without a SHA-256 from GitHub needs a valid signature. Returns the folder that holds the package files.
 [[nodiscard]] std::optional<std::filesystem::path> download(const Release& release, std::wstring& error);
 // Moves every file of the extracted package over install_dir. Existing files are renamed to
 // backups first (a running exe or a loaded DLL can be renamed but not overwritten), and all
