@@ -18,8 +18,11 @@ namespace fs = std::filesystem;
 
 constexpr wchar_t user_agent[] = L"gta6master-vodka-updater";
 constexpr wchar_t latest_release_url[] = L"https://api.github.com/repos/dliedke/gta6master-vodka/releases/latest";
-// Only packages attached to this repository's releases are accepted.
+constexpr wchar_t mirror_release_url[] =
+    L"https://git.gtahub.st/api/v1/repos/dliedke/gta6master-vodka/releases/latest";
+// Only packages attached to this repository's releases, or to the mirror's, are accepted.
 constexpr std::wstring_view download_prefix = L"https://github.com/dliedke/gta6master-vodka/releases/download/";
+constexpr std::wstring_view mirror_prefix = L"https://git.gtahub.st/dliedke/gta6master-vodka/releases/download/";
 constexpr std::size_t max_metadata_bytes = 4u << 20;
 constexpr std::uint64_t max_package_bytes = 64u << 20;
 // Backups are named "<file>.gta6update-<n>.old"; remove_leftovers only touches that pattern.
@@ -331,7 +334,12 @@ bool is_newer(std::wstring_view candidate, std::wstring_view installed) noexcept
     }
 }
 
-std::optional<Release> parse_release(std::string_view json) {
+std::wstring mirror_url(std::wstring_view github_url) {
+    if (!github_url.starts_with(download_prefix)) return {};
+    return std::wstring(mirror_prefix) + std::wstring(github_url.substr(download_prefix.size()));
+}
+
+std::optional<Release> parse_release(std::string_view json, Source source) {
     Release release;
     const auto tag_at = find_value(json, "tag_name", 0, json.size());
     const auto tag = tag_at == std::string_view::npos ? std::nullopt : read_string(json, tag_at);
@@ -339,7 +347,7 @@ std::optional<Release> parse_release(std::string_view json) {
     release.tag = widen(*tag);
 
     // Find the asset whose "name" is the package, then read its fields up to its download URL,
-    // which GitHub writes last in each asset object.
+    // which GitHub writes last in each asset object (the mirror writes only the type after it).
     for (std::size_t from = 0;;) {
         const auto name_at = find_value(json, "name", from, json.size());
         if (name_at == std::string_view::npos) return std::nullopt;
@@ -352,7 +360,8 @@ std::optional<Release> parse_release(std::string_view json) {
         const auto url = url_at == std::string_view::npos ? std::nullopt : read_string(json, url_at);
         if (!url) return std::nullopt;
         release.download_url = widen(*url);
-        if (!release.download_url.starts_with(download_prefix)) return std::nullopt;
+        if (!release.download_url.starts_with(source == Source::GitHub ? download_prefix : mirror_prefix))
+            return std::nullopt;
 
         const auto size_at = find_value(json, "size", name_end, url_at);
         if (size_at != std::string_view::npos) {
@@ -477,9 +486,19 @@ std::vector<std::wstring> highlights(std::string_view notes, std::size_t limit) 
 }
 
 std::optional<Release> fetch_latest(std::wstring& error) {
-    const auto body = http_get(latest_release_url, max_metadata_bytes, L"application/vnd.github+json", error);
-    if (!body) return std::nullopt;
-    auto release = parse_release(*body);
+    auto source = Source::GitHub;
+    auto body = http_get(latest_release_url, max_metadata_bytes, L"application/vnd.github+json", error);
+    if (!body) {
+        source = Source::Mirror;
+        std::wstring mirror_error;
+        body = http_get(mirror_release_url, max_metadata_bytes, L"application/json", mirror_error);
+        if (!body) {
+            error = L"GitHub: " + error + L"\ngit.gtahub.st: " + mirror_error;
+            return std::nullopt;
+        }
+        error.clear();
+    }
+    auto release = parse_release(*body, source);
     if (!release) error = L"The latest release has no usable gta6master-vodka-x64.zip package.";
     return release;
 }
@@ -492,12 +511,22 @@ fs::path work_directory() {
 }
 
 std::optional<fs::path> download(const Release& release, std::wstring& error) {
-    if (!release.download_url.starts_with(download_prefix)) {
+    if (!release.download_url.starts_with(download_prefix) && !release.download_url.starts_with(mirror_prefix)) {
         error = L"Refusing to download from " + release.download_url;
         return std::nullopt;
     }
-    const auto body = http_get(release.download_url, max_package_bytes, L"application/octet-stream", error);
-    if (!body) return std::nullopt;
+    auto body = http_get(release.download_url, max_package_bytes, L"application/octet-stream", error);
+    if (!body) {
+        const auto mirror = mirror_url(release.download_url);
+        if (mirror.empty()) return std::nullopt;
+        std::wstring mirror_error;
+        body = http_get(mirror, max_package_bytes, L"application/octet-stream", mirror_error);
+        if (!body) {
+            error = L"GitHub: " + error + L"\ngit.gtahub.st: " + mirror_error;
+            return std::nullopt;
+        }
+        error.clear();
+    }
     if (release.size && body->size() != release.size) {
         error = L"The download is " + std::to_wstring(body->size()) + L" bytes, but the release lists " +
             std::to_wstring(release.size) + L".";

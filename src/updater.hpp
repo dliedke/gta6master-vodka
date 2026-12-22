@@ -7,19 +7,22 @@
 #include <string_view>
 #include <vector>
 
-// Loader self-update from the GitHub releases of dliedke/gta6master-vodka.
+// Loader self-update from the GitHub releases of dliedke/gta6master-vodka, or from the copy of
+// them on git.gtahub.st when GitHub does not answer.
 namespace updater {
 
 // The release tag this build ships as. Set it to the new tag before building a release (see
 // CLAUDE.md). A build that installs a newer tag but still reports an older version here would
 // offer the same update again, so the loader skips that tag after such an update.
-inline constexpr wchar_t current_version[] = L"2026-12-22.7";
+inline constexpr wchar_t current_version[] = L"2026-12-22.8";
 inline constexpr char package_name[] = "gta6master-vodka-x64.zip";
+
+enum class Source { GitHub, Mirror };
 
 struct Release {
     std::wstring tag;
     std::wstring download_url;
-    std::string sha256; // Lowercase hex from the asset's "digest"; empty when GitHub has none.
+    std::string sha256; // Lowercase hex from the asset's "digest"; empty when there is none (the mirror has none).
     std::uint64_t size{};
     // Short lines from the "What's new" section of the release notes, for the update prompt.
     // Empty when the notes have no such section.
@@ -29,9 +32,12 @@ struct Release {
 // Tags are dates with an optional same-day counter: 2026-12-09, 2026-12-09.2. Tags that do not
 // parse are never newer.
 [[nodiscard]] bool is_newer(std::wstring_view candidate, std::wstring_view installed) noexcept;
-// Reads the GitHub "latest release" JSON. Empty when the tag or the package asset is missing, or
-// when the asset is not hosted under this repository's release downloads.
-[[nodiscard]] std::optional<Release> parse_release(std::string_view json);
+// Reads the "latest release" JSON of GitHub or of the mirror (Forgejo writes the same fields).
+// Empty when the tag or the package asset is missing, or when the asset is not hosted under this
+// repository's release downloads on that same source.
+[[nodiscard]] std::optional<Release> parse_release(std::string_view json, Source source = Source::GitHub);
+// The same package on the mirror; empty for anything but a GitHub release download of this repository.
+[[nodiscard]] std::wstring mirror_url(std::wstring_view github_url);
 
 // Picks the top-level bullets of the "What's new" section of Markdown release notes and shortens
 // each one to its bold lead (plus a parenthesis right after it, such as "(World tab)"), or else
@@ -41,8 +47,10 @@ struct Release {
 
 // The calls below block (network and disk). Run them off the UI thread. `error` gets an English
 // detail line for the log on failure.
+// Asks GitHub, then the mirror when GitHub cannot be reached or answers with an error.
 [[nodiscard]] std::optional<Release> fetch_latest(std::wstring& error);
-// Downloads the package, checks its size and SHA-256, and extracts it into a fresh folder under
+// Downloads the package (from the mirror when GitHub's download fails; it must still match the size
+// and SHA-256 GitHub listed), checks its size and SHA-256, and extracts it into a fresh folder under
 // %TEMP%. Returns the folder that holds the package files.
 [[nodiscard]] std::optional<std::filesystem::path> download(const Release& release, std::wstring& error);
 // Moves every file of the extracted package over install_dir. Existing files are renamed to

@@ -74,6 +74,25 @@ void releases() {
     const std::string foreign = R"({"tag_name":"2026-12-11","assets":[{"name":"gta6master-vodka-x64.zip","size":1,
         "browser_download_url":"https://example.com/gta6master-vodka-x64.zip"}]})";
     expect(!updater::parse_release(foreign), "a package hosted elsewhere is rejected");
+
+    // The mirror (Forgejo): the notes come before the assets, and there is no digest.
+    const std::string mirror = R"({"id":1,"tag_name":"2026-12-22.7","name":"GTAVI Master for vodka 2026-12-22.7",
+        "body":"## What's new\n- **A \"name\"** (World tab). Text.\n","author":{"id":2,"login":"someone"},
+        "assets":[{"id":3,"name":"gta6master-vodka-x64.zip","size":2222925,"download_count":1,"uuid":"x",
+        "browser_download_url":"https://git.gtahub.st/dliedke/gta6master-vodka/releases/download/2026-12-22.7/gta6master-vodka-x64.zip","type":"attachment"}]})";
+    const auto copy = updater::parse_release(mirror, updater::Source::Mirror);
+    expect(copy && copy->tag == L"2026-12-22.7" && copy->size == 2222925 && copy->sha256.empty(),
+        "the mirror's release parses");
+    expect(copy && copy->highlights.size() == 1, "the mirror's release has its notes");
+    expect(!updater::parse_release(mirror), "GitHub cannot send the loader to the mirror's package");
+    expect(!updater::parse_release(json, updater::Source::Mirror), "the mirror cannot name a package elsewhere");
+    if (release && copy) {
+        expect(updater::mirror_url(L"https://github.com/dliedke/gta6master-vodka/releases/download/2026-12-22.7/"
+            L"gta6master-vodka-x64.zip") == copy->download_url, "a GitHub package maps to the mirror's");
+    }
+    expect(updater::mirror_url(L"https://example.com/gta6master-vodka-x64.zip").empty(),
+        "a package from elsewhere has no mirror");
+
     expect(!updater::parse_release(R"({"tag_name":"2026-12-11","assets":[]})"), "a release without the package is rejected");
     expect(!updater::parse_release(R"({"message":"Not Found"})"), "an error response is rejected");
 }
