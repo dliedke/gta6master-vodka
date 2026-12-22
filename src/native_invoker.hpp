@@ -99,6 +99,8 @@ private:
 
 using Handler = void(*)(CallContext*);
 Handler find_handler(std::uint64_t hash) noexcept;
+// The game script that is executing on the calling thread; 0 when none is.
+[[nodiscard]] std::uintptr_t executing_script() noexcept;
 // Runs a handler under fault_guard: a Native fed a stale or half-built entity (a pool slot being
 // created or freed) faults inside the game; this turns that into a failed call, not a crash.
 bool call_guarded(Handler handler, CallContext* context, std::uint64_t hash) noexcept;

@@ -3,6 +3,7 @@
 #include "focus_lock.hpp"
 #include "game_features.hpp"
 #include "snow.hpp"
+#include "noclip.hpp"
 #include "super_jump.hpp"
 #include "i18n.hpp"
 #include "logger.hpp"
@@ -1054,6 +1055,7 @@ constexpr TrainerOption kTrainerOptions[]{
         game_features::set_teleport_gun_enabled},
     {"explosive_ammo", game_features::explosive_ammo_available, game_features::explosive_ammo_enabled,
         game_features::set_explosive_ammo_enabled},
+    {"noclip", noclip::available, noclip::enabled, noclip::set_enabled},
     {"super_jump", super_jump::available, super_jump::enabled, super_jump::set_enabled},
     {"super_jump_explosive_landing", super_jump::available, super_jump::explosive_landing,
         super_jump::set_explosive_landing},
@@ -1527,6 +1529,10 @@ constexpr TrainerAction kTrainerActions[]{
     {"set_move_rate", "multiplier 0.2-5 (used while fast_run is on)", always, [](ActionArgs& a) {
         const auto rate = a.real("multiplier", 0.2, 5);
         if (!a.failed()) GF::set_move_rate_multiplier(rate);
+        return !a.failed(); }},
+    {"set_noclip_speed", "factor 0.1-10 (times 10 m/s)", always, [](ActionArgs& a) {
+        const auto factor = a.real("factor", 0.1, 10);
+        if (!a.failed()) noclip::set_speed(static_cast<float>(factor));
         return !a.failed(); }},
     SIMPLE("refill_armour", TF::armour_available, TF::refill_armour()),
     SIMPLE("clone_player", [] { return TF::spawn_player_clone_available() && !TF::ped_spawn_pending(); },

@@ -3,6 +3,7 @@
 #include "game_features.hpp"
 #include "logger.hpp"
 #include "native_invoker.hpp"
+#include "noclip.hpp"
 #include "trainer_features.hpp"
 
 #include <Windows.h>
@@ -150,10 +151,10 @@ void jump_end() noexcept {
     g_jump.active = g_jump.lifted = false;
 }
 
-// Something else has the character mid-jump: a teleport, Freeze position, a vehicle, or it's down.
+// Something else has the character mid-jump: noclip, a teleport, Freeze position, a vehicle, or it's down.
 bool taken_over(const Ped& ped) noexcept {
     return trainer_features::enabled(trainer_features::Toggle::FreezePosition) ||
-        trainer_features::teleport_busy() || !invoke<bool>(kIsPedOnFoot, ped) ||
+        trainer_features::teleport_busy() || noclip::enabled() || !invoke<bool>(kIsPedOnFoot, ped) ||
         invoke<bool>(kIsPedDeadOrDying, ped, true);
 }
 
@@ -202,7 +203,7 @@ void step(const Ped& ped, float height, float dt) noexcept {
             invoke<bool>(kIsPedSwimming, ped) || invoke<bool>(kIsPedClimbing, ped) ||
             invoke<bool>(kIsPedRagdoll, ped) ||
             trainer_features::enabled(trainer_features::Toggle::FreezePosition) ||
-            trainer_features::teleport_busy())
+            trainer_features::teleport_busy() || noclip::enabled())
             return;
         jump_start(j, ped);
     }

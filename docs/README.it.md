@@ -33,6 +33,8 @@ Inietta in `vodka.exe`, non in `vodka-launcher.exe`. Mentre il menu è aperto, i
 
 ## Novità di questo fork
 
+- **Noclip.** Attiva **Noclip** nella scheda Giocatore, o assegnagli un tasto rapido, per volare attraverso tutto, a piedi o in un veicolo. WASD muove nella direzione della telecamera, Spazio / Ctrl per salire e scendere, Maiusc veloce, Alt lento. Controller: levetta sinistra, RT / LT per salire e scendere, A veloce. Subito sotto trovi **Velocità del noclip** e **Trasparenza del noclip**. Disattivandolo cadi da dove ti trovi, e nulla ti ferisce finché non atterri. Portato da [Kerosene](https://github.com/ACDevkit/Kerosene).
+
 - **Neve.** Attiva **Neve (sperimentale)** nella scheda Mondo. Cadono fiocchi grandi e soffici, e strade, tetti, auto e piante diventano bianchi in pochi secondi, di giorno e di notte. I cursori **Intensità della nevicata** e **Neve a terra** regolano la quantità. Quando la disattivi, la neve si scioglie. È solo un effetto visivo: le strade non diventano scivolose, e riduce un po' le prestazioni.
 
 - **Ricerca.** Scrivi nella casella **Cerca (Ctrl+F)** in alto nel menu per trovare qualsiasi opzione in qualsiasi scheda. Le caselle di controllo si attivano direttamente nei risultati; gli altri risultati aprono la loro scheda ed evidenziano il controllo. Fai clic sulla casella vuota per vedere le ricerche recenti.
@@ -67,7 +69,7 @@ Inietta in `vodka.exe`, non in `vodka-launcher.exe`. Mentre il menu è aperto, i
 
 | Scheda | In evidenza |
 | --- | --- |
-| Giocatore | Modalità dio, salute e armatura, stamina illimitata, livello di ricercato e mai ricercato, corsa veloce, invisibilità, niente ragdoll, uccisione con un colpo, pistola teletrasporto, super salto, depositi bancari BuckMe |
+| Giocatore | Modalità dio, salute e armatura, stamina illimitata, livello di ricercato e mai ricercato, corsa veloce, invisibilità, niente ragdoll, uccisione con un colpo, pistola teletrasporto, super salto, noclip, depositi bancari BuckMe |
 | Attributi | Gradi del personaggio, profilo criminale e punteggio, relazione (entrambi bloccabili) e denaro |
 | Veicolo | Generazione tra 329 modelli per categoria, con preferiti e recenti, verniciatura (colore primario e secondario), riparazione, riparazione e pulizia automatiche, boost, nitro, gomme antiproiettile, carburante infinito, portiere, luci, extra, tachimetro in sovrimpressione |
 | Armi | Ottieni ed equipaggia armi, collezioni di armi, ricarica, munizioni infinite e munizioni esplosive |
@@ -75,8 +77,6 @@ Inietta in `vodka.exe`, non in `vodka-launcher.exe`. Mentre il menu è aperto, i
 | Mondo | Ora e meteo, neve sperimentale (fiocchi soffici che imbiancano le strade, effetto visivo), velocità di gioco (0.1x-2x), densità di traffico e pedoni, blackout, azioni nella zona vicina |
 | Script | Le tue schede e automazioni Lua |
 | Impostazioni | Lingua, tasti del menu, tasto del waypoint e tasti rapidi delle opzioni |
-
-Il noclip non è incluso: nel runner vodka faceva crashare il gioco ([#9](https://github.com/dliedke/gta6master-vodka/issues/9)). Usa invece il noclip della mod [Kerosene](https://github.com/ACDevkit/Kerosene).
 
 L'interfaccia è disponibile in inglese, cinese semplificato, tedesco, francese, spagnolo, italiano, portoghese brasiliano, olandese, giapponese e arabo. Per impostazione predefinita segue la lingua di visualizzazione di Windows, altrimenti usa l'inglese. Per sceglierne un'altra usa **Lingua** nel loader. La scelta, i preferiti e le impostazioni vengono salvati per il tuo account Windows.
 

@@ -16,6 +16,7 @@
 #include "menu_search.hpp"
 #include "pad_navigation.hpp"
 #include "snow.hpp"
+#include "noclip.hpp"
 #include "super_jump.hpp"
 
 #include <d3d11.h>
@@ -294,8 +295,6 @@ constexpr Text weapon_categories[]{
 constexpr int weapon_explosive_category = 9;
 constexpr UINT menu_hotkey_options[]{VK_INSERT, VK_F5, VK_HOME, VK_F6, VK_F7, VK_F8, VK_F9, VK_F10, VK_END, VK_DELETE};
 constexpr const char* menu_hotkey_names[]{"Insert", "F5", "Home", "F6", "F7", "F8", "F9", "F10", "End", "Delete"};
-// Issue #9: noclip lives in the Kerosene mod; the Player tab links to it.
-constexpr const char* kKeroseneUrl = "https://github.com/ACDevkit/Kerosene";
 
 // "$1,234,567"
 std::string dollars(std::int64_t amount) {
@@ -334,7 +333,8 @@ enum class Option {
     VehicleInvincible, Nitro, InfiniteAmmoAllWeapons, KeepWeaponsOnDeath, AutoRefillAmmo,
     InfiniteAmmoClip, InfiniteAmmo, AutoWaypoint, FollowSystemClock, ClockPause, RandomPedsFlee,
     NoRandomPolice, NoRandomTrains, NoRandomBoats, PauseGame, Blackout, GameSpeed, LockLuciaProfile,
-    LockJasonProfile, LockRelationship, ExplosiveAmmo, SuperJump, SuperJumpExplosiveLanding, Snow, Count
+    LockJasonProfile, LockRelationship, ExplosiveAmmo, SuperJump, SuperJumpExplosiveLanding, Snow,
+    Noclip, Count
 };
 
 struct OptionSpec {
@@ -492,6 +492,8 @@ constexpr OptionSpec option_specs[]{
         [](bool value) { return super_jump::set_explosive_landing(value); }},
     {Option::Snow, "snow", Text::Snow, [] { return snow::available() || snow::enabled(); },
         [] { return snow::enabled(); }, [](bool value) { return snow::set_enabled(value); }},
+    {Option::Noclip, "noclip", Text::Noclip, [] { return noclip::available() || noclip::enabled(); },
+        [] { return noclip::enabled(); }, [](bool value) { return noclip::set_enabled(value); }},
 };
 
 #undef TRAINER_TOGGLE
@@ -751,7 +753,11 @@ LRESULT CALLBACK menu_proc(HWND window, UINT message, WPARAM wparam, LPARAM lpar
     if (message == WM_APP + 1) {
         const bool visible = !test_visibility_override.load();
         test_visibility_override.store(visible);
-        ShowWindow(window, visible ? SW_SHOW : SW_HIDE);
+        // At the test host's place, which is off the screen.
+        RECT host{};
+        GetWindowRect(GetWindow(window, GW_OWNER), &host);
+        SetWindowPos(window, nullptr, host.left, host.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+            (visible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
         lua_scripts::emit_event(visible ? "menu.open" : "menu.close");
         return 0;
     }
@@ -1037,8 +1043,10 @@ public:
                 }
             }
             // The game reads a neutral pad while the menu has focus (pad_filter).
-            pad_filter::set_blocked(IsWindowVisible(window_) && !overlay_active_ &&
-                GetForegroundWindow() == window_);
+            const bool menu_has_input = IsWindowVisible(window_) && !overlay_active_ &&
+                GetForegroundWindow() == window_;
+            pad_filter::set_blocked(menu_has_input);
+            noclip::set_menu_open(menu_has_input);
         }
         close(game, false);
         pad_filter::set_blocked(false);
@@ -1171,6 +1179,18 @@ private:
                 RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value >= 2 && value <= 50)
             super_jump_height_ = static_cast<float>(value);
         super_jump::set_height(super_jump_height_);
+        value = 0;
+        size = sizeof(value);
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"NoclipSpeed",
+                RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value >= 1 && value <= 100)
+            noclip_speed_ = static_cast<float>(value) / 10.0f;
+        noclip::set_speed(noclip_speed_);
+        value = 0;
+        size = sizeof(value);
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"NoclipTransparency",
+                RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value <= 100)
+            noclip_transparency_ = static_cast<int>(value);
+        noclip::set_transparency(noclip_transparency_);
         const auto load_percent = [](const wchar_t* name, float& amount) {
             DWORD percent{}, bytes = sizeof(percent);
             if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", name, RRF_RT_REG_DWORD, nullptr,
@@ -1284,7 +1304,9 @@ private:
                 RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS)
             favorites_autostart_ = value != 0;
         if (favorites_autostart_) {
-            for (const auto option : favorites_) autostart_pending_.push_back({option});
+            // Noclip never switches itself on: the game would start with a frozen, see-through character.
+            for (const auto option : favorites_)
+                if (option != Option::Noclip) autostart_pending_.push_back({option});
             if (!autostart_pending_.empty())
                 gta6master_log::write("Favorites auto-start: " + std::to_string(autostart_pending_.size()) +
                     " option(s) will be turned on when the game is ready.");
@@ -2242,6 +2264,20 @@ private:
             save_preference(L"SuperJumpHeight", static_cast<DWORD>(std::lround(super_jump_height_)));
         option_checkbox(Option::SuperJumpExplosiveLanding);
         ImGui::TextWrapped("%s", text(Text::SuperJumpHelp));
+        option_checkbox(Option::Noclip);
+        ImGui::SetNextItemWidth(220.0f * dpi_scale_);
+        if (ImGui::SliderFloat(text(Text::NoclipSpeed), &noclip_speed_, 0.1f, 10.0f, "%.1fx",
+                ImGuiSliderFlags_AlwaysClamp))
+            noclip::set_speed(noclip_speed_);
+        if (ImGui::IsItemDeactivatedAfterEdit())
+            save_preference(L"NoclipSpeed", static_cast<DWORD>(std::lround(noclip_speed_ * 10.0f)));
+        ImGui::SetNextItemWidth(220.0f * dpi_scale_);
+        if (ImGui::SliderInt(text(Text::NoclipTransparency), &noclip_transparency_, 0, 100, "%d%%",
+                ImGuiSliderFlags_AlwaysClamp))
+            noclip::set_transparency(noclip_transparency_);
+        if (ImGui::IsItemDeactivatedAfterEdit())
+            save_preference(L"NoclipTransparency", static_cast<DWORD>(noclip_transparency_));
+        ImGui::TextWrapped("%s", text(Text::NoclipHelp));
         section(text(Text::PlayerProtectionSection));
         ImGui::BeginDisabled(!trainer_features::armour_available());
         if (ImGui::Button(text(Text::RefillArmour))) trainer_features::refill_armour();
@@ -2250,10 +2286,6 @@ private:
                 Option::AutoHeal, Option::NoDamage, Option::FreezePosition, Option::NoCollision,
                 Option::OnlyPlayerDamage})
             option_checkbox(option);
-        // Issue #9: moving the character every frame from outside a game script crashed the game in
-        // the vodka runner, so noclip was removed; Kerosene's runs inside a script thread.
-        ImGui::TextWrapped("%s", text(Text::NoclipKerosene));
-        ImGui::TextLinkOpenURL(kKeroseneUrl);
         const bool invincible = game_features::invincibility_enabled();
         ImGui::TextUnformatted(text(Text::Invincibility));
         ImGui::TextColored(invincible ? ImVec4(0.38f, 0.88f, 0.56f, 1.0f)
@@ -4100,6 +4132,8 @@ private:
     float timecycle_strength_{1.0f};
     int world_explosion_type_{};
     float super_jump_height_{5.0f};
+    float noclip_speed_{10.0f};
+    int noclip_transparency_{60};
     float snow_falling_{80.0f};
     float snow_ground_{100.0f};
     int explosive_ammo_type_{};

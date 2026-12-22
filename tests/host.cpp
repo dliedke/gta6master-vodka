@@ -25,11 +25,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     cls.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
     cls.lpszClassName = L"VictoryGta6masterTestHost";
     if (!RegisterClassW(&cls)) return 1;
-    const HWND window = CreateWindowW(cls.lpszClassName, L"Americas | VIctory test host",
-        WS_OVERLAPPEDWINDOW | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT, 800, 520,
+    // Off the screen, never active and not on the taskbar, so a test run does not get in the way of
+    // a game that is being played. Not minimized: the loader skips windows without a client area.
+    const HWND window = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, cls.lpszClassName,
+        L"Americas | VIctory test host", WS_OVERLAPPEDWINDOW, -20000, -20000, 800, 520,
         nullptr, nullptr, instance, nullptr);
     if (!window) return 1;
-    SetForegroundWindow(window);
+    SetWindowPos(window, nullptr, 0, 0, 0, 0,
+        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     MSG message{};
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
         TranslateMessage(&message);

@@ -33,6 +33,8 @@ Injectez dans `vodka.exe`, pas dans `vodka-launcher.exe`. Tant que le menu est o
 
 ## Nouveautés de ce fork
 
+- **Noclip.** Activez **Noclip** dans l’onglet Joueur, ou donnez-lui un raccourci, pour voler à travers tout, à pied ou en véhicule. ZQSD/WASD déplace dans la direction de la caméra, Espace / Ctrl pour monter et descendre, Maj rapide, Alt lent. Manette : stick gauche, RT / LT pour monter et descendre, A rapide. **Vitesse du noclip** et **Transparence du noclip** se trouvent juste en dessous. Quand vous le désactivez, vous tombez de là où vous êtes, et rien ne vous blesse avant l’atterrissage. Porté depuis [Kerosene](https://github.com/ACDevkit/Kerosene).
+
 - **Neige.** Activez **Neige (expérimental)** dans l’onglet Monde. De gros flocons légers tombent, et les rues, les toits, les voitures et les plantes blanchissent en quelques secondes, de jour comme de nuit. Les curseurs **Chute de neige** et **Neige au sol** règlent l’intensité. Une fois désactivée, la neige fond. Ce n’est qu’un effet visuel : les routes ne deviennent pas glissantes, et il coûte un peu de performances.
 
 - **Recherche.** Tapez dans la zone **Rechercher (Ctrl+F)** en haut du menu pour trouver n’importe quelle option dans n’importe quel onglet. Les cases à cocher se basculent directement dans les résultats ; les autres résultats ouvrent leur onglet et mettent le contrôle en évidence. Cliquez dans la zone vide pour voir vos recherches récentes.
@@ -67,7 +69,7 @@ Injectez dans `vodka.exe`, pas dans `vodka-launcher.exe`. Tant que le menu est o
 
 | Onglet | Points forts |
 | --- | --- |
-| Joueur | Mode dieu, santé et armure, endurance illimitée, niveau de recherche et jamais recherché, course rapide, invisibilité, pas de ragdoll, mort en un tir, pistolet de téléportation, super saut, dépôts bancaires BuckMe |
+| Joueur | Mode dieu, santé et armure, endurance illimitée, niveau de recherche et jamais recherché, course rapide, invisibilité, pas de ragdoll, mort en un tir, pistolet de téléportation, super saut, noclip, dépôts bancaires BuckMe |
 | Attributs | Rangs du personnage, profil criminel et score, relation (les deux peuvent être verrouillés) et argent |
 | Véhicule | Apparition parmi 329 modèles par catégorie, avec favoris et récents, peinture (couleur principale et secondaire), réparation, réparation et nettoyage automatiques, boost, nitro, pneus pare-balles, carburant infini, portes, phares, extras, compteur de vitesse en surimpression |
 | Armes | Obtenir et équiper des armes, collections d’armes, recharge, munitions infinies et munitions explosives |
@@ -75,8 +77,6 @@ Injectez dans `vodka.exe`, pas dans `vodka-launcher.exe`. Tant que le menu est o
 | Monde | Heure et météo, neige expérimentale (de gros flocons qui blanchissent les rues, effet visuel), vitesse du jeu (0.1x-2x), densité de la circulation et des piétons, panne de courant, actions sur la zone proche |
 | Scripts | Vos propres onglets et automatisations Lua |
 | Paramètres | Langue, touches du menu, touche du point de passage et raccourcis des options |
-
-Le noclip n'est pas inclus : dans le runner vodka, il faisait planter le jeu ([#9](https://github.com/dliedke/gta6master-vodka/issues/9)). Utilisez plutôt le noclip du mod [Kerosene](https://github.com/ACDevkit/Kerosene).
 
 L’interface est disponible en anglais, chinois simplifié, allemand, français, espagnol, italien, portugais du Brésil, néerlandais, japonais et arabe. Par défaut, elle suit la langue d’affichage de Windows et se rabat sur l’anglais. Pour en choisir une autre, utilisez **Langue** dans le loader. Votre choix, vos favoris et vos paramètres sont enregistrés pour votre compte Windows.
 

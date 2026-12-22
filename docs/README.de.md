@@ -33,6 +33,8 @@ Injiziere in `vodka.exe`, nicht in `vodka-launcher.exe`. Solange das Menü geöf
 
 ## Neu in diesem Fork
 
+- **Noclip.** Schalte im Tab Spieler **Noclip** ein oder lege eine Taste dafür fest, um durch alles hindurchzufliegen, zu Fuß oder im Fahrzeug. WASD bewegt in Blickrichtung der Kamera, Leertaste / Strg hoch und runter, Umschalt schnell, Alt langsam. Controller: linker Stick, RT / LT hoch und runter, A schnell. Direkt darunter stehen **Noclip-Tempo** und **Noclip-Transparenz**. Beim Ausschalten fällst du dort herunter, wo du bist, und bis zur Landung verletzt dich nichts. Portiert aus [Kerosene](https://github.com/ACDevkit/Kerosene).
+
 - **Schnee.** Schalte im Tab Welt **Schnee (experimentell)** ein. Große, weiche Flocken fallen, und Straßen, Dächer, Autos und Pflanzen werden in wenigen Sekunden weiß, bei Tag und bei Nacht. Die Regler **Schneefall** und **Schnee am Boden** bestimmen, wie viel. Beim Ausschalten schmilzt der Schnee. Das ist nur ein optischer Effekt: Die Straßen werden nicht rutschig, und er kostet etwas Leistung.
 
 - **Suche.** Tippe in das Feld **Suchen (Strg+F)** oben im Menü, um jede Option auf jedem Tab zu finden. Kontrollkästchen lassen sich direkt in den Ergebnissen umschalten; andere Ergebnisse öffnen ihren Tab und heben das Element hervor. Ein Klick in das leere Feld zeigt deine letzten Suchen.
@@ -67,7 +69,7 @@ Injiziere in `vodka.exe`, nicht in `vodka-launcher.exe`. Solange das Menü geöf
 
 | Tab | Highlights |
 | --- | --- |
-| Spieler | Gottmodus, Gesundheit und Panzerung, unbegrenzte Ausdauer, Fahndungslevel und nie gesucht, schnelles Laufen, Unsichtbarkeit, kein Ragdoll, One-Shot-Kill, Teleport-Waffe, Supersprung, BuckMe-Bankeinzahlungen |
+| Spieler | Gottmodus, Gesundheit und Panzerung, unbegrenzte Ausdauer, Fahndungslevel und nie gesucht, schnelles Laufen, Unsichtbarkeit, kein Ragdoll, One-Shot-Kill, Teleport-Waffe, Supersprung, Noclip, BuckMe-Bankeinzahlungen |
 | Attribute | Charakterränge, kriminelles Profil und Wert, Beziehung (beides sperrbar) und Geld |
 | Fahrzeug | Spawnen aus 329 Modellen nach Kategorie, mit Favoriten und zuletzt erzeugten, Lackierung (Primär- und Sekundärfarbe), Reparatur, automatische Reparatur und Reinigung, Boost, Nitro, kugelsichere Reifen, unbegrenzter Treibstoff, Türen, Lichter, Extras, Tacho-Overlay |
 | Waffen | Waffen erhalten und ausrüsten, Waffensammlungen, Munition auffüllen, unbegrenzte Munition und explosive Munition |
@@ -75,8 +77,6 @@ Injiziere in `vodka.exe`, nicht in `vodka-launcher.exe`. Solange das Menü geöf
 | Welt | Zeit und Wetter, experimenteller Schnee (weiche Flocken, die die Straßen weiß färben, nur optisch), Spieltempo (0.1x-2x), Verkehrs- und Fußgängerdichte, Stromausfall, Aktionen in der Umgebung |
 | Skripte | Eigene Lua-Tabs und Automatisierungen |
 | Einstellungen | Sprache, Menütasten, Wegpunkt-Taste und Tasten für Optionen |
-
-Noclip ist nicht enthalten: Im vodka-Runner brachte es das Spiel zum Absturz ([#9](https://github.com/dliedke/gta6master-vodka/issues/9)). Nutze stattdessen das Noclip der [Kerosene](https://github.com/ACDevkit/Kerosene)-Mod.
 
 Die Oberfläche gibt es auf Englisch, vereinfachtem Chinesisch, Deutsch, Französisch, Spanisch, Italienisch, brasilianischem Portugiesisch, Niederländisch, Japanisch und Arabisch. Standardmäßig folgt sie der Anzeigesprache von Windows und fällt sonst auf Englisch zurück. Eine andere Sprache wählst du im Loader unter **Sprache**. Deine Auswahl, Favoriten und Einstellungen werden für dein Windows-Konto gespeichert.
 

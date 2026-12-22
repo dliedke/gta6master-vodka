@@ -10,6 +10,7 @@
 #include "vehicle_spawn.hpp"
 #include "vehicle_paint.hpp"
 #include "snow.hpp"
+#include "noclip.hpp"
 #include "super_jump.hpp"
 
 #include <Windows.h>
@@ -216,6 +217,7 @@ struct alignas(16) NativeVector3 {
 static_assert(sizeof(NativeVector3) == 16 && alignof(NativeVector3) == 16);
 
 std::atomic<bool> g_invincibility_enabled{};
+std::atomic<int> g_player_opacity{255};
 std::atomic<bool> g_invincibility_request_pending{};
 native_invoker::Ped g_invincibility_ped{};
 ULONGLONG g_invincibility_last_apply{};
@@ -1074,6 +1076,7 @@ void tick() {
     trainer_features::tick();
     tick_shooting_modifiers();
     super_jump::tick();
+    noclip::tick();
     snow::tick();
     tick_auto_waypoint();
     tick_weapon_acquisition();
@@ -1360,6 +1363,7 @@ void tick() {
 }
 
 bool shutdown() {
+    noclip::stop_and_wait();  // While the game scripts can still let go of the character.
     if (!native_invoker::ready()) return true;
     if (!native_invoker::queue([] {
         g_stopping = true;
@@ -1461,6 +1465,7 @@ bool shutdown() {
             native_invoker::invoke<void>(kSetMaxWantedLevel, std::int32_t{5});
             gta6master_log::write("Never-wanted cleanup restored max wanted level to 5.");
         }
+        noclip::shutdown();
         super_jump::shutdown();
         vehicle_spawn::shutdown();
         vehicle_paint::shutdown();
@@ -2159,10 +2164,13 @@ bool set_player_opacity_available() noexcept {
     return handlers_available({kGetPlayerPed, kSetEntityAlpha});
 }
 
+int player_opacity() noexcept { return g_player_opacity.load(std::memory_order_acquire); }
+
 bool set_player_opacity(int alpha) {
     if (alpha < 0 || alpha > 255 || !set_player_opacity_available()) return false;
     return queue_player_action("Set player opacity", Text::ActionQueued, [alpha](native_invoker::Ped ped) {
         native_invoker::invoke<void>(kSetEntityAlpha, ped, alpha, false);
+        g_player_opacity.store(alpha, std::memory_order_release);
         return Text::ActionSent;
     });
 }

@@ -33,6 +33,8 @@ Injecteer in `vodka.exe`, niet in `vodka-launcher.exe`. Zolang het menu open is,
 
 ## Nieuw in deze fork
 
+- **Noclip.** Zet **Noclip** aan op het tabblad Speler, of geef het een sneltoets, om door alles heen te vliegen, te voet of in een voertuig. WASD beweegt in de kijkrichting van de camera, Spatie / Ctrl omhoog en omlaag, Shift snel, Alt langzaam. Controller: linkerstick, RT / LT omhoog en omlaag, A snel. Direct eronder staan **Noclip-snelheid** en **Noclip-transparantie**. Als je het uitzet, val je vanaf waar je bent, en tot je landt doet niets je pijn. Overgenomen uit [Kerosene](https://github.com/ACDevkit/Kerosene).
+
 - **Sneeuw.** Zet **Sneeuw (experimenteel)** aan op het tabblad Wereld. Er vallen grote, zachte vlokken en de straten, daken, auto's en planten worden in een paar seconden wit, overdag en 's nachts. De schuifregelaars **Sneeuwval** en **Sneeuw op de grond** bepalen hoeveel. Als je het uitzet, smelt de sneeuw. Het is alleen een visueel effect: de wegen worden niet glad, en het kost wat prestaties.
 
 - **Zoeken.** Typ in het vak **Zoeken (Ctrl+F)** boven in het menu om elke optie op elk tabblad te vinden. Selectievakjes schakel je direct in de resultaten; andere resultaten openen hun tabblad en markeren het element. Klik in het lege vak om je recente zoekopdrachten te zien.
@@ -67,7 +69,7 @@ Injecteer in `vodka.exe`, niet in `vodka-launcher.exe`. Zolang het menu open is,
 
 | Tabblad | Hoogtepunten |
 | --- | --- |
-| Speler | Godmodus, gezondheid en pantser, onbeperkt uithoudingsvermogen, wanted-niveau en nooit gezocht, snel rennen, onzichtbaarheid, geen ragdoll, in één schot dood, teleportgeweer, supersprong, BuckMe-bankstortingen |
+| Speler | Godmodus, gezondheid en pantser, onbeperkt uithoudingsvermogen, wanted-niveau en nooit gezocht, snel rennen, onzichtbaarheid, geen ragdoll, in één schot dood, teleportgeweer, supersprong, noclip, BuckMe-bankstortingen |
 | Attributen | Rangen van het personage, crimineel profiel en score, relatie (beide te vergrendelen) en geld |
 | Voertuig | Spawnen uit 329 modellen per categorie, met favorieten en recent, lak (primaire en secundaire kleur), reparatie, automatisch repareren en schoonmaken, boost, nitro, kogelvrije banden, oneindige brandstof, deuren, lichten, extra's, snelheidsmeter-overlay |
 | Wapens | Wapens krijgen en uitrusten, wapencollecties, munitie bijvullen, oneindige munitie en explosieve munitie |
@@ -75,8 +77,6 @@ Injecteer in `vodka.exe`, niet in `vodka-launcher.exe`. Zolang het menu open is,
 | Wereld | Tijd en weer, experimentele sneeuw (zachte vlokken die de straten wit maken, een visueel effect), spelsnelheid (0.1x-2x), verkeers- en voetgangersdichtheid, stroomuitval, acties in de omgeving |
 | Scripts | Je eigen Lua-tabbladen en automatiseringen |
 | Instellingen | Taal, menutoetsen, waypoint-toets en sneltoetsen voor opties |
-
-Noclip zit er niet in: in de vodka-runner liet het de game crashen ([#9](https://github.com/dliedke/gta6master-vodka/issues/9)). Gebruik in plaats daarvan de noclip van de [Kerosene](https://github.com/ACDevkit/Kerosene)-mod.
 
 De interface is beschikbaar in het Engels, vereenvoudigd Chinees, Duits, Frans, Spaans, Italiaans, Braziliaans Portugees, Nederlands, Japans en Arabisch. Standaard volgt hij de weergavetaal van Windows en anders Engels. Kies een andere taal via **Taal** in de loader. Je keuze, favorieten en instellingen worden voor je Windows-account opgeslagen.
 

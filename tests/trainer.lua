@@ -16,7 +16,7 @@ for _, name in ipairs(names) do
         assert(ok == nil and err:find("unavailable"), name .. ": " .. tostring(err))
     end
 end
-assert(seen.invincibility and seen.no_collision and seen.never_wanted)
+assert(seen.invincibility and seen.no_collision and seen.never_wanted and seen.noclip)
 
 for _, call in ipairs({ trainer.available, trainer.enabled }) do
     local value, err = call("no_such_option")
@@ -61,6 +61,8 @@ ok, err = trainer.run("set_move_rate", 500)
 assert(ok == nil and err:find("multiplier must be a number from"), tostring(err))
 ok, err = trainer.run("set_move_rate", "fast")
 assert(ok == nil and err:find("multiplier"), tostring(err))
+ok, err = trainer.run("set_noclip_speed", 50)
+assert(ok == nil and err:find("factor must be a number from"), tostring(err))
 
 -- Catalogues: the built-in weapon list is always there; unknown kinds are refused.
 local weapons = trainer.catalog("weapons")

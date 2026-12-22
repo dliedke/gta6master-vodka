@@ -27,6 +27,12 @@ bool install(std::uintptr_t image_base);
 // button is released (at most 2 s), so the button that closed the menu does not reach the game.
 void set_blocked(bool blocked) noexcept;
 
+// Noclip: the game reads the pad without the left stick, the triggers and the action buttons, so
+// the keys that fly (the runner turns the keyboard into a pad) do not also walk, jump or shoot. The
+// right stick still turns the camera; Start, Back and the D-pad work. Ends by itself when it is not
+// renewed for half a second.
+void hold_movement(bool hold) noexcept;
+
 // The pad the game was given, merged over the samples of the last 50 ms (the game asks once
 // or more per frame and per pad): buttons are combined, each axis and trigger keeps its
 // largest value. Returns false when the game has not read a pad in the last second.

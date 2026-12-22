@@ -33,6 +33,8 @@ Inject into `vodka.exe`, not `vodka-launcher.exe`. While the menu is open, the g
 
 ## What's new in this fork
 
+- **Noclip.** Turn on **Noclip** on the Player tab, or give it a hotkey, to fly through anything, on foot or in a vehicle. WASD moves where the camera looks, Space / Ctrl go up and down, Shift is fast and Alt is slow. On a controller: left stick, RT / LT up and down, A fast. **Noclip speed** and **Noclip transparency** are right below it. When you switch it off you drop from where you are, and nothing hurts you until you land. Ported from [Kerosene](https://github.com/ACDevkit/Kerosene).
+
 - **Snow.** Turn on **Snow (experimental)** on the World tab. Large soft flakes fall, and streets, roofs, cars and plants turn white in a few seconds, by day and by night. The **Snowfall** and **Snow on the ground** sliders set how much. Switched off, it melts away. It is only a visual effect: the roads do not get slippery, and it costs some performance.
 
 - **Search.** Type in the **Search (Ctrl+F)** box at the top of the menu to find any option on any tab. Checkboxes can be switched right in the results; other results open their tab and highlight the control. Click the empty box to see your recent searches.
@@ -67,7 +69,7 @@ Inject into `vodka.exe`, not `vodka-launcher.exe`. While the menu is open, the g
 
 | Tab | Highlights |
 | --- | --- |
-| Player | God mode, health and armour, unlimited stamina, wanted level and never wanted, fast run, invisibility, no ragdoll, one-shot kill, teleport gun, super jump, BuckMe bank deposits |
+| Player | God mode, health and armour, unlimited stamina, wanted level and never wanted, fast run, invisibility, no ragdoll, one-shot kill, teleport gun, super jump, noclip, BuckMe bank deposits |
 | Attributes | Character ranks, criminal profile and score, relationship (both can be locked) and cash |
 | Vehicle | Spawn from 329 models by category, with favorites and recent, paint (primary and secondary colour), repair, automatic repair and cleaning, boost, nitro, bulletproof tyres, infinite fuel, doors, lights, extras, speedometer overlay |
 | Weapons | Get and equip weapons, weapon collections, ammo refill, infinite ammo and explosive ammo |
@@ -75,8 +77,6 @@ Inject into `vodka.exe`, not `vodka-launcher.exe`. While the menu is open, the g
 | World | Time and weather control, experimental snow (soft flakes that turn the streets white, a visual effect), game speed (0.1x-2x), traffic and pedestrian density, blackout, nearby-area actions |
 | Scripts | Your own Lua tabs and automations |
 | Settings | Language, menu keys, the waypoint key and option hotkeys |
-
-Noclip is not included: in the vodka runner it crashed the game ([#9](https://github.com/dliedke/gta6master-vodka/issues/9)). Use the noclip of the [Kerosene](https://github.com/ACDevkit/Kerosene) mod instead.
 
 The interface is available in English, Simplified Chinese, German, French, Spanish, Italian, Brazilian Portuguese, Dutch, Japanese and Arabic. By default it follows your Windows display language and falls back to English. To pick another one, use **Language** in the loader. Your choice, favorites and settings are saved for your Windows account.
 

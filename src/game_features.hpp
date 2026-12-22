@@ -250,6 +250,7 @@ bool acquire_weapon(std::uint32_t weapon, std::uint32_t ammo_quantity);
 bool equip_weapon(std::uint32_t weapon);
 [[nodiscard]] bool invincibility_available() noexcept;
 [[nodiscard]] bool invincibility_enabled() noexcept;
+[[nodiscard]] int player_opacity() noexcept; // The last applied player opacity, 0-255.
 bool toggle_invincibility();
 [[nodiscard]] bool stamina_available() noexcept;
 [[nodiscard]] bool infinite_stamina_enabled() noexcept;

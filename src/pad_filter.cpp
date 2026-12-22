@@ -63,7 +63,10 @@ Stub* g_stub{};
 std::atomic<GetGamepadStateFn> g_original{};
 std::atomic<int> g_mode{Pass};
 std::atomic<ULONGLONG> g_release_deadline{};
+std::atomic<ULONGLONG> g_hold_until{};
 std::atomic<long> g_in_flight{};
+// Start, Back and the D-pad.
+constexpr std::uint32_t kHoldKeepsButtons = 0x0001 | 0x0002 | 0x0040 | 0x0080 | 0x0100 | 0x0200;
 ULONGLONG g_next_probe{};
 bool g_gave_up{};
 bool g_logged_waiting{};
@@ -173,6 +176,13 @@ bool get_gamepad_state_hook(void* reading, GamepadState* state) {
         } else {
             *state = GamepadState{};
         }
+    }
+    if (result && state && GetTickCount64() < g_hold_until.load(std::memory_order_acquire)) {
+        GamepadState kept{};
+        kept.buttons = state->buttons & kHoldKeepsButtons;
+        kept.right_x = state->right_x;
+        kept.right_y = state->right_y;
+        *state = kept;
     }
     g_in_flight.fetch_sub(1, std::memory_order_acq_rel);
     return result;
@@ -299,6 +309,10 @@ void set_blocked(bool blocked) noexcept {
     g_release_deadline.store(GetTickCount64() + 2000, std::memory_order_relaxed);
     int expected = Blocked;
     g_mode.compare_exchange_strong(expected, UntilReleased, std::memory_order_acq_rel);
+}
+
+void hold_movement(bool hold) noexcept {
+    g_hold_until.store(hold ? GetTickCount64() + 500 : 0, std::memory_order_release);
 }
 
 bool uninstall() {
