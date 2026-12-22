@@ -13,6 +13,8 @@ Un trainer para el modo de un jugador de GTA VI en Windows x64 que funciona con 
 <p align="center">
   <img src="images/menu-favorites.png" alt="Favoritos" width="49%">
   <img src="images/menu-vehicle.png" alt="Vehículo" width="49%">
+  <img src="images/snow-night.jpg" alt="Nieve de noche" width="49%">
+  <img src="images/snow-day.jpg" alt="Nieve de día" width="49%">
 </p>
 
 ## Inicio rápido
@@ -48,10 +50,10 @@ Inyecta en `vodka.exe`, no en `vodka-launcher.exe`. Mientras el menú está abie
 | --- | --- |
 | Jugador | Modo dios, salud y blindaje, resistencia ilimitada, nivel de búsqueda y nunca buscado, correr rápido, invisibilidad, sin ragdoll, muerte de un disparo, pistola de teletransporte, supersalto, depósitos bancarios en BuckMe |
 | Atributos | Rangos del personaje, perfil criminal y puntuación, relación (ambos se pueden bloquear) y dinero |
-| Vehículo | Generar entre 329 modelos por categoría, con favoritos y recientes, pintura (color principal y secundario), reparación y reparación automática, impulso, nitro, neumáticos antibalas, combustible infinito, puertas, luces, extras, velocímetro superpuesto |
+| Vehículo | Generar entre 329 modelos por categoría, con favoritos y recientes, pintura (color principal y secundario), reparación, reparación y limpieza automáticas, impulso, nitro, neumáticos antibalas, combustible infinito, puertas, luces, extras, velocímetro superpuesto |
 | Armas | Obtener y equipar armas, colecciones de armas, recarga de munición, munición infinita y munición explosiva |
 | Mapa | Teletransporte al punto de ruta y automático, ubicaciones guardadas, coordenadas, deshacer teletransporte |
-| Mundo | Hora y clima, velocidad del juego (0.1x-2x), densidad de tráfico y peatones, apagón, acciones en la zona cercana |
+| Mundo | Hora y clima, nieve experimental (copos suaves que dejan las calles blancas, efecto visual), velocidad del juego (0.1x-2x), densidad de tráfico y peatones, apagón, acciones en la zona cercana |
 | Scripts | Tus propias pestañas y automatizaciones en Lua |
 | Ajustes | Idioma, teclas del menú, tecla del punto de ruta y atajos de opciones |
 

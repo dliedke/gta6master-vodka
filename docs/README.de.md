@@ -13,6 +13,8 @@ Ein Einzelspieler-Trainer für GTA VI unter Windows x64, der mit den Runnern [vo
 <p align="center">
   <img src="images/menu-favorites.png" alt="Favoriten" width="49%">
   <img src="images/menu-vehicle.png" alt="Fahrzeug" width="49%">
+  <img src="images/snow-night.jpg" alt="Schnee bei Nacht" width="49%">
+  <img src="images/snow-day.jpg" alt="Schnee am Tag" width="49%">
 </p>
 
 ## Schnellstart
@@ -48,10 +50,10 @@ Injiziere in `vodka.exe`, nicht in `vodka-launcher.exe`. Solange das Menü geöf
 | --- | --- |
 | Spieler | Gottmodus, Gesundheit und Panzerung, unbegrenzte Ausdauer, Fahndungslevel und nie gesucht, schnelles Laufen, Unsichtbarkeit, kein Ragdoll, One-Shot-Kill, Teleport-Waffe, Supersprung, BuckMe-Bankeinzahlungen |
 | Attribute | Charakterränge, kriminelles Profil und Wert, Beziehung (beides sperrbar) und Geld |
-| Fahrzeug | Spawnen aus 329 Modellen nach Kategorie, mit Favoriten und zuletzt erzeugten, Lackierung (Primär- und Sekundärfarbe), Reparatur und Auto-Reparatur, Boost, Nitro, kugelsichere Reifen, unbegrenzter Treibstoff, Türen, Lichter, Extras, Tacho-Overlay |
+| Fahrzeug | Spawnen aus 329 Modellen nach Kategorie, mit Favoriten und zuletzt erzeugten, Lackierung (Primär- und Sekundärfarbe), Reparatur, automatische Reparatur und Reinigung, Boost, Nitro, kugelsichere Reifen, unbegrenzter Treibstoff, Türen, Lichter, Extras, Tacho-Overlay |
 | Waffen | Waffen erhalten und ausrüsten, Waffensammlungen, Munition auffüllen, unbegrenzte Munition und explosive Munition |
 | Karte | Teleport zum Wegpunkt und Auto-Teleport, gespeicherte Orte, Koordinaten, Teleport rückgängig machen |
-| Welt | Zeit und Wetter, Spieltempo (0.1x-2x), Verkehrs- und Fußgängerdichte, Stromausfall, Aktionen in der Umgebung |
+| Welt | Zeit und Wetter, experimenteller Schnee (weiche Flocken, die die Straßen weiß färben, nur optisch), Spieltempo (0.1x-2x), Verkehrs- und Fußgängerdichte, Stromausfall, Aktionen in der Umgebung |
 | Skripte | Eigene Lua-Tabs und Automatisierungen |
 | Einstellungen | Sprache, Menütasten, Wegpunkt-Taste und Tasten für Optionen |
 

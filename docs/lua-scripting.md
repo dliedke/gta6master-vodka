@@ -63,7 +63,7 @@ Most options and actions apply on the game script thread, so `set` and `run` onl
 | Teleport | `auto_waypoint` |
 | Vehicle | `auto_repair`, `vehicle_invincible`, `vehicle_invisible`, `bulletproof_tyres`, `nitro`, `infinite_fuel`, `auto_upright`, `vehicle_no_gravity` |
 | Weapons | `keep_weapons_on_death`, `auto_refill_ammo`, `infinite_ammo_clip`, `infinite_ammo` |
-| World | `follow_system_clock`, `pause_clock`, `pause_game`, `blackout`, `random_peds_flee`, `game_speed`, `traffic_density`, `pedestrian_density`, `ambient_density`, `random_police`, `random_trains`, `random_boats`, `hold_clock`, `hold_weather` |
+| World | `follow_system_clock`, `pause_clock`, `pause_game`, `blackout`, `snow`, `random_peds_flee`, `game_speed`, `traffic_density`, `pedestrian_density`, `ambient_density`, `random_police`, `random_trains`, `random_boats`, `hold_clock`, `hold_weather` |
 | Progress | `lock_lucia_profile`, `lock_jason_profile`, `lock_relationship` |
 
 `set("hold_clock", true, hour, minute)` holds a time; without the time it holds the current game time. `set("hold_weather", true, weather)` and `set_weather` take a game weather name from `catalog("weather")` (such as `am_clear` or `am_highpressure`), an English kind such as `"Rain"`, or a weather hash as an integer or `0x` string. Names are matched against the types the game has loaded; `catalog("weather")` shows unknown types as their hash. Passing new values while a hold is on changes it. `infinite_focus` is applied by the menu thread, which owns its hook, within about 30 ms.

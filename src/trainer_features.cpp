@@ -35,6 +35,7 @@ constexpr std::uint64_t set_vehicle_strong = 0x36077FC254CEAAEA;
 constexpr std::uint64_t set_vehicle_tyres_can_burst = 0xCAEF901A142F5B16;
 constexpr std::uint64_t set_vehicle_can_be_visibly_damaged = 0x17EEABE3B407ECE5;
 constexpr std::uint64_t set_vehicle_fixed = 0x562E51A9867EED7D;
+constexpr std::uint64_t set_vehicle_dirt_level = 0x116EA2F58A73CB9F;
 constexpr std::uint64_t get_vehicle_body_health = 0x81CC3E91BDEEC47A;
 constexpr std::uint64_t set_entity_visible = 0x37B27ED0E86B4B03;
 constexpr std::uint64_t ragdoll = 0xA95AB1D54ED7C88F;
@@ -278,6 +279,11 @@ void auto_repair_tick(Entity vehicle) {
     }
     const auto now = GetTickCount64();
     if (auto_repair_last_check && now - auto_repair_last_check < 3000) return;
+    // Keep it clean too. The game has no dirt getter, so the level is simply set on every check.
+    if (native_invoker::find_handler(set_vehicle_dirt_level)) {
+        invoke<void>(set_vehicle_dirt_level, vehicle, 0.0f);
+        if (!auto_repair_last_check) gta6master_log::write("Auto-repair is keeping the current vehicle clean.");
+    }
     auto_repair_last_check = now;
     std::array<bool, 6> burst{};
     std::uint32_t burst_tyres{};

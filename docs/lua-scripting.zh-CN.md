@@ -59,7 +59,7 @@ trainer.run("acquire_weapon", trainer.catalog("weapons")[1], 100)
 | 传送 | `auto_waypoint` |
 | 载具 | `auto_repair`、`vehicle_invincible`、`vehicle_invisible`、`bulletproof_tyres`、`nitro`、`infinite_fuel`、`auto_upright`、`vehicle_no_gravity` |
 | 武器 | `keep_weapons_on_death`、`auto_refill_ammo`、`infinite_ammo_clip`、`infinite_ammo` |
-| 世界 | `follow_system_clock`、`pause_clock`、`pause_game`、`blackout`、`random_peds_flee`、`game_speed`、`traffic_density`、`pedestrian_density`、`ambient_density`、`random_police`、`random_trains`、`random_boats`、`hold_clock`、`hold_weather` |
+| 世界 | `follow_system_clock`、`pause_clock`、`pause_game`、`blackout`、`snow`、`random_peds_flee`、`game_speed`、`traffic_density`、`pedestrian_density`、`ambient_density`、`random_police`、`random_trains`、`random_boats`、`hold_clock`、`hold_weather` |
 | 进度 | `lock_lucia_profile`、`lock_jason_profile`、`lock_relationship` |
 
 `set("hold_clock", true, hour, minute)` 锁定指定时间，省略时间时锁定当前游戏时间。`set("hold_weather", true, weather)` 和 `set_weather` 接受 `catalog("weather")` 中的游戏天气名称（如 `am_clear`、`am_highpressure`）、英文天气类别（如 `"Rain"`），或以整数或 `0x` 字符串表示的天气 hash。名称只匹配游戏已加载的天气类型；`catalog("weather")` 将未知类型显示为 hash。锁定开启时再次传入新参数即可修改锁定值。`infinite_focus` 由持有其 hook 的菜单线程应用，约 30 毫秒内生效。

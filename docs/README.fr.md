@@ -13,6 +13,8 @@ Un trainer solo pour GTA VI sous Windows x64, qui fonctionne avec les runners [v
 <p align="center">
   <img src="images/menu-favorites.png" alt="Favoris" width="49%">
   <img src="images/menu-vehicle.png" alt="Véhicule" width="49%">
+  <img src="images/snow-night.jpg" alt="Neige de nuit" width="49%">
+  <img src="images/snow-day.jpg" alt="Neige de jour" width="49%">
 </p>
 
 ## Démarrage rapide
@@ -48,10 +50,10 @@ Injectez dans `vodka.exe`, pas dans `vodka-launcher.exe`. Tant que le menu est o
 | --- | --- |
 | Joueur | Mode dieu, santé et armure, endurance illimitée, niveau de recherche et jamais recherché, course rapide, invisibilité, pas de ragdoll, mort en un tir, pistolet de téléportation, super saut, dépôts bancaires BuckMe |
 | Attributs | Rangs du personnage, profil criminel et score, relation (les deux peuvent être verrouillés) et argent |
-| Véhicule | Apparition parmi 329 modèles par catégorie, avec favoris et récents, peinture (couleur principale et secondaire), réparation et réparation automatique, boost, nitro, pneus pare-balles, carburant infini, portes, phares, extras, compteur de vitesse en surimpression |
+| Véhicule | Apparition parmi 329 modèles par catégorie, avec favoris et récents, peinture (couleur principale et secondaire), réparation, réparation et nettoyage automatiques, boost, nitro, pneus pare-balles, carburant infini, portes, phares, extras, compteur de vitesse en surimpression |
 | Armes | Obtenir et équiper des armes, collections d’armes, recharge, munitions infinies et munitions explosives |
 | Carte | Téléportation au point de passage et automatique, lieux enregistrés, coordonnées, annulation de téléportation |
-| Monde | Heure et météo, vitesse du jeu (0.1x-2x), densité de la circulation et des piétons, panne de courant, actions sur la zone proche |
+| Monde | Heure et météo, neige expérimentale (de gros flocons qui blanchissent les rues, effet visuel), vitesse du jeu (0.1x-2x), densité de la circulation et des piétons, panne de courant, actions sur la zone proche |
 | Scripts | Vos propres onglets et automatisations Lua |
 | Paramètres | Langue, touches du menu, touche du point de passage et raccourcis des options |
 

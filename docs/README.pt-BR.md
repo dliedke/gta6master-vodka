@@ -13,6 +13,8 @@ Um trainer para o modo single-player de GTA VI no Windows x64, que funciona com 
 <p align="center">
   <img src="images/menu-favorites.png" alt="Favoritos" width="49%">
   <img src="images/menu-vehicle.png" alt="Veículo" width="49%">
+  <img src="images/snow-night.jpg" alt="Neve à noite" width="49%">
+  <img src="images/snow-day.jpg" alt="Neve de dia" width="49%">
 </p>
 
 ## Início rápido
@@ -48,10 +50,10 @@ Injete no `vodka.exe`, não no `vodka-launcher.exe`. Enquanto o menu está abert
 | --- | --- |
 | Jogador | Modo deus, vida e colete, fôlego infinito, nível de procurado e nunca procurado, corrida rápida, invisibilidade, sem ragdoll, morte com um tiro, arma de teleporte, super pulo, depósitos no banco BuckMe |
 | Atributos | Níveis do personagem, perfil criminal e pontuação, relacionamento (ambos podem ser travados) e dinheiro |
-| Veículo | Gerar entre 329 modelos por categoria, com favoritos e recentes, pintura (cor primária e secundária), reparo e reparo automático, boost, nitro, pneus à prova de balas, combustível infinito, portas, luzes, extras, velocímetro na tela |
+| Veículo | Gerar entre 329 modelos por categoria, com favoritos e recentes, pintura (cor primária e secundária), reparo, reparo e limpeza automáticos, boost, nitro, pneus à prova de balas, combustível infinito, portas, luzes, extras, velocímetro na tela |
 | Armas | Pegar e equipar armas, coleções de armas, recarga de munição, munição infinita e munição explosiva |
 | Mapa | Teleporte para o waypoint e automático, locais salvos, coordenadas, desfazer teleporte |
-| Mundo | Hora e clima, velocidade do jogo (0.1x-2x), densidade de trânsito e pedestres, apagão, ações na área próxima |
+| Mundo | Hora e clima, neve experimental (flocos leves que deixam as ruas brancas, efeito visual), velocidade do jogo (0.1x-2x), densidade de trânsito e pedestres, apagão, ações na área próxima |
 | Scripts | Suas próprias abas e automações em Lua |
 | Configurações | Idioma, teclas do menu, tecla do waypoint e atalhos de opções |
 

@@ -9,6 +9,7 @@
 #include "player_progress.hpp"
 #include "vehicle_spawn.hpp"
 #include "vehicle_paint.hpp"
+#include "snow.hpp"
 #include "super_jump.hpp"
 
 #include <Windows.h>
@@ -1071,6 +1072,7 @@ void tick() {
     trainer_features::tick();
     tick_shooting_modifiers();
     super_jump::tick();
+    snow::tick();
     tick_auto_waypoint();
     tick_weapon_acquisition();
     tick_weapon_collection_scan();

@@ -13,6 +13,8 @@ A single-player GTA VI trainer for Windows x64 that runs with the [vodka](https:
 <p align="center">
   <img src="docs/images/menu-favorites.png" alt="Favorites" width="49%">
   <img src="docs/images/menu-vehicle.png" alt="Vehicle" width="49%">
+  <img src="docs/images/snow-night.jpg" alt="Snow at night" width="49%">
+  <img src="docs/images/snow-day.jpg" alt="Snow by day" width="49%">
 </p>
 
 ## Quick start
@@ -48,10 +50,10 @@ Inject into `vodka.exe`, not `vodka-launcher.exe`. While the menu is open, the g
 | --- | --- |
 | Player | God mode, health and armour, unlimited stamina, wanted level and never wanted, fast run, invisibility, no ragdoll, one-shot kill, teleport gun, super jump, BuckMe bank deposits |
 | Attributes | Character ranks, criminal profile and score, relationship (both can be locked) and cash |
-| Vehicle | Spawn from 329 models by category, with favorites and recent, paint (primary and secondary colour), repair and auto-repair, boost, nitro, bulletproof tyres, infinite fuel, doors, lights, extras, speedometer overlay |
+| Vehicle | Spawn from 329 models by category, with favorites and recent, paint (primary and secondary colour), repair, automatic repair and cleaning, boost, nitro, bulletproof tyres, infinite fuel, doors, lights, extras, speedometer overlay |
 | Weapons | Get and equip weapons, weapon collections, ammo refill, infinite ammo and explosive ammo |
 | Map | Waypoint teleport and auto-teleport, saved locations, coordinates, undo teleport |
-| World | Time and weather control, game speed (0.1x-2x), traffic and pedestrian density, blackout, nearby-area actions |
+| World | Time and weather control, experimental snow (soft flakes that turn the streets white, a visual effect), game speed (0.1x-2x), traffic and pedestrian density, blackout, nearby-area actions |
 | Scripts | Your own Lua tabs and automations |
 | Settings | Language, menu keys, the waypoint key and option hotkeys |
 

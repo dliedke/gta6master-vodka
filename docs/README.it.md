@@ -13,6 +13,8 @@ Un trainer per la modalità giocatore singolo di GTA VI su Windows x64, che funz
 <p align="center">
   <img src="images/menu-favorites.png" alt="Preferiti" width="49%">
   <img src="images/menu-vehicle.png" alt="Veicolo" width="49%">
+  <img src="images/snow-night.jpg" alt="Neve di notte" width="49%">
+  <img src="images/snow-day.jpg" alt="Neve di giorno" width="49%">
 </p>
 
 ## Avvio rapido
@@ -48,10 +50,10 @@ Inietta in `vodka.exe`, non in `vodka-launcher.exe`. Mentre il menu è aperto, i
 | --- | --- |
 | Giocatore | Modalità dio, salute e armatura, stamina illimitata, livello di ricercato e mai ricercato, corsa veloce, invisibilità, niente ragdoll, uccisione con un colpo, pistola teletrasporto, super salto, depositi bancari BuckMe |
 | Attributi | Gradi del personaggio, profilo criminale e punteggio, relazione (entrambi bloccabili) e denaro |
-| Veicolo | Generazione tra 329 modelli per categoria, con preferiti e recenti, verniciatura (colore primario e secondario), riparazione e riparazione automatica, boost, nitro, gomme antiproiettile, carburante infinito, portiere, luci, extra, tachimetro in sovrimpressione |
+| Veicolo | Generazione tra 329 modelli per categoria, con preferiti e recenti, verniciatura (colore primario e secondario), riparazione, riparazione e pulizia automatiche, boost, nitro, gomme antiproiettile, carburante infinito, portiere, luci, extra, tachimetro in sovrimpressione |
 | Armi | Ottieni ed equipaggia armi, collezioni di armi, ricarica, munizioni infinite e munizioni esplosive |
 | Mappa | Teletrasporto al waypoint e automatico, posizioni salvate, coordinate, annulla teletrasporto |
-| Mondo | Ora e meteo, velocità di gioco (0.1x-2x), densità di traffico e pedoni, blackout, azioni nella zona vicina |
+| Mondo | Ora e meteo, neve sperimentale (fiocchi soffici che imbiancano le strade, effetto visivo), velocità di gioco (0.1x-2x), densità di traffico e pedoni, blackout, azioni nella zona vicina |
 | Script | Le tue schede e automazioni Lua |
 | Impostazioni | Lingua, tasti del menu, tasto del waypoint e tasti rapidi delle opzioni |
 

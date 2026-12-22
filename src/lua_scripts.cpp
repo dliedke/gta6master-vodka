@@ -2,6 +2,7 @@
 
 #include "focus_lock.hpp"
 #include "game_features.hpp"
+#include "snow.hpp"
 #include "super_jump.hpp"
 #include "i18n.hpp"
 #include "logger.hpp"
@@ -1114,6 +1115,7 @@ constexpr TrainerOption kTrainerOptions[]{
         world_features::set_game_paused},
     {"blackout", world_features::far_lights_available, world_features::far_lights_disabled,
         world_features::set_far_lights_disabled},
+    {"snow", snow::available, snow::enabled, snow::set_enabled},
     {"random_peds_flee", game_features::random_peds_flee_available, game_features::random_peds_flee_enabled,
         game_features::set_random_peds_flee_enabled},
     {"game_speed", world_features::time_scale_available, world_features::time_scale_enabled,

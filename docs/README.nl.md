@@ -13,6 +13,8 @@ Een singleplayer-trainer voor GTA VI op Windows x64 die werkt met de runners [vo
 <p align="center">
   <img src="images/menu-favorites.png" alt="Favorieten" width="49%">
   <img src="images/menu-vehicle.png" alt="Voertuig" width="49%">
+  <img src="images/snow-night.jpg" alt="Sneeuw 's nachts" width="49%">
+  <img src="images/snow-day.jpg" alt="Sneeuw overdag" width="49%">
 </p>
 
 ## Snel aan de slag
@@ -48,10 +50,10 @@ Injecteer in `vodka.exe`, niet in `vodka-launcher.exe`. Zolang het menu open is,
 | --- | --- |
 | Speler | Godmodus, gezondheid en pantser, onbeperkt uithoudingsvermogen, wanted-niveau en nooit gezocht, snel rennen, onzichtbaarheid, geen ragdoll, in één schot dood, teleportgeweer, supersprong, BuckMe-bankstortingen |
 | Attributen | Rangen van het personage, crimineel profiel en score, relatie (beide te vergrendelen) en geld |
-| Voertuig | Spawnen uit 329 modellen per categorie, met favorieten en recent, lak (primaire en secundaire kleur), reparatie en automatische reparatie, boost, nitro, kogelvrije banden, oneindige brandstof, deuren, lichten, extra's, snelheidsmeter-overlay |
+| Voertuig | Spawnen uit 329 modellen per categorie, met favorieten en recent, lak (primaire en secundaire kleur), reparatie, automatisch repareren en schoonmaken, boost, nitro, kogelvrije banden, oneindige brandstof, deuren, lichten, extra's, snelheidsmeter-overlay |
 | Wapens | Wapens krijgen en uitrusten, wapencollecties, munitie bijvullen, oneindige munitie en explosieve munitie |
 | Kaart | Teleporteren naar het waypoint en automatisch, opgeslagen locaties, coördinaten, teleport ongedaan maken |
-| Wereld | Tijd en weer, spelsnelheid (0.1x-2x), verkeers- en voetgangersdichtheid, stroomuitval, acties in de omgeving |
+| Wereld | Tijd en weer, experimentele sneeuw (zachte vlokken die de straten wit maken, een visueel effect), spelsnelheid (0.1x-2x), verkeers- en voetgangersdichtheid, stroomuitval, acties in de omgeving |
 | Scripts | Je eigen Lua-tabbladen en automatiseringen |
 | Instellingen | Taal, menutoetsen, waypoint-toets en sneltoetsen voor opties |
 

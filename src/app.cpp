@@ -14,6 +14,7 @@
 #include "key_state.hpp"
 #include "pad_filter.hpp"
 #include "menu_search.hpp"
+#include "snow.hpp"
 #include "super_jump.hpp"
 
 #include <d3d11.h>
@@ -320,7 +321,7 @@ enum class Option {
     VehicleInvincible, Nitro, InfiniteAmmoAllWeapons, KeepWeaponsOnDeath, AutoRefillAmmo,
     InfiniteAmmoClip, InfiniteAmmo, AutoWaypoint, FollowSystemClock, ClockPause, RandomPedsFlee,
     NoRandomPolice, NoRandomTrains, NoRandomBoats, PauseGame, Blackout, GameSpeed, LockLuciaProfile,
-    LockJasonProfile, LockRelationship, ExplosiveAmmo, SuperJump, SuperJumpExplosiveLanding, Count
+    LockJasonProfile, LockRelationship, ExplosiveAmmo, SuperJump, SuperJumpExplosiveLanding, Snow, Count
 };
 
 struct OptionSpec {
@@ -476,6 +477,8 @@ constexpr OptionSpec option_specs[]{
         [] { return super_jump::available() || super_jump::explosive_landing(); },
         [] { return super_jump::explosive_landing(); },
         [](bool value) { return super_jump::set_explosive_landing(value); }},
+    {Option::Snow, "snow", Text::Snow, [] { return snow::available() || snow::enabled(); },
+        [] { return snow::enabled(); }, [](bool value) { return snow::set_enabled(value); }},
 };
 
 #undef TRAINER_TOGGLE
@@ -938,6 +941,7 @@ public:
             if (!focus_lock::apply_request()) game_features::report_status(Text::InfiniteFocusFailed);
             // Game speeds above 1x: the frame timer hook also belongs to this thread.
             if (!world_features::sync_time_scale_hook()) game_features::report_status(Text::GameSpeedFastFailed);
+            if (!snow::sync()) game_features::report_status(Text::SnowFailed);
             apply_autostart();
             // Probes every 2 s until the game has a gamepad reading to hook.
             if (native_invoker::ready()) pad_filter::install(native_invoker::game_image_base());
@@ -1151,6 +1155,16 @@ private:
                 RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value >= 2 && value <= 50)
             super_jump_height_ = static_cast<float>(value);
         super_jump::set_height(super_jump_height_);
+        const auto load_percent = [](const wchar_t* name, float& amount) {
+            DWORD percent{}, bytes = sizeof(percent);
+            if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", name, RRF_RT_REG_DWORD, nullptr,
+                    &percent, &bytes) == ERROR_SUCCESS && percent >= 10 && percent <= 100)
+                amount = static_cast<float>(percent);
+        };
+        load_percent(L"SnowFalling", snow_falling_);
+        load_percent(L"SnowGround", snow_ground_);
+        snow::set_falling(snow_falling_ / 100.0f);
+        snow::set_ground(snow_ground_ / 100.0f);
         value = 0;
         size = sizeof(value);
         if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"ExplosiveAmmoType",
@@ -1993,6 +2007,19 @@ private:
         section(text(Text::RandomWorldSection));
         for (const auto option : {Option::NoRandomPolice, Option::NoRandomTrains, Option::NoRandomBoats})
             option_checkbox(option);
+        section(text(Text::SnowSection));
+        option_checkbox(Option::Snow);
+        ImGui::SetNextItemWidth(220.0f * dpi_scale_);
+        if (ImGui::SliderFloat(text(Text::SnowFalling), &snow_falling_, 10.0f, 100.0f, "%.0f%%", ImGuiSliderFlags_AlwaysClamp))
+            snow::set_falling(snow_falling_ / 100.0f);
+        if (ImGui::IsItemDeactivatedAfterEdit())
+            save_preference(L"SnowFalling", static_cast<DWORD>(std::lround(snow_falling_)));
+        ImGui::SetNextItemWidth(220.0f * dpi_scale_);
+        if (ImGui::SliderFloat(text(Text::SnowGround), &snow_ground_, 10.0f, 100.0f, "%.0f%%", ImGuiSliderFlags_AlwaysClamp))
+            snow::set_ground(snow_ground_ / 100.0f);
+        if (ImGui::IsItemDeactivatedAfterEdit())
+            save_preference(L"SnowGround", static_cast<DWORD>(std::lround(snow_ground_)));
+        ImGui::TextWrapped("%s", text(Text::SnowHelp));
         section(text(Text::WorldWeatherSection));
         if (state && !state->weather_types.empty()) {
             if (std::find(state->weather_types.begin(), state->weather_types.end(), selected_weather_) == state->weather_types.end()) {
@@ -4056,6 +4083,8 @@ private:
     float timecycle_strength_{1.0f};
     int world_explosion_type_{};
     float super_jump_height_{5.0f};
+    float snow_falling_{80.0f};
+    float snow_ground_{100.0f};
     int explosive_ammo_type_{};
     float explosive_ammo_size_{1.0f};
     std::vector<OptionHotkey> option_hotkeys_;
@@ -4229,7 +4258,9 @@ DWORD run_session(HINSTANCE instance) {
     if (runtime_thread.joinable()) runtime_thread.join();
     if (!game_features::shutdown()) gta6master_log::write("Timed out restoring temporary trainer settings before unload.");
     gta6master_log::write("gta6master menu session is stopping.");
-    const bool stopped = native_invoker::shutdown() && host_input_restored && pad_filter_restored;
+    const bool snow_removed = snow::shutdown();
+    if (!snow_removed) gta6master_log::write("The snow hooks could not be removed.");
+    const bool stopped = snow_removed && native_invoker::shutdown() && host_input_restored && pad_filter_restored;
     if (!stopped) gta6master_log::write("Hook shutdown failed; the DLL remains pinned.");
     gta6master_log::set_game_image(0, 0);
     gta6master_log::remove_exception_reporter();
