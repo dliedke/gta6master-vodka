@@ -44,6 +44,12 @@ constexpr std::uint64_t tyres = 0xCAEF901A142F5B16;
 constexpr std::uint64_t armour_max = 0x9B2B5774602469A3, armour_set = 0xC3357AF4A6E5DEC9;
 constexpr std::uint64_t focus = 0x99BABF1DDA091077, clear_focus = 0x1B6C104179335083;
 constexpr std::uint64_t collision_request = 0xAF2E76B07C5728E9, collision_ready = 0xEC63BA54940423B9;
+// The game's own way to stream a place in before a cut or a jump: buildings, textures and objects,
+// not just the collision. Optional; without them a teleport only waits for the collision.
+constexpr std::uint64_t scene_start_sphere = 0x40D0E830AEC0755A, scene_stop = 0x63C1863CA574FEE6;
+constexpr std::uint64_t scene_active = 0x3888A0D530BA20AF, scene_loaded = 0xA3F8F868F6F608E4;
+constexpr float scene_radius = 150.0f;
+constexpr ULONGLONG scene_wait_limit = 5000;
 constexpr std::uint64_t ground_query = 0x9CE61954D5D63565;
 constexpr std::uint64_t coordinates = 0x6C660BB25792A0F9, heading_get = 0x91D0AAF83DCF226A;
 constexpr std::uint64_t move = 0xA3DF0FC3F6E71CA9;
@@ -147,7 +153,11 @@ struct Teleport {
     ULONGLONG started{}, placed{}, focused{};
     unsigned ready_samples{};
     bool ground_found{};
+    enum class Scene { NotAsked, Loading, Done } scene{};
+    bool scene_owned{}; // a scene load of ours is running; nothing but us ends it
+    ULONGLONG scene_started{};
 } teleport;
+bool scene_faulted{}; // the start faulted inside the game; not tried again this session
 struct TeleportUndo {
     Ped ped{};
     Entity entity{};
@@ -595,7 +605,13 @@ bool capture(Toggle feature, Entity entity, Applied& state) {
     state.active = true;
     return true;
 }
+void stop_scene() {
+    if (!teleport.scene_owned) return;
+    teleport.scene_owned = false;
+    invoke<void>(scene_stop);
+}
 void finish_teleport(Text result) {
+    stop_scene();
     if (result == Text::TeleportVerified) {
         if (teleport.undo) {
             last_teleport = {};
@@ -883,6 +899,61 @@ LandingSpot approach_point(Vector3 center, Vector3 origin, bool origin_valid, fl
     }
     return fallback; // Collision there is not loaded yet; the ground and water checks still run.
 }
+// Asks the game to load everything around the final target. False when there is nothing to wait for.
+bool begin_scene(ULONGLONG now) {
+    teleport.scene = Teleport::Scene::Done;
+    if (scene_faulted || !handlers({scene_start_sphere, scene_stop, scene_active, scene_loaded})) return false;
+    // Starting one replaces whatever is loading, so leave the game's own alone.
+    if (invoke<bool>(scene_active)) {
+        gta6master_log::write("Teleport scene: the game is loading a scene of its own; not preloading.");
+        return false;
+    }
+    const bool accepted = invoke<bool>(scene_start_sphere, teleport.target, scene_radius, std::int32_t{0});
+    if (native_invoker::last_call_fault()) {
+        scene_faulted = true;
+        gta6master_log::write("Teleport scene: the preload failed inside the game; off for this session.");
+        return false;
+    }
+    if (!accepted) {
+        gta6master_log::write("Teleport scene: the game refused the preload.");
+        return false;
+    }
+    teleport.scene = Teleport::Scene::Loading;
+    teleport.scene_owned = true;
+    teleport.scene_started = now;
+    return true;
+}
+// True while the teleport should keep waiting for the scene.
+bool scene_loading(Entity entity, ULONGLONG now) {
+    const auto elapsed = now - teleport.scene_started;
+    const char* outcome{};
+    if (!invoke<bool>(scene_active)) {
+        teleport.scene_owned = false;
+        outcome = "ended by the game";
+    } else if (invoke<bool>(scene_loaded)) {
+        outcome = "ready";
+    } else if (elapsed >= scene_wait_limit) {
+        outcome = "not ready, going anyway";
+    } else if (teleport.origin_valid) {
+        // With the streaming focus away the ground under the character can unload.
+        const auto position = invoke<Vector3>(coordinates, entity, true);
+        if (finite(position) && position.z < teleport.origin.z - 5.0f) outcome = "cut short, the character is falling";
+    }
+    if (!outcome) return true;
+    teleport.scene = Teleport::Scene::Done;
+    char details[192];
+    std::snprintf(details, sizeof(details),
+        "Teleport scene at (%.2f, %.2f, %.2f), radius %.0f m: %s after %llu ms (%llu ms since the request).",
+        teleport.target.x, teleport.target.y, teleport.target.z, scene_radius, outcome,
+        static_cast<unsigned long long>(elapsed), static_cast<unsigned long long>(now - teleport.started));
+    gta6master_log::write(details);
+    return false;
+}
+void move_to_target(Entity entity, ULONGLONG now) {
+    invoke<void>(move, entity, teleport.target, teleport.heading, false, std::int32_t{0}, 0.0f);
+    teleport.moved = true;
+    teleport.placed = now;
+}
 void teleport_tick() {
     if (!teleport_active.load()) return;
     const auto ped = invoke<Ped>(player, 0);
@@ -892,7 +963,8 @@ void teleport_tick() {
         finish_teleport(Text::TeleportCancelled); return;
     }
     const auto now = GetTickCount64();
-    if (now - teleport.started > 12000) {
+    // The scene wait has a limit of its own, and the move follows it at once.
+    if (teleport.scene == Teleport::Scene::NotAsked && now - teleport.started > 12000) {
         char details[192];
         std::snprintf(details, sizeof(details),
             "Teleport to (%.2f, %.2f, %.2f) timed out: ground %s, collision ready samples %u.",
@@ -918,6 +990,15 @@ void teleport_tick() {
     }
     invoke<void>(collision_request, teleport.target);
     const float clearance = target == ped ? 0.5f : 1.0f;
+    if (teleport.scene == Teleport::Scene::Loading) {
+        if (scene_loading(target, now)) return;
+        if (teleport.ground) {
+            if (const auto z = ground_height(teleport.target.x, teleport.target.y))
+                teleport.target.z = *z + clearance;
+        }
+        move_to_target(target, now);
+        return;
+    }
     float ground_z{};
     if (teleport.ground) {
         const auto z = ground_height(teleport.target.x, teleport.target.y);
@@ -978,9 +1059,8 @@ void teleport_tick() {
             return;
         }
     }
-    invoke<void>(move, target, teleport.target, teleport.heading, false, std::int32_t{0}, 0.0f);
-    teleport.moved = true;
-    teleport.placed = now;
+    if (begin_scene(now)) return;
+    move_to_target(target, now);
 }
 } // namespace
 
