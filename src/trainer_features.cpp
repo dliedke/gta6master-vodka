@@ -50,6 +50,11 @@ constexpr std::uint64_t scene_start_sphere = 0x40D0E830AEC0755A, scene_stop = 0x
 constexpr std::uint64_t scene_active = 0x3888A0D530BA20AF, scene_loaded = 0xA3F8F868F6F608E4;
 constexpr float scene_radius = 150.0f;
 constexpr ULONGLONG scene_wait_limit = 5000;
+// Whether the collision around an entity has loaded. Optional; asked only while one is held.
+constexpr std::uint64_t collision_around = 0xAD4630A3414E9FF6;
+// A known spot whose collision still has not come after this long: put the character there anyway,
+// frozen, because the game streams around the player better than around a focus point.
+constexpr ULONGLONG hold_after = 4000, hold_minimum = 500, hold_limit = 8000, hold_home_limit = 3000;
 constexpr std::uint64_t ground_query = 0x9CE61954D5D63565;
 constexpr std::uint64_t coordinates = 0x6C660BB25792A0F9, heading_get = 0x91D0AAF83DCF226A;
 constexpr std::uint64_t move = 0xA3DF0FC3F6E71CA9;
@@ -156,6 +161,14 @@ struct Teleport {
     enum class Scene { NotAsked, Loading, Done } scene{};
     bool scene_owned{}; // a scene load of ours is running; nothing but us ends it
     ULONGLONG scene_started{};
+    ULONGLONG probed{}; // since when the ground probe answers at the target's height
+    bool collision_logged{};
+    // The entity is frozen in place until the ground there has loaded: at the target, or back at the
+    // origin when it never did.
+    enum class Hold { None, Target, Origin } hold{};
+    ULONGLONG held{};
+    Text hold_result{}; // what a hold at the origin ends with
+    bool hold_refused{};
 } teleport;
 bool scene_faulted{}; // the start faulted inside the game; not tried again this session
 struct TeleportUndo {
@@ -610,7 +623,20 @@ void stop_scene() {
     teleport.scene_owned = false;
     invoke<void>(scene_stop);
 }
+// Unfreezes a held entity, back at the origin first when it is still at the target.
+void let_go(bool go_back) {
+    if (teleport.hold == Teleport::Hold::None) return;
+    const bool at_target = teleport.hold == Teleport::Hold::Target;
+    teleport.hold = Teleport::Hold::None;
+    if (!invoke<bool>(exists, teleport.entity)) return;
+    if (go_back && at_target)
+        invoke<void>(move, teleport.entity, teleport.origin, teleport.origin_heading, false, std::int32_t{0}, 0.0f);
+    const bool keep = teleport.entity == teleport.ped &&
+        desired[static_cast<std::size_t>(Toggle::FreezePosition)].load();
+    invoke<void>(freeze, teleport.entity, keep);
+}
 void finish_teleport(Text result) {
+    let_go(false);
     stop_scene();
     if (result == Text::TeleportVerified) {
         if (teleport.undo) {
@@ -899,6 +925,37 @@ LandingSpot approach_point(Vector3 center, Vector3 origin, bool origin_valid, fl
     }
     return fallback; // Collision there is not loaded yet; the ground and water checks still run.
 }
+// What says there is something to stand on at the target, or null while nothing does. For a known spot
+// the game's own answer can take over 11 s (Tyrone), so the ground probe counts too once it has
+// answered for 0.6 s, as in Kerosene's teleport. It finds the highest surface: below a roof only the
+// game's answer counts.
+const char* collision_source(ULONGLONG now) {
+    if (invoke<bool>(collision_ready, teleport.target)) return "reported by the game";
+    if (teleport.ground) return nullptr;
+    if (teleport.hold == Teleport::Hold::Target && now - teleport.held >= hold_minimum &&
+        find_handler(collision_around) && invoke<bool>(collision_around, teleport.entity))
+        return "reported around the character";
+    const auto z = ground_height(teleport.target.x, teleport.target.y);
+    if (!z || *z > teleport.target.z + 0.5f || *z < teleport.target.z - 3.0f) {
+        teleport.probed = 0;
+        return nullptr;
+    }
+    if (!teleport.probed) teleport.probed = now;
+    return now - teleport.probed < 600 ? nullptr : "found by the ground probe";
+}
+bool collision_there(ULONGLONG now) {
+    const char* source = collision_source(now);
+    if (!source) return false;
+    if (!teleport.ground && !teleport.collision_logged) {
+        teleport.collision_logged = true;
+        char details[160];
+        std::snprintf(details, sizeof(details), "Teleport collision at (%.2f, %.2f, %.2f): %s after %llu ms.",
+            teleport.target.x, teleport.target.y, teleport.target.z, source,
+            static_cast<unsigned long long>(now - teleport.started));
+        gta6master_log::write(details);
+    }
+    return true;
+}
 // Asks the game to load everything around the final target. False when there is nothing to wait for.
 bool begin_scene(ULONGLONG now) {
     teleport.scene = Teleport::Scene::Done;
@@ -933,7 +990,7 @@ bool scene_loading(Entity entity, ULONGLONG now) {
     } else if (invoke<bool>(scene_loaded)) {
         outcome = "ready";
     } else if (elapsed >= scene_wait_limit) {
-        outcome = "not ready, going anyway";
+        outcome = "not ready, no longer waiting for it";
     } else if (teleport.origin_valid) {
         // With the streaming focus away the ground under the character can unload.
         const auto position = invoke<Vector3>(coordinates, entity, true);
@@ -954,6 +1011,68 @@ void move_to_target(Entity entity, ULONGLONG now) {
     teleport.moved = true;
     teleport.placed = now;
 }
+// Freezes the entity at the target, or back at the origin. False when the game does not take the freeze.
+bool begin_hold(Entity entity, Teleport::Hold where, ULONGLONG now) {
+    const bool home = where == Teleport::Hold::Origin;
+    invoke<void>(freeze, entity, true);
+    if (native_invoker::last_call_fault()) return false;
+    stop_scene();
+    invoke<void>(clear_focus); // from here on the game streams around the player
+    const auto& spot = home ? teleport.origin : teleport.target;
+    invoke<void>(collision_request, spot);
+    invoke<void>(move, entity, spot, home ? teleport.origin_heading : teleport.heading, false, std::int32_t{0}, 0.0f);
+    teleport.hold = where;
+    teleport.held = now;
+    teleport.probed = 0;
+    teleport.ready_samples = 0;
+    return true;
+}
+// Takes a held entity back to where the teleport started, to end there with `result`.
+void go_home(Entity entity, Text result, ULONGLONG now) {
+    teleport.hold_result = result;
+    if (begin_hold(entity, Teleport::Hold::Origin, now)) return;
+    let_go(true);
+    finish_teleport(result);
+}
+void hold_tick(Entity entity, ULONGLONG now) {
+    const bool home = teleport.hold == Teleport::Hold::Origin;
+    const auto spot = home ? teleport.origin : teleport.target;
+    const auto elapsed = now - teleport.held;
+    if (elapsed >= 100) {
+        const auto at = invoke<Vector3>(coordinates, entity, true);
+        const float drift = finite(at) ? std::hypot(at.x - spot.x, at.y - spot.y, at.z - spot.z) : 0.0f;
+        if (drift > 50.0f) { // a respawn or a mission: the character is the game's again
+            gta6master_log::write("Teleport hold: the game moved the character away; letting go.");
+            finish_teleport(home ? teleport.hold_result : Text::TeleportCancelled);
+            return;
+        }
+        if (drift > 0.5f)
+            invoke<void>(move, entity, spot, home ? teleport.origin_heading : teleport.heading, false,
+                std::int32_t{0}, 0.0f);
+    }
+    invoke<void>(collision_request, spot);
+    if (home) {
+        const bool loaded = invoke<bool>(collision_ready, spot) ||
+            (find_handler(collision_around) && invoke<bool>(collision_around, entity));
+        if ((loaded && elapsed >= hold_minimum) || elapsed >= hold_home_limit) finish_teleport(teleport.hold_result);
+        return;
+    }
+    if (collision_there(now)) {
+        if (++teleport.ready_samples < 3 || elapsed < hold_minimum) return;
+        char details[96];
+        std::snprintf(details, sizeof(details), "Teleport hold: let go after %llu ms.",
+            static_cast<unsigned long long>(elapsed));
+        gta6master_log::write(details);
+        let_go(false);
+        teleport.moved = true;
+        teleport.placed = now;
+        return;
+    }
+    teleport.ready_samples = 0;
+    if (elapsed < hold_limit) return;
+    gta6master_log::write("Teleport hold: the ground there never loaded; going back to where the teleport started.");
+    go_home(entity, Text::TeleportTimedOut, now);
+}
 void teleport_tick() {
     if (!teleport_active.load()) return;
     const auto ped = invoke<Ped>(player, 0);
@@ -963,8 +1082,9 @@ void teleport_tick() {
         finish_teleport(Text::TeleportCancelled); return;
     }
     const auto now = GetTickCount64();
-    // The scene wait has a limit of its own, and the move follows it at once.
-    if (teleport.scene == Teleport::Scene::NotAsked && now - teleport.started > 12000) {
+    if (teleport.hold != Teleport::Hold::None) { hold_tick(target, now); return; }
+    // The scene wait has a limit of its own.
+    if (!teleport.moved && teleport.scene != Teleport::Scene::Loading && now - teleport.started > 12000) {
         char details[192];
         std::snprintf(details, sizeof(details),
             "Teleport to (%.2f, %.2f, %.2f) timed out: ground %s, collision ready samples %u.",
@@ -989,13 +1109,17 @@ void teleport_tick() {
         teleport.focused = now;
     }
     invoke<void>(collision_request, teleport.target);
-    const float clearance = target == ped ? 0.5f : 1.0f;
-    if (teleport.scene == Teleport::Scene::Loading) {
-        if (scene_loading(target, now)) return;
-        if (teleport.ground) {
-            if (const auto z = ground_height(teleport.target.x, teleport.target.y))
-                teleport.target.z = *z + clearance;
-        }
+    // A standing character's position is about 1 m above its feet; any less and it arrives waist-deep
+    // in the ground and stays there until it moves.
+    constexpr float clearance = 1.0f;
+    // A known spot loads its scene right away, next to the collision. A ground search has to find the
+    // final target first, so there the scene comes last and the move follows it.
+    if (!teleport.ground && teleport.scene == Teleport::Scene::NotAsked) begin_scene(now);
+    const bool waiting_for_scene = teleport.scene == Teleport::Scene::Loading && scene_loading(target, now);
+    if (teleport.ground && teleport.scene != Teleport::Scene::NotAsked) {
+        if (waiting_for_scene) return;
+        if (const auto z = ground_height(teleport.target.x, teleport.target.y))
+            teleport.target.z = *z + clearance;
         move_to_target(target, now);
         return;
     }
@@ -1007,8 +1131,25 @@ void teleport_tick() {
         ground_z = *z;
         teleport.target.z = ground_z + clearance;
     }
-    if (!invoke<bool>(collision_ready, teleport.target)) { teleport.ready_samples = 0; return; }
-    if (++teleport.ready_samples < 3 || now - teleport.started < 200) return;
+    if (!collision_there(now)) {
+        teleport.ready_samples = 0;
+        if (teleport.ground || waiting_for_scene || teleport.hold_refused || !teleport.origin_valid ||
+            now - teleport.started < hold_after || !find_handler(freeze)) return;
+        const auto z = ground_height(teleport.target.x, teleport.target.y);
+        const bool held = begin_hold(target, Teleport::Hold::Target, now);
+        teleport.hold_refused = !held;
+        char probe[32] = "nothing";
+        if (z) std::snprintf(probe, sizeof(probe), "%.2f", *z);
+        char details[224];
+        std::snprintf(details, sizeof(details),
+            "Teleport collision at (%.2f, %.2f, %.2f): none after %llu ms (ground probe: %s); %s.",
+            teleport.target.x, teleport.target.y, teleport.target.z,
+            static_cast<unsigned long long>(now - teleport.started), probe,
+            held ? "holding the character there while it loads" : "the character cannot be held there");
+        gta6master_log::write(details);
+        return;
+    }
+    if (++teleport.ready_samples < 3 || now - teleport.started < 200 || waiting_for_scene) return;
     if (teleport.approach > 0.0f && !teleport.approach_done) {
         teleport.approach_done = true;
         const Vector3 activity = teleport.target;
@@ -1059,7 +1200,7 @@ void teleport_tick() {
             return;
         }
     }
-    if (begin_scene(now)) return;
+    if (teleport.ground && begin_scene(now)) return;
     move_to_target(target, now);
 }
 } // namespace
@@ -1325,7 +1466,10 @@ void restore() {
     if (ped_spawn_work.active) release_ped_spawn_model();
     if (!spawned_peds.empty() && handlers({exists, delete_entity})) remove_tracked_peds();
     restore_nitro(); // Requests are game-owned; they can finish after this DLL unloads.
-    if (teleport_active.load()) finish_teleport(Text::TeleportCancelled);
+    if (teleport_active.load()) {
+        let_go(true);
+        finish_teleport(Text::TeleportCancelled);
+    }
     for (std::size_t i = 0; i < count; ++i) {
         desired[i].store(false);
         restore_one(static_cast<Toggle>(i));
@@ -1351,6 +1495,9 @@ bool undo_teleport(Ped ped, Entity entity) {
     result.undo = true;
     result.started = GetTickCount64();
     result.focused = result.started;
+    result.origin = invoke<Vector3>(coordinates, entity, true);
+    result.origin_heading = invoke<float>(heading_get, entity);
+    result.origin_valid = finite(result.origin) && std::isfinite(result.origin_heading);
     teleport = result;
     invoke<void>(focus, result.target, Vector3{});
     invoke<void>(collision_request, result.target);
@@ -1382,7 +1529,12 @@ Text begin_teleport(Ped ped, Entity entity, Vector3 position, float heading, boo
 }
 bool cancel_teleport() {
     if (!ready() || !teleport_active.load()) return false;
-    return queue([] { if (teleport_active.load()) finish_teleport(Text::TeleportCancelled); });
+    return queue([] {
+        if (!teleport_active.load()) return;
+        if (teleport.hold == Teleport::Hold::Target)
+            go_home(teleport.entity, Text::TeleportCancelled, GetTickCount64());
+        else if (teleport.hold == Teleport::Hold::None) finish_teleport(Text::TeleportCancelled);
+    });
 }
 std::uint32_t teleport_finish_count() noexcept { return teleport_finished; }
 Text last_teleport_result() noexcept { return teleport_last_result; }
