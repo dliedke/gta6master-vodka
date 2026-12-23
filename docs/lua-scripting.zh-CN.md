@@ -54,7 +54,7 @@ trainer.run("acquire_weapon", trainer.catalog("weapons")[1], 100)
 
 | 分类 | 选项 |
 | --- | --- |
-| 玩家 | `invincibility`、`infinite_stamina`、`keep_vitals`、`disable_special_ability`、`one_shot_kill`、`teleport_gun`、`explosive_ammo`、`super_jump`、`super_jump_explosive_landing`、`noclip`、`auto_walk`、`drunk_effect`、`first_person`、`fast_run`、`no_gravity`、`entity_no_gravity`、`no_ragdoll`、`invisible`、`infinite_breath`、`auto_heal`、`no_damage`、`freeze_position`、`no_collision`、`only_player_damage`、`infinite_focus` |
+| 玩家 | `invincibility`、`infinite_stamina`、`keep_vitals`、`disable_special_ability`、`one_shot_kill`、`teleport_gun`、`explosive_ammo`、`super_jump`、`super_jump_explosive_landing`、`noclip`、`body_shape`、`auto_walk`、`drunk_effect`、`first_person`、`fast_run`、`no_gravity`、`entity_no_gravity`、`no_ragdoll`、`invisible`、`infinite_breath`、`auto_heal`、`no_damage`、`freeze_position`、`no_collision`、`only_player_damage`、`infinite_focus` |
 | 通缉 | `never_wanted`、`disable_wanted`、`everyone_ignore`、`police_ignore` |
 | 传送 | `auto_waypoint` |
 | 载具 | `auto_repair`、`vehicle_invincible`、`vehicle_invisible`、`bulletproof_tyres`、`nitro`、`infinite_fuel`、`auto_upright`、`vehicle_no_gravity` |
@@ -66,12 +66,14 @@ trainer.run("acquire_weapon", trainer.catalog("weapons")[1], 100)
 
 进度锁定会在游戏改变时把角色的犯罪档案和分数在一秒内恢复，伴侣关系在 2 秒内恢复；锁定期间设置新的档案、分数或伴侣关系会保留新值。`set_criminal_profile` 接受 0 职业、1 老练、2 暴力、3 疯狂或 4 无可救药；`set_criminal_score` 接受 -100 到 10，并移除无可救药。`set_criminal_record`（等级 0 疯狂到 3 职业）设置对应的档案。
 
+`set_body_shape` 接受角色、脂肪（-100 到 150）和肌肉（-50 到 150），单位为百分比；0 为角色原本的体型。`body_shape` 开启且正在操控该角色时生效。脚本设置的数值不会保存到菜单偏好中。
+
 | 分类 | 操作 |
 | --- | --- |
 | 传送 | `teleport_to_waypoint`、`undo_teleport`、`cancel_teleport`、`clear_waypoint`、`teleport_forward`、`teleport_up`、`teleport_down`、`teleport_to`、`set_heading`、`save_location`、`teleport_to_location`、`delete_location` |
 | 武器 | `acquire_weapon`、`equip_weapon`、`set_ammo_by_type`、`give_weapon_collection`、`give_largest_weapon_collection`、`refill_current_weapon`、`fill_best_weapon_clip`、`drop_current_weapon`、`remove_all_ammo`、`hide_carried_weapons` |
 | 世界 | `set_clock`、`clock_add_hours`、`set_clock_speed`、`restore_clock_speed`、`set_time_scale`、`restore_time_scale`、`set_traffic_density`、`set_pedestrian_density`、`set_weather`、`restore_weather`、`random_weather`、`clear_weather_override`、`set_wind_direction`、`set_gravity_level`、`clear_area`、`stop_fires`、`repair_nearby_vehicles`、`launch_nearby_vehicles`、`explode_nearby_vehicles`、`set_camera_shake`、`stop_camera_shake`、`set_timecycle_strength`、`clear_screen_effects`、`skip_radio_station`、`explosion_ahead` |
-| 玩家 | `restore_health`、`restore_vitals`、`set_vital`、`set_max_health`、`set_health_recharge`、`set_opacity`、`clean_player`、`activate_special_ability`、`launch_upward`、`jump`、`suicide`、`extinguish_player`、`set_accuracy`、`set_sweat`、`set_move_rate`、`set_noclip_speed`、`refill_armour`、`clone_player`、`spawn_ped`、`delete_spawned_peds`、`restore_stamina`、`get_unstuck`、`bring_secondary_player`、`teleport_to_secondary_player`、`set_stamina_modifiers`、`reset_stamina_modifiers` |
+| 玩家 | `restore_health`、`restore_vitals`、`set_vital`、`set_max_health`、`set_health_recharge`、`set_opacity`、`clean_player`、`activate_special_ability`、`launch_upward`、`jump`、`suicide`、`extinguish_player`、`set_accuracy`、`set_sweat`、`set_move_rate`、`set_noclip_speed`、`set_body_shape`、`refill_armour`、`clone_player`、`spawn_ped`、`delete_spawned_peds`、`restore_stamina`、`get_unstuck`、`bring_secondary_player`、`teleport_to_secondary_player`、`set_stamina_modifiers`、`reset_stamina_modifiers` |
 | 通缉与进度 | `clear_wanted_level`、`set_wanted_level`、`set_max_wanted_level`、`add_cash`、`add_bank`、`set_bank`、`set_attributes`、`set_criminal_record`、`set_criminal_profile`、`set_criminal_score`、`set_relationship` |
 | 载具 | `refresh_vehicle_catalog`、`collect_nearby_vehicle_models`、`spawn_vehicle`、`cancel_vehicle_spawn`、`repair_vehicle`、`burst_tyres`、`explode_vehicle`、`remove_tracker`、`unlock_vehicle`、`warp_into_nearest_vehicle`、`boost_vehicle`、`stop_vehicle`、`set_power_increase`、`set_max_speed`、`set_steer_bias`、`vehicle_engine`、`kill_engine`、`fill_fuel`、`empty_fuel`、`clean_vehicle`、`dirty_vehicle`、`upright_vehicle`、`launch_vehicle`、`mark_vehicle_owned`、`extinguish_vehicle`、`vehicle_handbrake`、`vehicle_burnout`、`vehicle_alarm`、`vehicle_seatbelt`、`vehicle_hazards`、`vehicle_interior_light`、`vehicle_fullbeam`、`set_vehicle_lights`、`set_door_lock`、`open_doors`、`close_doors`、`break_doors`、`toggle_extra` |
 

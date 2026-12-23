@@ -33,6 +33,8 @@ Inietta in `vodka.exe`, non in `vodka-launcher.exe`. Mentre il menu è aperto, i
 
 ## Novità di questo fork
 
+- **Forma del corpo.** Nella scheda Attributi, attiva **Cambia la forma del corpo (sperimentale)** e sposta i cursori di **grasso** e **muscoli** per rendere Lucia o Jason più grassi, più magri o più muscolosi, ognuno per conto suo. Si vede subito e nulla finisce nel salvataggio: disattivandolo torna il corpo originale. Portato da Kerosene, che si basa sul Modmee Character Editor e sulle ricerche di KLVS e Z-ROX.
+
 - **Noclip.** Attiva **Noclip** nella scheda Giocatore, o assegnagli un tasto rapido, per volare attraverso tutto, a piedi o in un veicolo. WASD muove nella direzione della telecamera, Spazio / Ctrl per salire e scendere, Maiusc veloce, Alt lento. Controller: levetta sinistra, RT / LT per salire e scendere, A veloce. Durante il volo i comandi sono mostrati in fondo allo schermo. Subito sotto trovi **Velocità del noclip** e **Trasparenza del noclip**. Disattivandolo cadi da dove ti trovi, e nulla ti ferisce finché non atterri. Portato da [Kerosene](https://github.com/ACDevkit/Kerosene).
 
 - **Neve.** Attiva **Neve (sperimentale)** nella scheda Mondo. Cadono fiocchi grandi e soffici, e strade, tetti, auto e piante diventano bianchi in pochi secondi, di giorno e di notte. I cursori **Intensità della nevicata** e **Neve a terra** regolano la quantità. Quando la disattivi, la neve si scioglie. È solo un effetto visivo: le strade non diventano scivolose, e riduce un po' le prestazioni.
@@ -70,7 +72,7 @@ Inietta in `vodka.exe`, non in `vodka-launcher.exe`. Mentre il menu è aperto, i
 | Scheda | In evidenza |
 | --- | --- |
 | Giocatore | Modalità dio, salute e armatura, stamina illimitata, livello di ricercato e mai ricercato, corsa veloce, invisibilità, niente ragdoll, uccisione con un colpo, pistola teletrasporto, super salto, noclip, depositi bancari BuckMe |
-| Attributi | Gradi del personaggio, profilo criminale e punteggio, relazione (entrambi bloccabili) e denaro |
+| Attributi | Gradi del personaggio, forma del corpo (grasso e muscoli), profilo criminale e punteggio, relazione (entrambi bloccabili) e denaro |
 | Veicolo | Generazione tra 329 modelli per categoria, con preferiti e recenti, verniciatura (colore primario e secondario), riparazione, riparazione e pulizia automatiche, boost, nitro, gomme antiproiettile, carburante infinito, portiere, luci, extra, tachimetro in sovrimpressione |
 | Armi | Ottieni ed equipaggia armi, collezioni di armi, ricarica, munizioni infinite e munizioni esplosive |
 | Mappa | Teletrasporto al waypoint e automatico, posizioni salvate, coordinate, annulla teletrasporto |

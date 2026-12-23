@@ -33,6 +33,8 @@ Injete no `vodka.exe`, não no `vodka-launcher.exe`. Enquanto o menu está abert
 
 ## Novidades deste fork
 
+- **Forma do corpo.** Na aba Atributos, ligue **Mudar a forma do corpo (experimental)** e mova os controles de **gordura** e **músculos** para deixar a Lucia ou o Jason mais gordos, mais magros ou mais musculosos, cada um separadamente. Aparece na hora e nada vai para o seu save: ao desligar, o corpo original volta. Portado do Kerosene, que se baseia no Modmee Character Editor e na pesquisa de KLVS e Z-ROX.
+
 - **Noclip.** Ligue **Noclip** na aba Jogador, ou dê um atalho a ele, para voar através de tudo, a pé ou em um veículo. WASD move na direção da câmera, Espaço / Ctrl sobem e descem, Shift acelera, Alt desacelera. Controle: analógico esquerdo, RT / LT sobem e descem, A acelera. Os controles aparecem na parte de baixo da tela enquanto você voa. Logo abaixo ficam **Velocidade do noclip** e **Transparência do noclip**. Ao desligar, você cai de onde estiver, e nada machuca você até pousar. Portado do [Kerosene](https://github.com/ACDevkit/Kerosene).
 
 - **Neve.** Ligue **Neve (experimental)** na aba Mundo. Flocos grandes e leves caem, e as ruas, os telhados, os carros e as plantas ficam brancos em poucos segundos, de dia e de noite. Os controles **Quantidade de neve caindo** e **Neve no chão** ajustam a intensidade. Ao desligar, a neve derrete. É só um efeito visual: as ruas não ficam escorregadias, e ele reduz um pouco o desempenho.
@@ -70,7 +72,7 @@ Injete no `vodka.exe`, não no `vodka-launcher.exe`. Enquanto o menu está abert
 | Aba | Destaques |
 | --- | --- |
 | Jogador | Modo deus, vida e colete, fôlego infinito, nível de procurado e nunca procurado, corrida rápida, invisibilidade, sem ragdoll, morte com um tiro, arma de teleporte, super pulo, noclip, depósitos no banco BuckMe |
-| Atributos | Níveis do personagem, perfil criminal e pontuação, relacionamento (ambos podem ser travados) e dinheiro |
+| Atributos | Níveis do personagem, forma do corpo (gordura e músculos), perfil criminal e pontuação, relacionamento (ambos podem ser travados) e dinheiro |
 | Veículo | Gerar entre 329 modelos por categoria, com favoritos e recentes, pintura (cor primária e secundária), reparo, reparo e limpeza automáticos, boost, nitro, pneus à prova de balas, combustível infinito, portas, luzes, extras, velocímetro na tela |
 | Armas | Pegar e equipar armas, coleções de armas, recarga de munição, munição infinita e munição explosiva |
 | Mapa | Teleporte para o waypoint e automático, locais salvos, coordenadas, desfazer teleporte |

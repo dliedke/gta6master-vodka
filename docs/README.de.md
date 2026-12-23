@@ -33,6 +33,8 @@ Injiziere in `vodka.exe`, nicht in `vodka-launcher.exe`. Solange das Menü geöf
 
 ## Neu in diesem Fork
 
+- **Körperform.** Schalte im Tab Attribute **Körperform ändern (experimentell)** ein und bewege die Regler für **Fett** und **Muskeln**, um Lucia oder Jason dicker, dünner oder muskulöser zu machen, jede Figur für sich. Es zeigt sich sofort, und nichts landet im Spielstand: Ausgeschaltet kommt der eigene Körper zurück. Portiert aus Kerosene, das auf dem Modmee Character Editor und der Forschung von KLVS und Z-ROX aufbaut.
+
 - **Noclip.** Schalte im Tab Spieler **Noclip** ein oder lege eine Taste dafür fest, um durch alles hindurchzufliegen, zu Fuß oder im Fahrzeug. WASD bewegt in Blickrichtung der Kamera, Leertaste / Strg hoch und runter, Umschalt schnell, Alt langsam. Controller: linker Stick, RT / LT hoch und runter, A schnell. Beim Fliegen steht die Steuerung unten im Bild. Direkt darunter stehen **Noclip-Tempo** und **Noclip-Transparenz**. Beim Ausschalten fällst du dort herunter, wo du bist, und bis zur Landung verletzt dich nichts. Portiert aus [Kerosene](https://github.com/ACDevkit/Kerosene).
 
 - **Schnee.** Schalte im Tab Welt **Schnee (experimentell)** ein. Große, weiche Flocken fallen, und Straßen, Dächer, Autos und Pflanzen werden in wenigen Sekunden weiß, bei Tag und bei Nacht. Die Regler **Schneefall** und **Schnee am Boden** bestimmen, wie viel. Beim Ausschalten schmilzt der Schnee. Das ist nur ein optischer Effekt: Die Straßen werden nicht rutschig, und er kostet etwas Leistung.
@@ -70,7 +72,7 @@ Injiziere in `vodka.exe`, nicht in `vodka-launcher.exe`. Solange das Menü geöf
 | Tab | Highlights |
 | --- | --- |
 | Spieler | Gottmodus, Gesundheit und Panzerung, unbegrenzte Ausdauer, Fahndungslevel und nie gesucht, schnelles Laufen, Unsichtbarkeit, kein Ragdoll, One-Shot-Kill, Teleport-Waffe, Supersprung, Noclip, BuckMe-Bankeinzahlungen |
-| Attribute | Charakterränge, kriminelles Profil und Wert, Beziehung (beides sperrbar) und Geld |
+| Attribute | Charakterränge, Körperform (Fett und Muskeln), kriminelles Profil und Wert, Beziehung (beides sperrbar) und Geld |
 | Fahrzeug | Spawnen aus 329 Modellen nach Kategorie, mit Favoriten und zuletzt erzeugten, Lackierung (Primär- und Sekundärfarbe), Reparatur, automatische Reparatur und Reinigung, Boost, Nitro, kugelsichere Reifen, unbegrenzter Treibstoff, Türen, Lichter, Extras, Tacho-Overlay |
 | Waffen | Waffen erhalten und ausrüsten, Waffensammlungen, Munition auffüllen, unbegrenzte Munition und explosive Munition |
 | Karte | Teleport zum Wegpunkt und Auto-Teleport, gespeicherte Orte, Koordinaten, Teleport rückgängig machen |

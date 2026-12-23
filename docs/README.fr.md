@@ -33,6 +33,8 @@ Injectez dans `vodka.exe`, pas dans `vodka-launcher.exe`. Tant que le menu est o
 
 ## Nouveautés de ce fork
 
+- **Morphologie.** Dans l’onglet Attributs, activez **Modifier la morphologie (expérimental)** et déplacez les curseurs de **graisse** et de **muscles** pour rendre Lucia ou Jason plus gros, plus minces ou plus musclés, chacun séparément. L’effet est immédiat et rien n’est écrit dans la sauvegarde : une fois désactivé, leur propre corps revient. Porté depuis Kerosene, qui s’appuie sur le Modmee Character Editor et les recherches de KLVS et Z-ROX.
+
 - **Noclip.** Activez **Noclip** dans l’onglet Joueur, ou donnez-lui un raccourci, pour voler à travers tout, à pied ou en véhicule. ZQSD/WASD déplace dans la direction de la caméra, Espace / Ctrl pour monter et descendre, Maj rapide, Alt lent. Manette : stick gauche, RT / LT pour monter et descendre, A rapide. Les commandes s’affichent en bas de l’écran pendant le vol. **Vitesse du noclip** et **Transparence du noclip** se trouvent juste en dessous. Quand vous le désactivez, vous tombez de là où vous êtes, et rien ne vous blesse avant l’atterrissage. Porté depuis [Kerosene](https://github.com/ACDevkit/Kerosene).
 
 - **Neige.** Activez **Neige (expérimental)** dans l’onglet Monde. De gros flocons légers tombent, et les rues, les toits, les voitures et les plantes blanchissent en quelques secondes, de jour comme de nuit. Les curseurs **Chute de neige** et **Neige au sol** règlent l’intensité. Une fois désactivée, la neige fond. Ce n’est qu’un effet visuel : les routes ne deviennent pas glissantes, et il coûte un peu de performances.
@@ -70,7 +72,7 @@ Injectez dans `vodka.exe`, pas dans `vodka-launcher.exe`. Tant que le menu est o
 | Onglet | Points forts |
 | --- | --- |
 | Joueur | Mode dieu, santé et armure, endurance illimitée, niveau de recherche et jamais recherché, course rapide, invisibilité, pas de ragdoll, mort en un tir, pistolet de téléportation, super saut, noclip, dépôts bancaires BuckMe |
-| Attributs | Rangs du personnage, profil criminel et score, relation (les deux peuvent être verrouillés) et argent |
+| Attributs | Rangs du personnage, morphologie (graisse et muscles), profil criminel et score, relation (les deux peuvent être verrouillés) et argent |
 | Véhicule | Apparition parmi 329 modèles par catégorie, avec favoris et récents, peinture (couleur principale et secondaire), réparation, réparation et nettoyage automatiques, boost, nitro, pneus pare-balles, carburant infini, portes, phares, extras, compteur de vitesse en surimpression |
 | Armes | Obtenir et équiper des armes, collections d’armes, recharge, munitions infinies et munitions explosives |
 | Carte | Téléportation au point de passage et automatique, lieux enregistrés, coordonnées, annulation de téléportation |

@@ -33,6 +33,8 @@ Inyecta en `vodka.exe`, no en `vodka-launcher.exe`. Mientras el menú está abie
 
 ## Novedades de este fork
 
+- **Forma del cuerpo.** En la pestaña Atributos, activa **Cambiar la forma del cuerpo (experimental)** y mueve los controles de **grasa** y **músculo** para hacer a Lucia o a Jason más gordos, más delgados o más musculosos, cada uno por separado. Se ve al instante y nada se guarda en la partida: al desactivarlo vuelve su propio cuerpo. Portado de Kerosene, que se basa en el Modmee Character Editor y en la investigación de KLVS y Z-ROX.
+
 - **Noclip.** Activa **Noclip** en la pestaña Jugador, o asígnale un atajo, para volar a través de todo, a pie o en un vehículo. WASD te mueve hacia donde mira la cámara, Espacio / Ctrl suben y bajan, Mayús rápido, Alt lento. Mando: stick izquierdo, RT / LT suben y bajan, A rápido. Los controles se muestran en la parte inferior de la pantalla mientras vuelas. Justo debajo están **Velocidad del noclip** y **Transparencia del noclip**. Al desactivarlo caes desde donde estés, y nada te daña hasta aterrizar. Portado de [Kerosene](https://github.com/ACDevkit/Kerosene).
 
 - **Nieve.** Activa **Nieve (experimental)** en la pestaña Mundo. Caen copos grandes y suaves, y las calles, los tejados, los coches y las plantas se vuelven blancos en pocos segundos, de día y de noche. Los controles **Cantidad de nieve que cae** y **Nieve en el suelo** ajustan la intensidad. Al desactivarla, la nieve se derrite. Es solo un efecto visual: las calles no resbalan, y reduce un poco el rendimiento.
@@ -70,7 +72,7 @@ Inyecta en `vodka.exe`, no en `vodka-launcher.exe`. Mientras el menú está abie
 | Pestaña | Destacado |
 | --- | --- |
 | Jugador | Modo dios, salud y blindaje, resistencia ilimitada, nivel de búsqueda y nunca buscado, correr rápido, invisibilidad, sin ragdoll, muerte de un disparo, pistola de teletransporte, supersalto, noclip, depósitos bancarios en BuckMe |
-| Atributos | Rangos del personaje, perfil criminal y puntuación, relación (ambos se pueden bloquear) y dinero |
+| Atributos | Rangos del personaje, forma del cuerpo (grasa y músculo), perfil criminal y puntuación, relación (ambos se pueden bloquear) y dinero |
 | Vehículo | Generar entre 329 modelos por categoría, con favoritos y recientes, pintura (color principal y secundario), reparación, reparación y limpieza automáticas, impulso, nitro, neumáticos antibalas, combustible infinito, puertas, luces, extras, velocímetro superpuesto |
 | Armas | Obtener y equipar armas, colecciones de armas, recarga de munición, munición infinita y munición explosiva |
 | Mapa | Teletransporte al punto de ruta y automático, ubicaciones guardadas, coordenadas, deshacer teletransporte |

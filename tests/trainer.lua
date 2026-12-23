@@ -63,6 +63,11 @@ ok, err = trainer.run("set_move_rate", "fast")
 assert(ok == nil and err:find("multiplier"), tostring(err))
 ok, err = trainer.run("set_noclip_speed", 50)
 assert(ok == nil and err:find("factor must be a number from"), tostring(err))
+ok, err = trainer.run("set_body_shape", "lucia", 50, 500)
+assert(ok == nil and err:find("muscle"), tostring(err))
+ok, err = trainer.run("set_body_shape", "nobody", 50, 0)
+assert(ok == nil, "set_body_shape accepted an unknown character")
+assert(trainer.run("set_body_shape", "jason", -20, 30))
 
 -- Catalogues: the built-in weapon list is always there; unknown kinds are refused.
 local weapons = trainer.catalog("weapons")

@@ -5,6 +5,7 @@
 #include "snow.hpp"
 #include "noclip.hpp"
 #include "super_jump.hpp"
+#include "body_shape.hpp"
 #include "i18n.hpp"
 #include "logger.hpp"
 #include "native_invoker.hpp"
@@ -1059,6 +1060,7 @@ constexpr TrainerOption kTrainerOptions[]{
     {"super_jump", super_jump::available, super_jump::enabled, super_jump::set_enabled},
     {"super_jump_explosive_landing", super_jump::available, super_jump::explosive_landing,
         super_jump::set_explosive_landing},
+    {"body_shape", body_shape::available, body_shape::enabled, body_shape::set_enabled},
     {"auto_walk", game_features::auto_walk_available, game_features::auto_walk_enabled,
         game_features::set_auto_walk_enabled},
     {"drunk_effect", game_features::drunk_effect_available, game_features::drunk_effect_enabled,
@@ -1534,6 +1536,13 @@ constexpr TrainerAction kTrainerActions[]{
         const auto factor = a.real("factor", 0.1, 10);
         if (!a.failed()) noclip::set_speed(static_cast<float>(factor));
         return !a.failed(); }},
+    {"set_body_shape", "character (\"lucia\" or \"jason\"), fat -100-150, muscle -50-150 (percent, 0: their own body)",
+        always, [](ActionArgs& a) {
+            const int character = character_argument(a);
+            const int fat = a.integer("fat", body_controls::fat_min, body_controls::fat_max);
+            const int muscle = a.integer("muscle", body_controls::muscle_min, body_controls::muscle_max);
+            if (!a.failed()) body_shape::set_shape(character, {fat, muscle});
+            return !a.failed(); }},
     SIMPLE("refill_armour", TF::armour_available, TF::refill_armour()),
     SIMPLE("clone_player", [] { return TF::spawn_player_clone_available() && !TF::ped_spawn_pending(); },
         TF::spawn_player_clone()),
