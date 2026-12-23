@@ -18,6 +18,7 @@
 #include "snow.hpp"
 #include "noclip.hpp"
 #include "super_jump.hpp"
+#include "body_shape.hpp"
 
 #include <d3d11.h>
 #include <xinput.h>
@@ -334,7 +335,7 @@ enum class Option {
     InfiniteAmmoClip, InfiniteAmmo, AutoWaypoint, FollowSystemClock, ClockPause, RandomPedsFlee,
     NoRandomPolice, NoRandomTrains, NoRandomBoats, PauseGame, Blackout, GameSpeed, LockLuciaProfile,
     LockJasonProfile, LockRelationship, ExplosiveAmmo, SuperJump, SuperJumpExplosiveLanding, Snow,
-    Noclip, Count
+    Noclip, BodyShape, Count
 };
 
 struct OptionSpec {
@@ -494,6 +495,9 @@ constexpr OptionSpec option_specs[]{
         [] { return snow::enabled(); }, [](bool value) { return snow::set_enabled(value); }},
     {Option::Noclip, "noclip", Text::Noclip, [] { return noclip::available() || noclip::enabled(); },
         [] { return noclip::enabled(); }, [](bool value) { return noclip::set_enabled(value); }},
+    {Option::BodyShape, "body_shape", Text::BodyShape,
+        [] { return body_shape::available() || body_shape::enabled(); },
+        [] { return body_shape::enabled(); }, [](bool value) { return body_shape::set_enabled(value); }},
 };
 
 #undef TRAINER_TOGGLE
@@ -1203,6 +1207,19 @@ private:
                     &percent, &bytes) == ERROR_SUCCESS && percent >= 10 && percent <= 100)
                 amount = static_cast<float>(percent);
         };
+        // Stored as percent + 100, so 100 is the character's own body.
+        for (int character = 0; character < body_shape::character_count; ++character) {
+            const auto load_shape = [](const wchar_t* name, int& percent) {
+                DWORD stored{}, bytes = sizeof(stored);
+                if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", name, RRF_RT_REG_DWORD, nullptr,
+                        &stored, &bytes) == ERROR_SUCCESS && stored <= 250)
+                    percent = static_cast<int>(stored) - 100;
+            };
+            body_controls::Shape shape;
+            load_shape(body_fat_preferences_[character], shape.fat);
+            load_shape(body_muscle_preferences_[character], shape.muscle);
+            body_shape::set_shape(character, shape);
+        }
         load_percent(L"SnowFalling", snow_falling_);
         load_percent(L"SnowGround", snow_ground_);
         snow::set_falling(snow_falling_ / 100.0f);
@@ -2560,6 +2577,7 @@ private:
         if (ImGui::Button(text(Text::ApplyAttributes)))
             player_progress::set_attributes(progress_character_, attribute_ranks_[progress_character_]);
         ImGui::EndDisabled();
+        draw_body_shape();
         draw_criminal_profiles();
         section(text(Text::RelationshipPoints));
         ImGui::TextWrapped("%s", text(Text::RelationshipHelp));
@@ -2577,6 +2595,41 @@ private:
             relationship_edited_ = false;
         ImGui::EndDisabled();
         option_checkbox(Option::LockRelationship);
+    }
+
+    // Body shape: fat and muscle per character. A slider that is moved while it's off switches it on.
+    void draw_body_shape() {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        section(text(Text::BodyShapeSection));
+        ImGui::TextWrapped("%s", text(Text::BodyShapeHelp));
+        option_checkbox(Option::BodyShape);
+        struct Row { Text fat, muscle; };
+        const Row rows[body_shape::character_count]{{Text::LuciaFat, Text::LuciaMuscle}, {Text::JasonFat, Text::JasonMuscle}};
+        const auto save = [this](int character) {
+            const auto shape = body_shape::shape(character);
+            save_preference(body_fat_preferences_[character], static_cast<DWORD>(shape.fat + 100));
+            save_preference(body_muscle_preferences_[character], static_cast<DWORD>(shape.muscle + 100));
+        };
+        ImGui::BeginDisabled(!body_shape::available());
+        for (int character = 0; character < body_shape::character_count; ++character) {
+            auto shape = body_shape::shape(character);
+            const auto slider = [&](Text label, int& value, int low, int high) {
+                ImGui::SetNextItemWidth(220.0f * dpi_scale_);
+                if (ImGui::SliderInt(text(label), &value, low, high, "%+d%%", ImGuiSliderFlags_AlwaysClamp)) {
+                    body_shape::set_shape(character, shape);
+                    if (!body_shape::enabled()) body_shape::set_enabled(true);
+                }
+                if (ImGui::IsItemDeactivatedAfterEdit()) save(character);
+            };
+            slider(rows[character].fat, shape.fat, body_controls::fat_min, body_controls::fat_max);
+            slider(rows[character].muscle, shape.muscle, body_controls::muscle_min, body_controls::muscle_max);
+        }
+        if (ImGui::Button(text(Text::ResetBodyShape)))
+            for (int character = 0; character < body_shape::character_count; ++character) {
+                body_shape::set_shape(character, {});
+                save(character);
+            }
+        ImGui::EndDisabled();
     }
 
     // Criminal profile per character: what the game has now, a profile list that applies at once,
@@ -4243,6 +4296,8 @@ private:
     float timecycle_strength_{1.0f};
     int world_explosion_type_{};
     float super_jump_height_{5.0f};
+    static constexpr const wchar_t* body_fat_preferences_[body_shape::character_count]{L"BodyFatLucia", L"BodyFatJason"};
+    static constexpr const wchar_t* body_muscle_preferences_[body_shape::character_count]{L"BodyMuscleLucia", L"BodyMuscleJason"};
     float noclip_speed_{10.0f};
     int noclip_transparency_{60};
     float snow_falling_{80.0f};

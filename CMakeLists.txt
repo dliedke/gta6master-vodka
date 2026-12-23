@@ -78,7 +78,7 @@ add_executable(gta6master_cli src/loader.cpp src/app_icon.rc)
 set_target_properties(gta6master_cli PROPERTIES OUTPUT_NAME gta6master-cli)
 add_library(gta6master_module SHARED src/app.cpp src/native_invoker.cpp src/game_features.cpp src/logger.cpp src/lua_scripts.cpp
     src/process_memory.cpp src/saved_locations.cpp src/world_features.cpp src/trainer_features.cpp src/player_progress.cpp
-    src/vehicle_spawn.cpp src/vehicle_paint.cpp src/super_jump.cpp src/noclip.cpp src/script_hook.cpp src/code_patch.cpp src/focus_lock.cpp src/game_speed_hook.cpp src/fault_guard.cpp src/host_input.cpp src/pad_filter.cpp
+    src/vehicle_spawn.cpp src/vehicle_paint.cpp src/super_jump.cpp src/body_controls.cpp src/body_shape.cpp src/noclip.cpp src/script_hook.cpp src/code_patch.cpp src/focus_lock.cpp src/game_speed_hook.cpp src/fault_guard.cpp src/host_input.cpp src/pad_filter.cpp
     src/snow.cpp src/snow_render.cpp src/menu_search.cpp src/pad_navigation.cpp
     "${imgui_SOURCE_DIR}/imgui.cpp"
     "${imgui_SOURCE_DIR}/imgui_draw.cpp"
@@ -137,6 +137,9 @@ if(BUILD_TESTING)
     add_executable(gta6master_script_hook_test tests/script_hook.cpp src/script_hook.cpp src/code_patch.cpp)
     target_include_directories(gta6master_script_hook_test PRIVATE src)
     add_test(NAME script_hook_runs_once_inside_scripts COMMAND gta6master_script_hook_test)
+    add_executable(gta6master_body_controls_test tests/body_controls.cpp src/body_controls.cpp)
+    target_include_directories(gta6master_body_controls_test PRIVATE src)
+    add_test(NAME body_controls_hold_and_restore COMMAND gta6master_body_controls_test)
     add_executable(gta6master_fault_guard_test tests/fault_guard.cpp src/fault_guard.cpp)
     target_include_directories(gta6master_fault_guard_test PRIVATE src)
     add_test(NAME fault_guard_unwinds_before_returning_fault COMMAND gta6master_fault_guard_test)

@@ -33,6 +33,8 @@ Injecteer in `vodka.exe`, niet in `vodka-launcher.exe`. Zolang het menu open is,
 
 ## Nieuw in deze fork
 
+- **Lichaamsvorm.** Zet op het tabblad Attributen **Lichaamsvorm wijzigen (experimenteel)** aan en verschuif de regelaars voor **vet** en **spieren** om Lucia of Jason dikker, dunner of gespierder te maken, elk apart. Het is meteen te zien en er komt niets in je save: uitgeschakeld komt het eigen lichaam terug. Overgenomen uit Kerosene, dat voortbouwt op de Modmee Character Editor en het onderzoek van KLVS en Z-ROX.
+
 - **Noclip.** Zet **Noclip** aan op het tabblad Speler, of geef het een sneltoets, om door alles heen te vliegen, te voet of in een voertuig. WASD beweegt in de kijkrichting van de camera, Spatie / Ctrl omhoog en omlaag, Shift snel, Alt langzaam. Controller: linkerstick, RT / LT omhoog en omlaag, A snel. Tijdens het vliegen staat de besturing onder in beeld. Direct eronder staan **Noclip-snelheid** en **Noclip-transparantie**. Als je het uitzet, val je vanaf waar je bent, en tot je landt doet niets je pijn. Overgenomen uit [Kerosene](https://github.com/ACDevkit/Kerosene).
 
 - **Sneeuw.** Zet **Sneeuw (experimenteel)** aan op het tabblad Wereld. Er vallen grote, zachte vlokken en de straten, daken, auto's en planten worden in een paar seconden wit, overdag en 's nachts. De schuifregelaars **Sneeuwval** en **Sneeuw op de grond** bepalen hoeveel. Als je het uitzet, smelt de sneeuw. Het is alleen een visueel effect: de wegen worden niet glad, en het kost wat prestaties.
@@ -70,7 +72,7 @@ Injecteer in `vodka.exe`, niet in `vodka-launcher.exe`. Zolang het menu open is,
 | Tabblad | Hoogtepunten |
 | --- | --- |
 | Speler | Godmodus, gezondheid en pantser, onbeperkt uithoudingsvermogen, wanted-niveau en nooit gezocht, snel rennen, onzichtbaarheid, geen ragdoll, in één schot dood, teleportgeweer, supersprong, noclip, BuckMe-bankstortingen |
-| Attributen | Rangen van het personage, crimineel profiel en score, relatie (beide te vergrendelen) en geld |
+| Attributen | Rangen van het personage, lichaamsvorm (vet en spieren), crimineel profiel en score, relatie (beide te vergrendelen) en geld |
 | Voertuig | Spawnen uit 329 modellen per categorie, met favorieten en recent, lak (primaire en secundaire kleur), reparatie, automatisch repareren en schoonmaken, boost, nitro, kogelvrije banden, oneindige brandstof, deuren, lichten, extra's, snelheidsmeter-overlay |
 | Wapens | Wapens krijgen en uitrusten, wapencollecties, munitie bijvullen, oneindige munitie en explosieve munitie |
 | Kaart | Teleporteren naar het waypoint en automatisch, opgeslagen locaties, coördinaten, teleport ongedaan maken |

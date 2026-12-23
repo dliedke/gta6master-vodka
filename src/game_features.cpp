@@ -12,6 +12,7 @@
 #include "snow.hpp"
 #include "noclip.hpp"
 #include "super_jump.hpp"
+#include "body_shape.hpp"
 
 #include <Windows.h>
 
@@ -1076,6 +1077,7 @@ void tick() {
     trainer_features::tick();
     tick_shooting_modifiers();
     super_jump::tick();
+    body_shape::tick();
     noclip::tick();
     snow::tick();
     tick_auto_waypoint();
@@ -1467,6 +1469,7 @@ bool shutdown() {
         }
         noclip::shutdown();
         super_jump::shutdown();
+        body_shape::shutdown();
         vehicle_spawn::shutdown();
         vehicle_paint::shutdown();
         trainer_features::restore();
