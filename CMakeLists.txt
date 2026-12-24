@@ -79,7 +79,7 @@ set_target_properties(gta6master_cli PROPERTIES OUTPUT_NAME gta6master-cli)
 add_library(gta6master_module SHARED src/app.cpp src/native_invoker.cpp src/game_features.cpp src/logger.cpp src/lua_scripts.cpp
     src/process_memory.cpp src/saved_locations.cpp src/world_features.cpp src/trainer_features.cpp src/player_progress.cpp
     src/vehicle_spawn.cpp src/vehicle_paint.cpp src/super_jump.cpp src/body_controls.cpp src/body_shape.cpp src/noclip.cpp src/script_hook.cpp src/code_patch.cpp src/focus_lock.cpp src/game_speed_hook.cpp src/fault_guard.cpp src/host_input.cpp src/pad_filter.cpp
-    src/snow.cpp src/snow_render.cpp src/menu_search.cpp src/pad_navigation.cpp
+    src/snow.cpp src/snow_contacts.cpp src/snow_rain.cpp src/snow_render.cpp src/snow_tracks.cpp src/menu_search.cpp src/pad_navigation.cpp
     "${imgui_SOURCE_DIR}/imgui.cpp"
     "${imgui_SOURCE_DIR}/imgui_draw.cpp"
     "${imgui_SOURCE_DIR}/imgui_tables.cpp"
@@ -162,7 +162,14 @@ if(BUILD_TESTING)
     target_include_directories(gta6master_updater_test PRIVATE src)
     target_link_libraries(gta6master_updater_test PRIVATE winhttp bcrypt)
     add_test(NAME updater_parses_releases_and_installs COMMAND gta6master_updater_test)
-    add_executable(gta6master_snow_test tests/snow.cpp src/snow_render.cpp)
+    add_executable(gta6master_snow_tracks_test tests/snow_tracks.cpp src/snow_tracks.cpp)
+    target_include_directories(gta6master_snow_tracks_test PRIVATE src)
+    add_test(NAME snow_tracks_follow_feet_and_wheels COMMAND gta6master_snow_tracks_test)
+    add_executable(gta6master_snow_rain_test tests/snow_rain.cpp src/snow_rain.cpp)
+    target_include_directories(gta6master_snow_rain_test PRIVATE src)
+    target_link_libraries(gta6master_snow_rain_test PRIVATE minhook)
+    add_test(NAME snow_rain_only_hides_the_rain COMMAND gta6master_snow_rain_test)
+    add_executable(gta6master_snow_test tests/snow.cpp src/snow_render.cpp src/snow_tracks.cpp)
     target_link_libraries(gta6master_snow_test PRIVATE minhook d3d12 d3dcompiler dxguid)
     add_test(NAME snow_draws_and_leaves_nothing_behind COMMAND gta6master_snow_test)
     set_tests_properties(snow_draws_and_leaves_nothing_behind PROPERTIES TIMEOUT 120)

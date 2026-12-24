@@ -16,6 +16,8 @@
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <string>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
@@ -55,6 +57,8 @@ struct ListInfo {
 };
 
 SRWLOCK g_lock = SRWLOCK_INIT;  // g_targets, g_gbuffer, g_lists, g_camera
+SRWLOCK g_marks_lock = SRWLOCK_INIT;  // g_marks
+std::vector<snow_tracks::Mark> g_marks;
 std::unordered_map<std::uintptr_t, Target> g_targets;
 std::unordered_map<ID3D12CommandList*, ListInfo> g_lists;
 GBuffer g_gbuffer;
@@ -104,16 +108,24 @@ struct Constants {
     float size[2], ground, outdoors;
     float drift[3], box;
     float flake_size, haze, brightness, seed;
-    float first, smooth_lum, shelter, unused;
+    float first, smooth_lum, shelter, map_on;
+    float map[2], map_width, unused;
 };
-static_assert(sizeof(Constants) == 128);
+static_assert(sizeof(Constants) == 144);
 
 constexpr unsigned kSlots = 24;          // three per frame
 constexpr unsigned kConstantViews = 3;   // per slot
 constexpr UINT kConstantStride = 256;
-constexpr UINT kSrvCount = 5;
-constexpr UINT kRtvCount = 4;
+constexpr UINT kSrvCount = 6;            // t0 to t4 and t6; t5 is a root view
+constexpr UINT kTrackView = 5;           // t6
+constexpr UINT kRtvCount = 5;
 constexpr UINT kLightEntries = 1 + 32 * 18;
+
+// The footprints and tyre tracks from above, drawn anew in every frame around a point ahead of the camera.
+constexpr UINT kMapSize = 3072;
+constexpr float kMapTexel = 0.02f;  // metres
+constexpr auto kMapFormat = DXGI_FORMAT_R10G10B10A2_UNORM;
+constexpr UINT64 kMarkBytes = UINT64{kMaxMarks} * sizeof(snow_tracks::Mark);  // per slot
 
 struct Tune {
     float close{110000.0f}, wide{260000.0f};
@@ -136,12 +148,15 @@ struct Slot {
 struct Renderer {
     ComPtr<ID3D12Device> device;
     ComPtr<ID3D12RootSignature> root;
-    ComPtr<ID3D12PipelineState> ground, light, average, haze, flakes;
+    ComPtr<ID3D12PipelineState> ground, marks, light, average, haze, flakes;
     ComPtr<ID3D12DescriptorHeap> views, targets;
     ComPtr<ID3D12Resource> constants, light_buffer;
     ComPtr<ID3D12Resource> colour_copy, normal_copy, depth_copy, scene_copy;
     ComPtr<ID3D12Resource> cover_mask;  // how much snow A put on each pixel
     std::uint64_t mask_frame{};         // the frame it belongs to
+    ComPtr<ID3D12Resource> track_map, mark_buffer;  // made when there are tracks
+    std::uint8_t* mapped_marks{};
+    bool map_failed{};
     ComPtr<ID3D12Fence> fence;
     HANDLE event{};
     std::uint8_t* mapped{};
@@ -186,7 +201,8 @@ ID3D12Resource* g_scene{};  // the lit picture of this frame
 ID3D12Resource* g_depth{};  // the depth that A made readable
 
 struct Blobs {
-    ComPtr<ID3DBlob> fullscreen_vs, ground_ps, light_cs, average_cs, haze_ps, flake_vs, flake_ps, root;
+    ComPtr<ID3DBlob> fullscreen_vs, ground_ps, mark_vs, mark_ps, light_cs, average_cs, haze_ps, flake_vs, flake_ps;
+    ComPtr<ID3DBlob> root;
 };
 Blobs g_blobs;
 
@@ -204,6 +220,8 @@ bool compile(const char* source, std::size_t length, const char* entry, const ch
 bool compile_all(Blobs& blobs, const char* source, std::size_t length) {
     return compile(source, length, "fullscreen_vs", "vs_5_0", blobs.fullscreen_vs) &&
         compile(source, length, "ground_ps", "ps_5_0", blobs.ground_ps) &&
+        compile(source, length, "mark_vs", "vs_5_0", blobs.mark_vs) &&
+        compile(source, length, "mark_ps", "ps_5_0", blobs.mark_ps) &&
         compile(source, length, "light_cs", "cs_5_0", blobs.light_cs) &&
         compile(source, length, "average_cs", "cs_5_0", blobs.average_cs) &&
         compile(source, length, "haze_ps", "ps_5_0", blobs.haze_ps) &&
@@ -215,17 +233,27 @@ bool serialize_root(HMODULE runtime, ComPtr<ID3DBlob>& result) {
     const auto serialize = reinterpret_cast<PFN_D3D12_SERIALIZE_ROOT_SIGNATURE>(
         reinterpret_cast<void*>(GetProcAddress(runtime, "D3D12SerializeRootSignature")));
     if (!serialize) return false;
-    D3D12_DESCRIPTOR_RANGE range{D3D12_DESCRIPTOR_RANGE_TYPE_SRV, kSrvCount, 0, 0, 0};
+    const D3D12_DESCRIPTOR_RANGE ranges[]{{D3D12_DESCRIPTOR_RANGE_TYPE_SRV, kTrackView, 0, 0, 0},
+        {D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 6, 0, kTrackView}};
     D3D12_ROOT_PARAMETER parameters[4]{};
     parameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
     parameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-    parameters[1].DescriptorTable = {1, &range};
+    parameters[1].DescriptorTable = {2, ranges};
     parameters[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
     parameters[2].Descriptor.ShaderRegister = 5;
     parameters[3].ParameterType = D3D12_ROOT_PARAMETER_TYPE_UAV;
     D3D12_ROOT_SIGNATURE_DESC desc{};
     desc.NumParameters = 4;
     desc.pParameters = parameters;
+    D3D12_STATIC_SAMPLER_DESC sampler{};
+    sampler.Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
+    sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_BORDER;
+    sampler.BorderColor = D3D12_STATIC_BORDER_COLOR_TRANSPARENT_BLACK;
+    sampler.ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER;
+    sampler.MaxLOD = D3D12_FLOAT32_MAX;
+    sampler.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+    desc.NumStaticSamplers = 1;
+    desc.pStaticSamplers = &sampler;
     ComPtr<ID3DBlob> errors;
     return SUCCEEDED(serialize(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &result, &errors));
 }
@@ -275,6 +303,18 @@ bool make_pipelines(Renderer& r, const Blobs& blobs) {
     ground.RTVFormats[1] = ground.RTVFormats[2] = DXGI_FORMAT_R8G8B8A8_UNORM;
     if (FAILED(status = r.device->CreateGraphicsPipelineState(&ground, IID_PPV_ARGS(&r.ground))))
         return log("Snow ground pipeline failed: " + hex(status)), false;
+
+    auto marks = base;
+    marks.VS = code(blobs.mark_vs);
+    marks.PS = code(blobs.mark_ps);
+    auto& deepest = marks.BlendState.RenderTarget[0];
+    deepest = over;
+    deepest.SrcBlend = deepest.DestBlend = deepest.SrcBlendAlpha = deepest.DestBlendAlpha = D3D12_BLEND_ONE;
+    deepest.BlendOp = deepest.BlendOpAlpha = D3D12_BLEND_OP_MAX;
+    marks.NumRenderTargets = 1;
+    marks.RTVFormats[0] = kMapFormat;
+    if (FAILED(status = r.device->CreateGraphicsPipelineState(&marks, IID_PPV_ARGS(&r.marks))))
+        return log("Snow track pipeline failed: " + hex(status)), false;
 
     auto veil = base;
     veil.VS = code(blobs.fullscreen_vs);
@@ -540,6 +580,46 @@ Constants make_constants(const Renderer& r, const Camera& camera, std::uint64_t 
 }
 
 
+// The map and the buffer for the marks. False: the snow stays without tracks.
+bool make_track_map(Renderer& r) {
+    if (r.track_map) return true;
+    if (r.map_failed) return false;
+    D3D12_HEAP_PROPERTIES heap{};
+    heap.Type = D3D12_HEAP_TYPE_DEFAULT;
+    D3D12_RESOURCE_DESC desc{};
+    desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+    desc.Width = desc.Height = kMapSize;
+    desc.DepthOrArraySize = desc.MipLevels = 1;
+    desc.Format = kMapFormat;
+    desc.SampleDesc.Count = 1;
+    desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
+    D3D12_CLEAR_VALUE clear{};
+    clear.Format = kMapFormat;
+    HRESULT status = r.device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc,
+        D3D12_RESOURCE_STATE_COMMON, &clear, IID_PPV_ARGS(&r.track_map));
+    if (SUCCEEDED(status)) {
+        r.mark_buffer = make_buffer(r.device.Get(), kSlots * kMarkBytes, D3D12_HEAP_TYPE_UPLOAD,
+            D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_GENERIC_READ);
+        status = r.mark_buffer ? r.mark_buffer->Map(0, nullptr, reinterpret_cast<void**>(&r.mapped_marks)) :
+            E_OUTOFMEMORY;
+    }
+    if (SUCCEEDED(status)) return true;
+    log("Snow track map failed: " + hex(status));
+    r.track_map.Reset();
+    r.mark_buffer.Reset();
+    r.map_failed = true;
+    return false;
+}
+
+// Copies the marks for this slot. Returns how many there are.
+UINT take_marks(Renderer& r, unsigned slot) {
+    const Exclusive guard(g_marks_lock);
+    if (g_marks.empty() || !make_track_map(r)) return 0;
+    const auto count = std::min<std::size_t>(g_marks.size(), kMaxMarks);
+    std::memcpy(r.mapped_marks + slot * kMarkBytes, g_marks.data(), count * sizeof(snow_tracks::Mark));
+    return static_cast<UINT>(count);
+}
+
 // A: the G-buffer. The colour was just made readable. The others are still what the game's last pass
 // left them as: render targets, or written by its compute shaders.
 List* record_ground(Renderer& r, const GBuffer& g, ID3D12Resource* depth, const Camera& camera) {
@@ -579,9 +659,36 @@ List* record_ground(Renderer& r, const GBuffer& g, ID3D12Resource* depth, const 
         target_view(r, slot, 3, r.cover_mask.Get(), DXGI_FORMAT_R8_UNORM)};
     constexpr float bare[4]{};
     list->ClearRenderTargetView(targets[3], bare, 0, nullptr);
+    const UINT marks = take_marks(r, slot);
+    texture_view(r, slot, kTrackView, marks ? r.track_map.Get() : nullptr, kMapFormat);
+    auto values = make_constants(r, camera, g.width, g.height);
+    if (marks) {
+        // Whole texels, or the marks would shimmer as the camera moves.
+        for (int i = 0; i < 2; ++i)
+            values.map[i] = std::floor((camera.position[i] + camera.forward[i] * 14.0f) / kMapTexel) * kMapTexel;
+        values.map_width = kMapSize * kMapTexel;
+        values.map_on = 1.0f;
+    }
     bind(r, list, slot, g.width, g.height);
-    list->SetGraphicsRootConstantBufferView(0,
-        write_constants(r, slot, 0, make_constants(r, camera, g.width, g.height)));
+    list->SetGraphicsRootConstantBufferView(0, write_constants(r, slot, 0, values));
+    if (marks) {
+        const auto map = target_view(r, slot, 4, r.track_map.Get(), kMapFormat);
+        transition(list, std::array{barrier(r.track_map.Get(), undefined, target)});
+        list->ClearRenderTargetView(map, bare, 0, nullptr);
+        const D3D12_VIEWPORT viewport{0, 0, float{kMapSize}, float{kMapSize}, 0, 1};
+        const D3D12_RECT scissor{0, 0, LONG{kMapSize}, LONG{kMapSize}};
+        list->RSSetViewports(1, &viewport);
+        list->RSSetScissorRects(1, &scissor);
+        list->SetGraphicsRootShaderResourceView(2, r.mark_buffer->GetGPUVirtualAddress() + slot * kMarkBytes);
+        list->OMSetRenderTargets(1, &map, FALSE, nullptr);
+        list->SetPipelineState(r.marks.Get());
+        list->DrawInstanced(6, marks, 0, 0);
+        transition(list, std::array{barrier(r.track_map.Get(), target, sampled)});
+        const D3D12_VIEWPORT whole{0, 0, static_cast<float>(g.width), static_cast<float>(g.height), 0, 1};
+        const D3D12_RECT all{0, 0, static_cast<LONG>(g.width), static_cast<LONG>(g.height)};
+        list->RSSetViewports(1, &whole);
+        list->RSSetScissorRects(1, &all);
+    }
     list->SetGraphicsRootShaderResourceView(2, r.light_buffer->GetGPUVirtualAddress());
     list->OMSetRenderTargets(4, targets, FALSE, nullptr);
     list->SetPipelineState(r.ground.Get());
@@ -637,6 +744,7 @@ List* record_scene(Renderer& r, ID3D12Resource* scene, ID3D12Resource* depth, co
     texture_view(r, slot, 2, nullptr, DXGI_FORMAT_R8G8B8A8_UNORM);
     texture_view(r, slot, 3, r.depth_copy.Get(), DXGI_FORMAT_R32_FLOAT);
     texture_view(r, slot, 4, r.scene_copy.Get(), DXGI_FORMAT_R16G16B16A16_FLOAT);
+    texture_view(r, slot, kTrackView, nullptr, kMapFormat);
     const auto target = target_view(r, slot, 0, scene, DXGI_FORMAT_R16G16B16A16_FLOAT);
     bind(r, list, slot, desc.Width, desc.Height);
     auto values = make_constants(r, camera, desc.Width, desc.Height);
@@ -675,6 +783,7 @@ List* record_flakes(Renderer& r, ID3D12Resource* output, const Camera& camera) {
     for (UINT i = 0; i < 3; ++i) texture_view(r, slot, i, nullptr, DXGI_FORMAT_R8G8B8A8_UNORM);
     texture_view(r, slot, 3, r.depth_copy.Get(), DXGI_FORMAT_R32_FLOAT);
     texture_view(r, slot, 4, nullptr, DXGI_FORMAT_R16G16B16A16_FLOAT);
+    texture_view(r, slot, kTrackView, nullptr, kMapFormat);
     const auto target = target_view(r, slot, 0, output, DXGI_FORMAT_R16G16B16A16_FLOAT);
     bind(r, list, slot, desc.Width, desc.Height);
     transition(list, std::array{barrier(output, D3D12_BARRIER_LAYOUT_GENERIC_READ,
@@ -977,6 +1086,37 @@ struct Hook {
 };
 std::array<Hook, 5> g_hooks{};
 
+// The shaders and the pipelines take seconds while the game keeps the processor busy. The menu's thread
+// must not wait for them: its window belongs to the game's, and the game would stop taking input too.
+std::thread g_worker;                // menu thread
+std::atomic<bool> g_worker_done{};
+std::unique_ptr<Renderer> g_made;    // these two are the worker's until it is done
+std::string g_made_in;
+
+void prepare(ID3D12Device* device) noexcept {
+    t_own_work = true;
+    try {
+        const auto began = GetTickCount64();
+        const bool compiled = g_blobs.flake_ps ||
+            compile_all(g_blobs, snow::kShaderSource, sizeof(snow::kShaderSource) - 1);
+        const auto shaders = GetTickCount64();
+        if (compiled) g_made = make_renderer(device);
+        const auto end = GetTickCount64();
+        FILETIME created{}, exited{}, kernel{}, user{};
+        GetThreadTimes(GetCurrentThread(), &created, &exited, &kernel, &user);
+        const auto ms = [](const FILETIME& time) {
+            return ((std::uint64_t{time.dwHighDateTime} << 32) | time.dwLowDateTime) / 10000;
+        };
+        g_made_in = std::to_string(end - began) + " ms: shaders " + std::to_string(shaders - began) +
+            ", pipelines " + std::to_string(end - shaders) + ", processor time " +
+            std::to_string(ms(kernel) + ms(user));
+    } catch (...) {
+        g_made.reset();
+    }
+    t_own_work = false;
+    g_worker_done.store(true, std::memory_order_release);
+}
+
 void* method(void* object, std::size_t index) { return (*static_cast<void***>(object))[index]; }
 
 bool find_methods() {
@@ -1011,11 +1151,11 @@ bool find_methods() {
 } // namespace
 
 bool installed() noexcept { return g_installed; }
+bool prepared() noexcept { return g_renderer != nullptr; }
 
 bool install(Log output) noexcept {
     if (g_installed) return true;
     g_log = output;
-    if (!g_blobs.flake_ps && !compile_all(g_blobs, snow::kShaderSource, sizeof(snow::kShaderSource) - 1)) return false;
     if (!find_methods()) return false;
     g_failed = false;
     std::size_t created{};
@@ -1053,23 +1193,34 @@ bool update() noexcept {
     }
     auto* const device = g_device.load(std::memory_order_acquire);
     if (!device) return true;  // The next frame shows it.
-    const auto began = GetTickCount64();
-    t_own_work = true;
-    auto renderer = make_renderer(device);
-    t_own_work = false;
-    if (!renderer) {
+    if (!g_worker.joinable()) {
+        g_worker_done.store(false, std::memory_order_release);
+        try {
+            g_worker = std::thread(prepare, device);
+        } catch (...) {
+            log("Snow: no thread to prepare it.");
+            g_failed.store(true, std::memory_order_release);
+            return false;
+        }
+        return true;
+    }
+    if (!g_worker_done.load(std::memory_order_acquire)) return true;
+    g_worker.join();
+    if (!g_made) {
         g_failed.store(true, std::memory_order_release);
         return false;
     }
-    log("Snow is drawing into the game's frame (prepared in " + std::to_string(GetTickCount64() - began) + " ms).");
+    log("Snow is drawing into the game's frame (prepared in " + g_made_in + ").");
     const Exclusive guard(g_render_lock);
-    g_renderer = std::move(renderer);
+    g_renderer = std::move(g_made);
     g_last_frame.store(GetTickCount64(), std::memory_order_release);
     return true;
 }
 
 bool remove() noexcept {
     if (!g_installed) return true;
+    if (g_worker.joinable()) g_worker.join();
+    g_made.reset();
     bool disabled = true;
     for (const auto& hook : g_hooks) {
         if (!hook.target) continue;
@@ -1113,6 +1264,7 @@ bool remove() noexcept {
     g_scene = nullptr;
     g_depth = nullptr;
     g_has_camera = false;
+    set_tracks({});
     g_melted = true;
     g_installed = false;
     return true;
@@ -1124,6 +1276,15 @@ void set_camera(const Camera& camera) noexcept {
     g_has_camera = true;
 }
 
+void set_tracks(std::span<const snow_tracks::Mark> marks) noexcept {
+    const Exclusive guard(g_marks_lock);
+    try {
+        g_marks.assign(marks.begin(), marks.begin() + std::min(marks.size(), kMaxMarks));
+    } catch (...) {
+        g_marks.clear();
+    }
+}
+
 void set_amounts(float falling, float ground) noexcept {
     if (falling > 0.0f || ground > 0.0f) g_melted.store(false, std::memory_order_release);
     g_falling.store(std::clamp(falling, 0.0f, 1.0f), std::memory_order_release);
@@ -1131,6 +1292,7 @@ void set_amounts(float falling, float ground) noexcept {
 }
 
 bool melted() noexcept {
+    if (g_worker.joinable()) return false;  // remove() would wait for it
     // A paused or minimised game may not draw at all.
     return g_melted.load(std::memory_order_acquire) || !g_renderer ||
         GetTickCount64() - g_last_frame.load(std::memory_order_acquire) > 1000;

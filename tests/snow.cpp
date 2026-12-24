@@ -29,12 +29,26 @@ __declspec(dllexport) extern const char* D3D12SDKPath = ".\\D3D12\\";
 namespace {
 
 constexpr char kScene[] = R"hlsl(
-cbuffer C : register(b0) { float2 size; float tan_x; float tan_y; float3 cam; float pad; float lamp; };
+cbuffer C : register(b0) { float2 size; float tan_x; float tan_y; float3 cam; float pad; float lamp; float yard; };
 Texture2D<float4> g0 : register(t0); Texture2D<float4> g1 : register(t1);
 Texture2D<float4> g2 : register(t2); Texture2D<float> depth : register(t3); Texture2D<float4> hdr : register(t4);
 float4 vs(uint id : SV_VertexID) : SV_Position { return float4(id == 2 ? 3 : -1, id == 1 ? 3 : -1, 0, 1); }
 float box(float3 p, float3 c, float3 b) { float3 q = abs(p - c) - b; return length(max(q, 0)) + min(max(q.x, max(q.y, q.z)), 0); }
+// Somebody with a bag, a sun lounger and a pole, on ground that the game marks like a thing.
+float2 yard_map(float3 p) {
+    float2 r = float2(p.z, 0);
+    float d = length(p.xy - float2(0, 5)) - 0.06; d = max(d, p.z - 3); if (d < r.x) r = float2(d, 5);
+    float3 q = float3(abs(p.x + 1.1) - 0.12, p.y - 4.5, p.z);
+    d = max(length(q.xy) - 0.08, abs(q.z - 0.5) - 0.42); if (d < r.x) r = float2(d, 6);
+    d = box(p, float3(-1.1, 4.5, 1.15), float3(0.2, 0.12, 0.3)); if (d < r.x) r = float2(d, 6);
+    d = box(q, float3(0, -0.08, 0.05), float3(0.05, 0.14, 0.05)); if (d < r.x) r = float2(d, 7);
+    d = box(p, float3(-0.76, 4.45, 0.85), float3(0.1, 0.08, 0.15)); if (d < r.x) r = float2(d, 8);
+    d = box(p, float3(1.4, 4.5, 0.4), float3(0.33, 0.9, 0.05)); if (d < r.x) r = float2(d, 9);
+    d = box(p, float3(1.4, 4.5, 0.17), float3(0.28, 0.8, 0.18)); if (d < r.x) r = float2(d, 10);
+    return r;
+}
 float2 map(float3 p) {
+    if (yard > 0) return yard_map(p);
     float2 r = float2(p.z + 0.04 * sin(p.x * 1.7) * sin(p.y * 1.3), 0);
     float d = box(p, float3(-6, 16, 3), float3(3, 4, 3)); if (d < r.x) r = float2(d, 1);
     d = box(p, float3(7, 22, 5), float3(3, 4, 5)); if (d < r.x) r = float2(d, 2);
@@ -76,8 +90,11 @@ Out gbuffer_ps(float4 pos : SV_Position) {
         id < 2.5 ? float3(0.35, 0.36, 0.4) : id < 3.5 ? float3(0.6, 0.02, 0.02) : id < 4.5 ? float3(0.1, 0.25, 0.5) : 0.1;
     if (id < 0.5 && abs(p.x) < 0.08 && frac(p.y / 4) < 0.5) c = 0.7;
     if ((id > 0.5 && id < 2.5) && abs(n.z) < 0.5 && all(frac(float2(p.x + p.y, p.z) / 1.4) > 0.45)) c = 0.02;
-    Out o; o.a = float4(c, id > 3.5 && id < 4.5 ? 7 / 255.0 : 0); o.b = float4(id > 2.5 && id < 3.5 ? 0.8 : 0.3, pack(n)); o.c = float4(0.2, 0.2, 0.2, 1);
-    o.d = 1; o.m = 0; o.e = 0; o.z = 0.1 / (t * d.y); return o;
+    bool cloth = abs(id - 4) < 0.5 || abs(id - 6) < 0.5 || abs(id - 9) < 0.5;
+    if (yard > 0) c = id < 0.5 ? 0.12 : abs(id - 6) < 0.5 ? float3(0.03, 0.05, 0.12) :
+        abs(id - 9) < 0.5 ? float3(0.05, 0.2, 0.25) : 0.05;
+    Out o; o.a = float4(c, cloth ? 7 / 255.0 : 0); o.b = float4(id > 2.5 && id < 3.5 ? 0.8 : 0.3, pack(n)); o.c = float4(0.2, 0.2, 0.2, 1);
+    o.d = yard > 0 ? 0.1 : 1; o.m = 0; o.e = 0; o.z = 0.1 / (t * d.y); return o;
 }
 float4 light_ps(float4 pos : SV_Position) : SV_Target {
     float3 d = ray(pos.xy); float z = depth.Load(int3(pos.xy, 0));
@@ -109,6 +126,7 @@ struct Host {
     bool compute_last{};  // the G-buffer's last pass is a compute shader
     bool views{true};     // target views are made anew each frame
     bool lamp{};          // low orange light on rough asphalt
+    bool yard{};          // the other scene
     ComPtr<ID3D12Device> device;
     ComPtr<ID3D12CommandQueue> queue;
     ComPtr<ID3D12InfoQueue> messages;
@@ -220,7 +238,7 @@ struct Host {
             {D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0, 0, 6}};
         D3D12_ROOT_PARAMETER p[2]{};
         p[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
-        p[0].Constants = {0, 0, 9};
+        p[0].Constants = {0, 0, 10};
         p[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
         p[1].DescriptorTable = {2, ranges};
         D3D12_ROOT_SIGNATURE_DESC rs{2, p, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_NONE};
@@ -295,9 +313,9 @@ struct Host {
         ID3D12DescriptorHeap* heaps[]{srv.Get()};
         list->SetDescriptorHeaps(1, heaps);
         list->SetGraphicsRootSignature(root.Get());
-        const float constants[9]{float(width), float(height), tan_x(), tan_y(), cam[0], cam[1], cam[2],
-            upscale ? 1.0f : 0.0f, lamp ? 1.0f : 0.0f};
-        list->SetGraphicsRoot32BitConstants(0, 9, constants, 0);
+        const float constants[10]{float(width), float(height), tan_x(), tan_y(), cam[0], cam[1], cam[2],
+            upscale ? 1.0f : 0.0f, lamp ? 1.0f : 0.0f, yard ? 1.0f : 0.0f};
+        list->SetGraphicsRoot32BitConstants(0, 10, constants, 0);
         list->SetGraphicsRootDescriptorTable(1, srv->GetGPUDescriptorHandleForHeapStart());
         const D3D12_VIEWPORT viewport{0, 0, float(width * scale), float(height * scale), 0, 1};
         const D3D12_RECT scissor{0, 0, LONG(width * scale), LONG(height * scale)};
@@ -447,6 +465,60 @@ double brightness(const Host& host, const std::vector<std::uint8_t>& image, doub
     return sum / count;
 }
 
+// Brightness where a place in the world is seen.
+double spot(const Host& host, const std::vector<std::uint8_t>& image, double x, double y, double z) {
+    const double u = 0.5 + (x - host.cam[0]) / (y - host.cam[1]) / host.tan_x() / 2;
+    const double v = 0.5 - (z - host.cam[2]) / (y - host.cam[1]) / host.tan_y() / 2;
+    const double around_x = 2.0 / host.width, around_y = 1.0 / host.height;
+    return brightness(host, image, u - around_x, v - around_y, u + around_x, v + around_y);
+}
+
+// The yard without snow, with snow, and with a footprint and a tyre track in it.
+const char* yard_fault(const Host& host, const std::vector<std::uint8_t>& bare, const std::vector<std::uint8_t>& snowy,
+    const std::vector<std::uint8_t>& marked) {
+    const double open = spot(host, snowy, -2.4, 4.5, 0);
+    struct Place {
+        const char* name;
+        double x, y, z;
+        bool white;
+    };
+    constexpr Place places[]{
+        {"the ground in front of the shoes", -1.1, 4.1, 0, true},
+        {"the ground next to the shoes", -0.75, 4.35, 0, true},
+        {"the ground next to the lounger", 0.85, 4.4, 0, true},
+        {"the cushion", 1.4, 4.4, 0.45, true},
+        {"the foot of the pole", 0, 4.94, 0.02, true},
+        {"the soles of the shoes", -1.22, 4.28, 0.015, true},
+        {"the pole", 0, 4.94, 0.8, false},
+        {"the trousers", -1.22, 4.42, 0.55, false},
+        {"the bag", -0.76, 4.37, 0.85, false},
+        {"the top of the bag", -0.76, 4.45, 1.0, false},
+    };
+    const char* fault{};
+    std::printf("yard: open ground %.1f bare, %.1f with snow\n", spot(host, bare, -2.4, 4.5, 0), open);
+    if (open < spot(host, bare, -2.4, 4.5, 0) + 30) fault = "the yard did not turn white";
+    for (const auto& place : places) {
+        const double before = spot(host, bare, place.x, place.y, place.z);
+        const double now = spot(host, snowy, place.x, place.y, place.z);
+        const bool right = place.white ? now > open * 0.8 : std::abs(now - before) < 8;
+        std::printf("  %s: %.1f bare, %.1f with snow%s\n", place.name, before, now, right ? "" : "  <- wrong");
+        if (!right) fault = place.white ? "bare ground in the snow" : "snow on somebody or on what they carry";
+    }
+    // The darkest part of a strip across the mark, against the same place without it: its walls and
+    // its bottom differ.
+    const auto darkest = [&](double x, double half, double y) {
+        double least = 10;
+        for (double at = x - half; at <= x + half; at += 0.01)
+            least = std::min(least, spot(host, marked, at, y, 0.02) / spot(host, snowy, at, y, 0.02));
+        return least;
+    };
+    const double foot = darkest(-0.3, 0.08, 3.78), tyre = darkest(0.55, 0.14, 3.5), beside = darkest(0.1, 0.1, 3.8);
+    std::printf("  tracks against the snow around: footprint %.2f, tyre %.2f, beside them %.2f\n", foot, tyre, beside);
+    if (foot > 0.9 || tyre > 0.9) fault = "no tracks in the snow";
+    if (std::abs(beside - 1.0) > 0.03) fault = "tracks where nobody went";
+    return fault;
+}
+
 // How orange the street is, 0 to 1.
 double tint(const Host& host, const std::vector<std::uint8_t>& image) {
     const UINT width = host.width * 2, height = host.height * 2;
@@ -528,9 +600,27 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 4; ++i) if (!host.frame(true)) return fail("plain frame");
     if (!host.pixels(bare_lamplit)) return fail("plain picture");
     host.lamp = false;
+    std::vector<std::uint8_t> bare_yard, snowy_yard, marked_yard;
+    host.yard = true;
+    for (int i = 0; i < 4; ++i) if (!host.frame(true)) return fail("plain frame");
+    if (!host.pixels(bare_yard)) return fail("plain picture");
+    host.yard = false;
     if (debug) host.complaints();
 
     if (MH_Initialize() != MH_OK) return fail("MinHook");
+    // Taken out again while its shaders are still being made. The game's window waits for the thread that
+    // calls update(), so that must not wait for them.
+    ULONGLONG longest{};
+    const auto update = [&] {
+        const auto from = GetTickCount64();
+        const bool good = snow_render::update();
+        longest = std::max(longest, GetTickCount64() - from);
+        return good;
+    };
+    if (!snow_render::install(print)) return fail("install");
+    for (int i = 0; i < 4; ++i) if (!host.frame(true) || !update()) return fail("frame before the snow");
+    if (snow_render::prepared() || snow_render::melted()) return fail("the preparation did not run on its own");
+    if (!snow_render::remove() || snow_render::installed()) return fail("remove while preparing");
     for (int round = 0; round < 4; ++round) {
         host.upscale = round != 1;  // without it the flakes go into the lit picture
         // The game's other way to end the G-buffer, and views it made long ago.
@@ -547,20 +637,41 @@ int main(int argc, char** argv) {
         // The ground needs seven seconds to turn all white, which only the lamp round waits for.
         const double length = round == 0 ? seconds * 1000 : round == 3 ? 7500 : 1200;
         for (; GetTickCount64() - start < length; ++frames) {
-            if (!snow_render::update()) return fail("pipelines");
-            if (frames < 3) start = GetTickCount64();  // a busy computer takes seconds to prepare the shaders
+            if (!update()) return fail("pipelines");
+            if (frames < 3 || !snow_render::prepared()) start = GetTickCount64();  // a busy computer takes seconds
             // Both ways the game can submit its lists.
             if (!host.frame(frames % 2 == 0)) return fail("snow frame");
         }
         std::printf("round %d: %d frames in %.1f s\n", round, frames, (GetTickCount64() - start) / 1000.0);
         if (!host.pixels(round == 0 ? snowy : round == 1 ? direct : round == 2 ? computed : lamplit)) return fail("snow picture");
         if (snow_render::melted()) return fail("the snow never drew");
+        if (round == 3) {
+            // The snow is all there now, so the other scene needs no wait for it.
+            host.lamp = false;
+            host.yard = true;
+            const auto show = [&](std::vector<std::uint8_t>& picture) {
+                for (const auto from = GetTickCount64(); GetTickCount64() - from < 1000;)
+                    if (!snow_render::update() || !host.frame(true)) return false;
+                return host.pixels(picture);
+            };
+            snow_render::set_amounts(0.0f, 1.0f);
+            if (!show(snowy_yard)) return fail("yard");
+            const snow_tracks::Mark marks[]{
+                {{-0.3f, 3.6f, 0.0f}, 0.05f, {-0.3f, 3.78f, 0.0f}, 1.0f, 0.0f, 0.0f, {}},
+                {{0.55f, 2.8f, 0.0f}, 0.11f, {0.55f, 5.8f, 0.0f}, 1.0f, 1.0f, 0.0f, {}},
+            };
+            snow_render::set_tracks(marks);
+            if (!show(marked_yard)) return fail("yard with tracks");
+            host.yard = false;
+        }
         if (!snow_render::remove() || snow_render::installed()) return fail("remove");
         host.upscale = true;
         host.compute_last = false;
         host.lamp = false;
         for (int i = 0; i < 4; ++i) if (!host.frame(true)) return fail("frame after the snow");
     }
+    std::printf("longest update: %llu ms\n", longest);
+    if (longest > 400) return fail("update() waited for the shaders");
     if (!host.pixels(after)) return fail("last picture");
     MH_Uninitialize();
     if (host.device->GetDeviceRemovedReason() != S_OK) return fail("device removed");
@@ -569,6 +680,8 @@ int main(int argc, char** argv) {
     if (argc > 1) save(host, plain, (std::string(argv[1]) + ".plain.bmp").c_str());
     if (argc > 1) save(host, bare_lamplit, (std::string(argv[1]) + ".lamp.plain.bmp").c_str());
     if (argc > 1) save(host, lamplit, (std::string(argv[1]) + ".lamp.bmp").c_str());
+    if (argc > 1) save(host, bare_yard, (std::string(argv[1]) + ".yard.plain.bmp").c_str());
+    if (argc > 1) save(host, marked_yard, (std::string(argv[1]) + ".yard.bmp").c_str());
 
     // The street at the bottom of the picture.
     const double before = brightness(host, plain, 0.35, 0.85, 0.6, 1.0);
@@ -585,6 +698,7 @@ int main(int argc, char** argv) {
     const double none = flakes(host, plain), upscaled = flakes(host, snowy), in_scene = flakes(host, direct);
     std::printf("flakes in the sky: %.4f plain, %.4f upscaled, %.4f not upscaled\n", none, upscaled, in_scene);
     if (upscaled < none * 1.5 || in_scene < none * 1.5 || flakes(host, computed) < none * 1.5) return fail("no falling snow");
+    if (const char* fault = yard_fault(host, bare_yard, snowy_yard, marked_yard)) return fail(fault);
     if (after != plain) return fail("the picture did not go back to normal");
     std::puts("Snow draws, and leaves nothing behind.");
     return 0;

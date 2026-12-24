@@ -2,6 +2,8 @@
 
 #include "logger.hpp"
 #include "native_invoker.hpp"
+#include "snow_contacts.hpp"
+#include "snow_rain.hpp"
 #include "snow_render.hpp"
 
 #include <Windows.h>
@@ -10,6 +12,7 @@
 #include <atomic>
 #include <cmath>
 #include <string>
+#include <utility>
 
 namespace snow {
 namespace {
@@ -40,6 +43,7 @@ bool g_inside{};
 bool g_inside_seen{};
 ULONGLONG g_inside_since{};
 bool g_camera_logged{};
+bool g_tracking{};
 
 bool finite(const Vector3& v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }
 
@@ -83,6 +87,19 @@ void check_inside(native_invoker::Ped ped) {
     gta6master_log::write(line + (g_roofed ? ", roof above)." : ", open sky)."));
 }
 
+// The rain comes back with the last of the snow.
+bool remove_hooks() noexcept {
+    const auto refused = snow_rain::refused();
+    if (snow_rain::installed()) {
+        if (!snow_rain::remove()) {
+            gta6master_log::write("The rain hook could not be removed.");
+            return false;
+        }
+        gta6master_log::write("Snow: it may rain again (the weather looked for its rain " + std::to_string(refused) + " times).");
+    }
+    return snow_render::remove();
+}
+
 } // namespace
 
 bool available() noexcept {
@@ -105,7 +122,11 @@ void set_falling(float amount) noexcept { g_falling.store(std::clamp(amount, 0.1
 void set_ground(float amount) noexcept { g_ground.store(std::clamp(amount, 0.1f, 1.0f), std::memory_order_release); }
 
 void tick() noexcept {
-    if (!enabled()) return;
+    if (!enabled()) {
+        // The renderer keeps the last tracks until the snow has melted.
+        if (std::exchange(g_tracking, false)) snow_contacts::reset();
+        return;
+    }
     ++g_frame;
     const auto position = native_invoker::invoke<Vector3>(kGetFinalRenderedCamCoord);
     const auto rotation = native_invoker::invoke<Vector3>(kGetFinalRenderedCamRot, std::int32_t{2});
@@ -152,6 +173,8 @@ void tick() noexcept {
     camera.outdoors = g_inside ? 0.0f : 1.0f;
     camera.shelter = g_roofed ? 7.0f : 0.0f;
     snow_render::set_camera(camera);
+    g_tracking = true;
+    snow_contacts::tick(camera.position, camera.forward, g_falling.load(std::memory_order_acquire));
 }
 
 bool sync() noexcept {
@@ -165,22 +188,24 @@ bool sync() noexcept {
             g_enabled.store(false, std::memory_order_release);
             return false;
         }
+        gta6master_log::write(snow_rain::install(native_invoker::game_image_base()) ? "Snow: no rain while it snows." :
+            "Snow: the game's rain code did not match, so it can rain while it snows.");
     }
     snow_render::set_amounts(wanted ? g_falling.load(std::memory_order_acquire) : 0.0f,
         wanted ? g_ground.load(std::memory_order_acquire) : 0.0f);
     if (!snow_render::update()) {
         g_enabled.store(false, std::memory_order_release);
-        snow_render::remove();
+        remove_hooks();
         return false;
     }
     // Leave the game's code alone again once the snow has melted.
-    if (!wanted && snow_render::melted()) snow_render::remove();
+    if (!wanted && snow_render::melted()) remove_hooks();
     return true;
 }
 
 bool shutdown() noexcept {
     g_enabled.store(false, std::memory_order_release);
-    return snow_render::remove();
+    return remove_hooks();
 }
 
 } // namespace snow

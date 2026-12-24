@@ -37,7 +37,7 @@ Inject into `vodka.exe`, not `vodka-launcher.exe`. While the menu is open, the g
 
 - **Noclip.** Turn on **Noclip** on the Player tab, or give it a hotkey, to fly through anything, on foot or in a vehicle. WASD moves where the camera looks, Space / Ctrl go up and down, Shift is fast and Alt is slow. On a controller: left stick, RT / LT up and down, A fast. The controls show at the bottom of the screen while you fly. **Noclip speed** and **Noclip transparency** are right below it. When you switch it off you drop from where you are, and nothing hurts you until you land. Ported from [Kerosene](https://github.com/ACDevkit/Kerosene).
 
-- **Snow.** Turn on **Snow (experimental)** on the World tab. Large soft flakes fall, and streets, roofs, cars and plants turn white in a few seconds, by day and by night. The **Snowfall** and **Snow on the ground** sliders set how much. Switched off, it melts away. It is only a visual effect: the roads do not get slippery, and it costs some performance.
+- **Snow.** Turn on **Snow (experimental)** on the World tab. Large soft flakes fall, and streets, roofs, cars and plants turn white in a few seconds, by day and by night. The **Snowfall** and **Snow on the ground** sliders set how much. People leave footprints and vehicles leave tyre tracks, and it does not rain while there is snow. Switched off, it melts away. It is only a visual effect: the roads do not get slippery, and it costs some performance.
 
 - **Search.** Type in the **Search (Ctrl+F)** box at the top of the menu to find any option on any tab. Checkboxes can be switched right in the results; other results open their tab and highlight the control. Click the empty box to see your recent searches.
 

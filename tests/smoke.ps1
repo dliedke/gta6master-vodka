@@ -75,6 +75,7 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'memory.lua') -Destination $scri
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'trainer.lua') -Destination $scripts
 $env:LOCALAPPDATA = $testData
 $hostProcess = $null
+$logFile = $null
 try {
     $hostProcess = Start-Process -FilePath $TestHost -PassThru
     Wait-Until {
@@ -123,6 +124,10 @@ try {
     Run-Loader detach $hostProcess.Id
     $hostProcess.Refresh()
     if ($hostProcess.HasExited) { throw 'The test host exited during detach.' }
+} catch {
+    # The log goes away with the test's folder, and it has the reason.
+    if ($logFile -and (Test-Path -LiteralPath $logFile)) { Get-Content -LiteralPath $logFile | Out-Host }
+    throw
 } finally {
     $env:LOCALAPPDATA = $originalLocalAppData
     if ($hostProcess) {
