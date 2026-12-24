@@ -1212,7 +1212,7 @@ private:
             const auto load_shape = [](const wchar_t* name, int& percent) {
                 DWORD stored{}, bytes = sizeof(stored);
                 if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", name, RRF_RT_REG_DWORD, nullptr,
-                        &stored, &bytes) == ERROR_SUCCESS && stored <= 250)
+                        &stored, &bytes) == ERROR_SUCCESS && stored <= 200)
                     percent = static_cast<int>(stored) - 100;
             };
             body_controls::Shape shape;
@@ -2613,16 +2613,17 @@ private:
         ImGui::BeginDisabled(!body_shape::available());
         for (int character = 0; character < body_shape::character_count; ++character) {
             auto shape = body_shape::shape(character);
-            const auto slider = [&](Text label, int& value, int low, int high) {
+            const auto slider = [&](Text label, int& value) {
                 ImGui::SetNextItemWidth(220.0f * dpi_scale_);
-                if (ImGui::SliderInt(text(label), &value, low, high, "%+d%%", ImGuiSliderFlags_AlwaysClamp)) {
+                if (ImGui::SliderInt(text(label), &value, body_controls::percent_min, body_controls::percent_max, "%+d%%",
+                        ImGuiSliderFlags_AlwaysClamp)) {
                     body_shape::set_shape(character, shape);
                     if (!body_shape::enabled()) body_shape::set_enabled(true);
                 }
                 if (ImGui::IsItemDeactivatedAfterEdit()) save(character);
             };
-            slider(rows[character].fat, shape.fat, body_controls::fat_min, body_controls::fat_max);
-            slider(rows[character].muscle, shape.muscle, body_controls::muscle_min, body_controls::muscle_max);
+            slider(rows[character].fat, shape.fat);
+            slider(rows[character].muscle, shape.muscle);
         }
         if (ImGui::Button(text(Text::ResetBodyShape)))
             for (int character = 0; character < body_shape::character_count; ++character) {

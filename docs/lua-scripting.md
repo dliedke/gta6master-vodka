@@ -70,7 +70,7 @@ Most options and actions apply on the game script thread, so `set` and `run` onl
 
 The progress locks put a character's criminal profile and score back within a second, and the relationship within 2 s, when the game moves them; setting a new profile, score or relationship while locked keeps the new value. `set_criminal_profile` takes 0 Professional, 1 Hardened, 2 Violent, 3 Psycho or 4 Irredeemable; `set_criminal_score` takes -100 to 10 and removes Irredeemable. `set_criminal_record` (level 0 Psycho to 3 Professional) sets the matching profile.
 
-`set_body_shape` takes a character, fat (-100 to 150) and muscle (-50 to 150) in percent; 0 is the character's own body. It shows while `body_shape` is on and the character is being played. Values set by a script are not saved in the menu's preferences.
+`set_body_shape` takes a character, fat and muscle (both -100 to 100) in percent; 0 is the character's own body. It shows while `body_shape` is on, on the character being played and on the other one while they are in the world too. Values set by a script are not saved in the menu's preferences.
 
 | Section | Actions |
 | --- | --- |

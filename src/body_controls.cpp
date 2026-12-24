@@ -8,6 +8,11 @@ namespace body_controls {
 namespace {
 
 constexpr float kLowest = -0.5f, kHighest = 1.5f;  // a control's value stays inside this
+constexpr float kFatLess = 1.0f, kFatMore = 1.5f;        // what a slider at its end adds to a control
+constexpr float kMuscleLess = 0.5f, kMuscleMore = 1.5f;
+constexpr float kSideRoom = 1.0f;   // Control::room where the arms and hands hang against the body
+constexpr float kFrontRoom = 1.5f;  // the belly grows forward; the arms themselves
+constexpr float kFree = kFatMore + kMuscleMore;
 constexpr float kSame = 1e-4f;
 constexpr int kFights = 45;                        // times the game may set a control back within...
 constexpr std::uint64_t kFightMs = 3000;           // ...this long before it is left to the game
@@ -45,6 +50,26 @@ struct Reading {
 };
 using Readings = std::array<Reading, input_count>;
 
+// What the sliders add to the fat and the muscle control of a body part with this much room.
+struct Amounts {
+    float fat{}, muscle{};
+};
+Amounts amounts(const Shape& shape, float room) noexcept {
+    const auto scaled = [](int percent, float less, float more) {
+        percent = std::clamp(percent, percent_min, percent_max);
+        return static_cast<float>(percent) / 100.0f * (percent < 0 ? less : more);
+    };
+    Amounts add{scaled(shape.fat, kFatLess, kFatMore), scaled(shape.muscle, kMuscleLess, kMuscleMore)};
+    // Less of one makes room for the other. What is too much is taken from both in proportion.
+    if (const float over = add.fat + add.muscle - room; over > 0.0f) {
+        const float grown = std::max(add.fat, 0.0f) + std::max(add.muscle, 0.0f);
+        const float keep = (grown - over) / grown;
+        if (add.fat > 0.0f) add.fat *= keep;
+        if (add.muscle > 0.0f) add.muscle *= keep;
+    }
+    return add;
+}
+
 std::uint32_t input_id(std::size_t input) noexcept {
     const auto& control = controls[input / 2];
     return input % 2 ? control.less : control.more;
@@ -76,32 +101,32 @@ bool read(std::uintptr_t store, Readings& readings) noexcept {
 } // namespace
 
 const std::array<Control, 26> controls{{
-    {Kind::Fat, 0xFBC18785, 0x47164EB7},     // chest
-    {Kind::Fat, 0xEFC858C0, 0x74A5940E},     // belly
-    {Kind::Fat, 0xB0C81E7F, 0x9FFEC641},     // love handles
-    {Kind::Fat, 0x0978BF99, 0x596B89F1},     // hips
-    {Kind::Fat, 0xB65F7951, 0x1D70BFC2},     // butt
-    {Kind::Fat, 0x525A6395, 0x7636CA63},     // thighs
-    {Kind::Fat, 0x4C92B04A, 0xB3925C52},     // calves
-    {Kind::Fat, 0x6D8264CA, 0xFB039566},     // shoulders
-    {Kind::Fat, 0xC8A41369, 0x5A7029E5},     // upper arms
-    {Kind::Fat, 0x7E5F130B, 0x49C5AC98},     // forearms
-    {Kind::Fat, 0x722B3991, 0xE79422CF},     // back
-    {Kind::Fat, 0x334633C1, 0xEFC4DBFF},     // neck
-    {Kind::Muscle, 0xF8CA1901, 0},           // chest
-    {Kind::Muscle, 0x860A629A, 0},           // belly
-    {Kind::Muscle, 0x3F088CD7, 0},           // love handles
-    {Kind::Muscle, 0xFC1AAED3, 0},           // hips
-    {Kind::Muscle, 0x2267FEEB, 0},           // butt
-    {Kind::Muscle, 0x9E37DC2E, 0},           // thighs
-    {Kind::Muscle, 0x798AA11F, 0},           // calves
-    {Kind::Muscle, 0xAB82DA7B, 0},           // shoulders
-    {Kind::Muscle, 0x37657A6B, 0},           // upper arms
-    {Kind::Muscle, 0xC0FD5915, 0},           // biceps
-    {Kind::Muscle, 0xA981E727, 0},           // triceps
-    {Kind::Muscle, 0x33C4E1EA, 0},           // forearms
-    {Kind::Muscle, 0x083E8443, 0},           // back
-    {Kind::Muscle, 0x97D111CF, 0},           // neck
+    {Kind::Fat, 0xFBC18785, 0x47164EB7, kSideRoom},     // chest
+    {Kind::Fat, 0xEFC858C0, 0x74A5940E, kFrontRoom},    // belly
+    {Kind::Fat, 0xB0C81E7F, 0x9FFEC641, kSideRoom},     // love handles
+    {Kind::Fat, 0x0978BF99, 0x596B89F1, kSideRoom},     // hips
+    {Kind::Fat, 0xB65F7951, 0x1D70BFC2, kSideRoom},     // butt
+    {Kind::Fat, 0x525A6395, 0x7636CA63, kSideRoom},     // thighs
+    {Kind::Fat, 0x4C92B04A, 0xB3925C52, kFree},         // calves
+    {Kind::Fat, 0x6D8264CA, 0xFB039566, kFree},         // shoulders
+    {Kind::Fat, 0xC8A41369, 0x5A7029E5, kFrontRoom},    // upper arms
+    {Kind::Fat, 0x7E5F130B, 0x49C5AC98, kFrontRoom},    // forearms
+    {Kind::Fat, 0x722B3991, 0xE79422CF, kSideRoom},     // back
+    {Kind::Fat, 0x334633C1, 0xEFC4DBFF, kFree},         // neck
+    {Kind::Muscle, 0xF8CA1901, 0, kSideRoom},           // chest
+    {Kind::Muscle, 0x860A629A, 0, kFrontRoom},          // belly
+    {Kind::Muscle, 0x3F088CD7, 0, kSideRoom},           // love handles
+    {Kind::Muscle, 0xFC1AAED3, 0, kSideRoom},           // hips
+    {Kind::Muscle, 0x2267FEEB, 0, kSideRoom},           // butt
+    {Kind::Muscle, 0x9E37DC2E, 0, kSideRoom},           // thighs
+    {Kind::Muscle, 0x798AA11F, 0, kFree},               // calves
+    {Kind::Muscle, 0xAB82DA7B, 0, kFree},               // shoulders
+    {Kind::Muscle, 0x37657A6B, 0, kFrontRoom},          // upper arms
+    {Kind::Muscle, 0xC0FD5915, 0, kFree},               // biceps
+    {Kind::Muscle, 0xA981E727, 0, kFree},               // triceps
+    {Kind::Muscle, 0x33C4E1EA, 0, kFrontRoom},          // forearms
+    {Kind::Muscle, 0x083E8443, 0, kSideRoom},           // back
+    {Kind::Muscle, 0x97D111CF, 0, kFree},               // neck
 }};
 
 std::uintptr_t store_of(std::uintptr_t entity, const ComponentTypes& types) noexcept {
@@ -134,10 +159,11 @@ bool Holder::hold(std::uintptr_t store, const Shape& shape, Setter set, std::uin
         const auto& reading = readings[i];
         if (!reading.present || !input.known || input.let_go) continue;
         const auto& control = controls[i / 2];
-        const int percent = control.kind == Kind::Fat ? std::clamp(shape.fat, fat_min, fat_max) :
-            std::clamp(shape.muscle, muscle_min, muscle_max);
+        const bool fat = control.kind == Kind::Fat;
+        const int percent = fat ? shape.fat : shape.muscle;
         if (!percent && !input.written) continue;  // the game's own
-        float add = static_cast<float>(percent) / 100.0f;
+        const auto part = amounts(shape, control.room);
+        float add = fat ? part.fat : part.muscle;
         if (i % 2) add = std::max(-add, 0.0f);
         else if (control.less && readings[i + 1].present) add = std::max(add, 0.0f);
         // Back at the character's own value the control is the game's again.

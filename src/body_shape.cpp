@@ -19,17 +19,22 @@ namespace {
 
 using body_controls::Holder;
 using body_controls::Shape;
+using native_invoker::Entity;
 using native_invoker::invoke;
 using native_invoker::Ped;
 
 constexpr std::uint64_t kGetPlayerPed = 0x2DFE46C8D8A0DAA1;
 constexpr std::uint64_t kDoesEntityExist = 0xD1F0E9882BD42914;
 constexpr std::uint64_t kGetEntityModel = 0x6DEF2C9A2589560C;
+constexpr std::uint64_t kGetPersistentCharacter = 0xCFF4391AEED220A9;     // (character hash): the game's record of them
+constexpr std::uint64_t kGetPersistentCharacterPed = 0x9351E011CE38F58E;  // (record): their ped, none while away
+constexpr std::uint64_t kGetSecondaryPlayerPed = 0xDA47D31E9BE29968;
 
 // player_story000_00 and player_story000_01. Only these two bodies are ever shaped, never a model the player became
 // with another mod.
 constexpr std::uint64_t kModels[character_count]{0x6B13B6B43F959856, 0xFBF1DAE41545B75D};
 constexpr const char* kNames[character_count]{"Lucia", "Jason"};
+constexpr std::uint32_t kCharacterHashes[character_count]{0xD058819F, 0x072B3FF4};  // player_lucia, player_jason
 
 // Scarlett 1.0.2.1. Nothing is called unless the first bytes of all three functions match.
 constexpr std::uintptr_t kPedFromReference = 0x0526E340;  // ped* (const Ped*)
@@ -82,6 +87,10 @@ bool code_matches() noexcept {
 }
 
 bool exists(const Ped& ped) noexcept { return ped.IsValid() && invoke<bool>(kDoesEntityExist, ped); }
+bool is_character(const Ped& ped, int index) noexcept {
+    return exists(ped) && invoke<std::uint64_t>(kGetEntityModel, ped) == kModels[index];
+}
+// Which character the player's ped is, or -1.
 int character_of(const Ped& ped) noexcept {
     const auto model = invoke<std::uint64_t>(kGetEntityModel, ped);
     for (int i = 0; i < character_count; ++i)
@@ -94,6 +103,19 @@ int character_of(const Ped& ped) noexcept {
         gta6master_log::write(message);
     }
     return -1;
+}
+// The ped of the character who is not being played; none while they are not in the world.
+Ped companion(int index) noexcept {
+    if (native_invoker::find_handler(kGetPersistentCharacter) && native_invoker::find_handler(kGetPersistentCharacterPed)) {
+        const auto record = invoke<Entity>(kGetPersistentCharacter, kCharacterHashes[index]);
+        const auto ped = record.IsValid() ? invoke<Ped>(kGetPersistentCharacterPed, record) : Ped{};
+        if (is_character(ped, index)) return ped;
+    }
+    if (native_invoker::find_handler(kGetSecondaryPlayerPed)) {
+        const auto ped = invoke<Ped>(kGetSecondaryPlayerPed);
+        if (is_character(ped, index)) return ped;
+    }
+    return {};
 }
 
 // Runs use(store, setter) on the ped's body controls. False when there are none yet or `use` says so.
@@ -129,7 +151,7 @@ bool with_store(const Ped& ped, Use use) noexcept {
 // The character's own body back. Tried again on the next frame when the ped is there but not ready.
 void give_back(int index) noexcept {
     auto& character = g_characters[index];
-    if (!exists(character.ped) || character_of(character.ped) != index) {
+    if (!is_character(character.ped, index)) {
         character.body.new_body();
         return;
     }
@@ -137,7 +159,7 @@ void give_back(int index) noexcept {
         gta6master_log::write(std::string("Body shape: ") + kNames[index] + " has their own body back.");
 }
 
-void hold(int index, const Ped& ped, const Shape& shape) noexcept {
+void hold(int index, const Ped& ped, const Shape& shape, bool played) noexcept {
     auto& character = g_characters[index];
     const auto now = GetTickCount64();
     if (!(ped == character.ped)) {
@@ -155,8 +177,9 @@ void hold(int index, const Ped& ped, const Shape& shape) noexcept {
     char message[192]{};
     if (ready)
         std::snprintf(message, sizeof(message),
-            "Body shape: %s, fat %+d%%, muscle %+d%%: %d of %d body controls hold it, %d left to the game.",
-            kNames[index], shape.fat, shape.muscle, character.body.held(), character.body.known(), character.body.let_go());
+            "Body shape: %s (%s), fat %+d%%, muscle %+d%%: %d of %d body controls hold it, %d left to the game.",
+            kNames[index], played ? "played" : "companion", shape.fat, shape.muscle, character.body.held(),
+            character.body.known(), character.body.let_go());
     else
         std::snprintf(message, sizeof(message), "Body shape: %s has no body controls yet; still waiting.", kNames[index]);
     gta6master_log::write(message);
@@ -186,9 +209,9 @@ Shape shape(int character) noexcept {
 
 void set_shape(int character, Shape shape) noexcept {
     if (character < 0 || character >= character_count) return;
-    g_fat[character].store(std::clamp(shape.fat, body_controls::fat_min, body_controls::fat_max), std::memory_order_release);
-    g_muscle[character].store(std::clamp(shape.muscle, body_controls::muscle_min, body_controls::muscle_max),
-        std::memory_order_release);
+    using body_controls::percent_max, body_controls::percent_min;
+    g_fat[character].store(std::clamp(shape.fat, percent_min, percent_max), std::memory_order_release);
+    g_muscle[character].store(std::clamp(shape.muscle, percent_min, percent_max), std::memory_order_release);
 }
 
 void tick() noexcept {
@@ -204,8 +227,12 @@ void tick() noexcept {
         if (wanted[i].own() && g_characters[i].body.holding()) give_back(i);
     const auto ped = invoke<Ped>(kGetPlayerPed, std::int32_t{0});
     if (!exists(ped)) return;
-    const int character = character_of(ped);
-    if (character >= 0 && !wanted[character].own()) hold(character, ped, wanted[character]);
+    const int played = character_of(ped);
+    for (int i = 0; i < character_count; ++i) {
+        if (wanted[i].own()) continue;
+        const auto body = i == played ? ped : companion(i);
+        if (body.IsValid()) hold(i, body, wanted[i], i == played);
+    }
 }
 
 void shutdown() noexcept {

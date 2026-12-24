@@ -1536,11 +1536,11 @@ constexpr TrainerAction kTrainerActions[]{
         const auto factor = a.real("factor", 0.1, 10);
         if (!a.failed()) noclip::set_speed(static_cast<float>(factor));
         return !a.failed(); }},
-    {"set_body_shape", "character (\"lucia\" or \"jason\"), fat -100-150, muscle -50-150 (percent, 0: their own body)",
+    {"set_body_shape", "character (\"lucia\" or \"jason\"), fat -100-100, muscle -100-100 (percent, 0: their own body)",
         always, [](ActionArgs& a) {
             const int character = character_argument(a);
-            const int fat = a.integer("fat", body_controls::fat_min, body_controls::fat_max);
-            const int muscle = a.integer("muscle", body_controls::muscle_min, body_controls::muscle_max);
+            const int fat = a.integer("fat", body_controls::percent_min, body_controls::percent_max);
+            const int muscle = a.integer("muscle", body_controls::percent_min, body_controls::percent_max);
             if (!a.failed()) body_shape::set_shape(character, {fat, muscle});
             return !a.failed(); }},
     SIMPLE("refill_armour", TF::armour_available, TF::refill_armour()),

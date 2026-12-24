@@ -16,16 +16,18 @@ namespace body_controls {
 
 enum class Kind : std::uint8_t { Fat, Muscle };
 // `more` takes values above the character's own. `less` takes those below; 0 when `more` does both.
+// `room` is how much fat and muscle together may add to this body part, in the control's own units. The arms follow the
+// animation and don't know how wide the body is, so where they hang, both at the top would swallow the hands.
 struct Control {
     Kind kind;
     std::uint32_t more, less;
+    float room;
 };
 extern const std::array<Control, 26> controls;
 constexpr std::size_t input_count = 26 * 2;  // [2 * i] is controls[i].more, [2 * i + 1] its less
 
-// Percent of a control's range, added to the character's own value. 0 is the character's own body.
-constexpr int fat_min = -100, fat_max = 150;
-constexpr int muscle_min = -50, muscle_max = 150;
+// Percent of the way to the least and the most a control takes. 0 is the character's own body, and the middle.
+constexpr int percent_min = -100, percent_max = 100;
 struct Shape {
     int fat{}, muscle{};
     [[nodiscard]] bool own() const noexcept { return fat == 0 && muscle == 0; }
