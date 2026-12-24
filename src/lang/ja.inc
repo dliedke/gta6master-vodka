@@ -630,7 +630,7 @@ TRANSLATION(FavoritesAutostartHelp, "注入後、ゲームの準備ができ次�
 TRANSLATION(FavoritesAutostartWaiting, "(起動中…)")
 TRANSLATION(FavoriteAdd, "お気に入りに追加")
 TRANSLATION(FavoriteRemove, "お気に入りから削除")
-TRANSLATION(AutoAttachVodka, "vodka.exe に自動で注入")
+TRANSLATION(AutoAttachVodka, "vodka.exe または tequila.exe に自動で注入")
 TRANSLATION(InjectedHintTitle, "トレーナーを注入しました")
 TRANSLATION(InjectedHint, "ゲーム内で {} を押すとトレーナーが表示されます。")
 TRANSLATION(CloseMenu, "メニューを閉じる")

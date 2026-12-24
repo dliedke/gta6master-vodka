@@ -632,7 +632,7 @@ TRANSLATION(FavoritesAutostartHelp, "Nach der Injektion wird jede favorisierte O
 TRANSLATION(FavoritesAutostartWaiting, "(wird gestartet …)")
 TRANSLATION(FavoriteAdd, "Zu Favoriten hinzufügen")
 TRANSLATION(FavoriteRemove, "Aus Favoriten entfernen")
-TRANSLATION(AutoAttachVodka, "Automatisch in vodka.exe injizieren")
+TRANSLATION(AutoAttachVodka, "Automatisch in vodka.exe oder tequila.exe injizieren")
 TRANSLATION(InjectedHintTitle, "Trainer injiziert")
 TRANSLATION(InjectedHint, "Drücke im Spiel {}, um den Trainer anzuzeigen.")
 TRANSLATION(CloseMenu, "Menü schließen")

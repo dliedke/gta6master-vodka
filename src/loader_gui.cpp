@@ -69,7 +69,7 @@ bool busy{};
 bool auto_attach_enabled = true;
 // Read by the DLL each time the trainer opens: press Esc in the game first so it pauses.
 bool auto_pause_enabled{};
-// vodka.exe must have been running this long before auto-injection, so the game image is mapped.
+// The runner must have been running this long before auto-injection, so the game image is mapped.
 constexpr ULONGLONG auto_attach_min_age_ms = 15000;
 // Windows already auto-injected (or found loaded). A manual unload is never undone, but a new
 // game window in the same process (e.g. after the runner restarts the game) is injected again.
@@ -370,8 +370,7 @@ int find_auto_attach_row(const std::vector<process_windows::Target>& targets,
     }
     for (std::size_t row = 0; row < targets.size(); ++row) {
         const auto& target = targets[row];
-        if (CompareStringOrdinal(target.process_name.c_str(), -1, L"vodka.exe", -1, TRUE) != CSTR_EQUAL)
-            continue;
+        if (!process_windows::is_auto_attach_runner(target.process_name)) continue;
         const auto handled = auto_attach_handled.find(target.pid);
         if (loaded[row]) {
             auto_attach_handled[target.pid] = target.window;

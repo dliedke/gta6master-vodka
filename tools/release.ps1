@@ -172,7 +172,7 @@ if ($InstallLocal) {
         else { Write-Host "Closed loader PID $($p.Id)." }
     }
     if (Test-Path $cliPath) {
-        foreach ($runner in @(Get-Process -Name vodka, larp, victory -ErrorAction SilentlyContinue)) {
+        foreach ($runner in @(Get-Process -Name vodka, tequila, larp, victory -ErrorAction SilentlyContinue)) {
             # Fails harmlessly ("not loaded") when this copy of the DLL isn't injected there.
             $out = Invoke-Tool $cliPath @('detach', "$($runner.Id)") -AllowFail
             Write-Host "$($runner.ProcessName) PID $($runner.Id): $($out.Trim())"

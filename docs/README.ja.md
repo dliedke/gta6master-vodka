@@ -2,7 +2,7 @@
 
 [English](../README.md) | [简体中文](README.zh-CN.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português (Brasil)](README.pt-BR.md) | [Nederlands](README.nl.md) | **日本語** | [العربية](README.ar.md)
 
-Windows x64 向けの GTA VI シングルプレイヤー用トレーナーです。[vodka](https://github.com/skuza-oss/vodka)（larp）と [VIctory](https://github.com/Marvisak/VIctory) のランナーで動作し、Scarlett `1.0.2.1` ビルドに対応しています。[oakboat/gta6master](https://github.com/oakboat/gta6master) のフォークで、vodka 向けに調整しています。
+Windows x64 向けの GTA VI シングルプレイヤー用トレーナーです。[vodka](https://github.com/skuza-oss/vodka)（larp）、[Tequila](https://github.com/recompdev/tequila)（vodka のフォーク）、[VIctory](https://github.com/Marvisak/VIctory) のランナーで動作し、Scarlett `1.0.2.1` ビルドに対応しています。[oakboat/gta6master](https://github.com/oakboat/gta6master) のフォークで、vodka 向けに調整しています。
 
 <p align="center">
   <a href="https://www.buymeacoffee.com/dliedke" target="_blank" rel="noopener noreferrer"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="45"></a>
@@ -26,13 +26,13 @@ Windows x64 向けの GTA VI シングルプレイヤー用トレーナーです
 
 ## クイックスタート
 
-1. `vodka.exe` を起動し、ストーリーモードを読み込みます。
+1. `vodka.exe` または `tequila.exe` を起動し、ストーリーモードを読み込みます。
 2. `gta6master.exe` を実行します。`gta6master.dll` と `gta6master-cli.exe` は同じフォルダーに置いてください。
-3. トレーナーは `vodka.exe` に自動で注入されます。ウィンドウを自分で選ぶ場合は、**オプション > vodka.exe に自動で注入** をオフにし、ウィンドウを選んで **DLLを注入** をクリックします。
+3. トレーナーはゲームに自動で注入されます。ウィンドウを自分で選ぶ場合は、**オプション > vodka.exe または tequila.exe に自動で注入** をオフにし、ウィンドウを選んで **DLLを注入** をクリックします。
 4. ゲーム内で **Insert** または **Home** を押すとメニューが開きます。**Esc** を押すか **X** をクリックすると閉じます。
 5. ゲームを終了せずにトレーナーを外すには、**DLLをアンロード** をクリックするか、`gta6master.exe` を閉じます。ローダーを閉じると、注入したすべてのゲームからトレーナーがアンロードされます。
 
-注入先は `vodka-launcher.exe` ではなく `vodka.exe` です。メニューを開いている間、ゲームはキーボードとマウスの入力を受け取りません。
+注入先は `vodka-launcher.exe` や `tequila-launcher.exe` ではなく、`vodka.exe` または `tequila.exe` です。メニューを開いている間、ゲームはキーボードとマウスの入力を受け取りません。
 
 ## このフォークの新機能
 
@@ -52,7 +52,7 @@ Windows x64 向けの GTA VI シングルプレイヤー用トレーナーです
 
 - **起動時にお気に入りをオン。** お気に入りタブで **トレーナーの起動時にお気に入りのオプションを自動でオンにする** にチェックを入れます。ゲームの準備ができると、お気に入りが 1 つずつオンになります。
 
-- **自動注入。** ローダーは `vodka.exe` を見つけるとすぐに注入します。ゲームが起動してから約 15 秒待ちます。手動でアンロードした場合、同じゲームウィンドウには再注入しません。
+- **自動注入。** ローダーは `vodka.exe` または `tequila.exe` を見つけるとすぐに注入します。ゲームが起動してから約 15 秒待ちます。手動でアンロードした場合、同じゲームウィンドウには再注入しません。
 
 - **メニュー表示中の一時停止。** ローダーで **オプション > トレーナーを表示する前にゲームを一時停止する (Esc)** をオンにします。ホットキーでトレーナーを開くと先にゲームで Esc が押され、メニューを閉じると再び Esc が押されてゲームが再開します。ゲームがすでに一時停止しているときは使わないでください。Esc で再開してしまいます。
 
@@ -118,7 +118,7 @@ ctest --test-dir build -C Release --output-on-failure
 ## クレジット
 
 - **[oakboat/gta6master](https://github.com/oakboat/gta6master)**（oakboat とコントリビューター）がオリジナルのトレーナーです。ここにあるほぼすべてはこのプロジェクトに由来します。ぜひスターを付けて応援してください。
-- **[vodka](https://github.com/skuza-oss/vodka)** と **[VIctory](https://github.com/Marvisak/VIctory)** は、このトレーナーが対応するランナーです。
+- **[vodka](https://github.com/skuza-oss/vodka)**、**[Tequila](https://github.com/recompdev/tequila)**、**[VIctory](https://github.com/Marvisak/VIctory)** は、このトレーナーが対応するランナーです。
 - **[Dear ImGui](https://github.com/ocornut/imgui)**、**[MinHook](https://github.com/TsudaKageyu/minhook)**、**[Lua](https://www.lua.org/)** はそれぞれのライセンスの下で使用しており、ライセンスはリリース ZIP に含まれています。
 
 ## ヒント：ハッピーエンド

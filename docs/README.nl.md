@@ -2,7 +2,7 @@
 
 [English](../README.md) | [简体中文](README.zh-CN.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português (Brasil)](README.pt-BR.md) | **Nederlands** | [日本語](README.ja.md) | [العربية](README.ar.md)
 
-Een singleplayer-trainer voor GTA VI op Windows x64 die werkt met de runners [vodka](https://github.com/skuza-oss/vodka) (larp) en [VIctory](https://github.com/Marvisak/VIctory). Hij is gemaakt voor de build Scarlett `1.0.2.1`. Dit is een fork van [oakboat/gta6master](https://github.com/oakboat/gta6master), aangepast voor vodka.
+Een singleplayer-trainer voor GTA VI op Windows x64 die werkt met de runners [vodka](https://github.com/skuza-oss/vodka) (larp), [Tequila](https://github.com/recompdev/tequila) (een fork van vodka) en [VIctory](https://github.com/Marvisak/VIctory). Hij is gemaakt voor de build Scarlett `1.0.2.1`. Dit is een fork van [oakboat/gta6master](https://github.com/oakboat/gta6master), aangepast voor vodka.
 
 <p align="center">
   <a href="https://www.buymeacoffee.com/dliedke" target="_blank" rel="noopener noreferrer"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="45"></a>
@@ -26,13 +26,13 @@ Een singleplayer-trainer voor GTA VI op Windows x64 die werkt met de runners [vo
 
 ## Snel aan de slag
 
-1. Start `vodka.exe` en laad de verhaalmodus.
+1. Start `vodka.exe` of `tequila.exe` en laad de verhaalmodus.
 2. Start `gta6master.exe`. Houd `gta6master.dll` en `gta6master-cli.exe` in dezelfde map.
-3. De trainer injecteert zichzelf automatisch in `vodka.exe`. Wil je zelf een venster kiezen, zet dan **Opties > Automatisch injecteren in vodka.exe** uit, selecteer het venster en klik op **DLL injecteren**.
+3. De trainer injecteert zichzelf automatisch in het spel. Wil je zelf een venster kiezen, zet dan **Opties > Automatisch injecteren in vodka.exe of tequila.exe** uit, selecteer het venster en klik op **DLL injecteren**.
 4. Druk in het spel op **Insert** of **Home** om het menu te openen. Druk op **Esc** of klik op **X** om het te sluiten.
 5. Om de trainer te verwijderen zonder het spel te sluiten, klik je op **DLL ontladen** of sluit je gewoon `gta6master.exe`. Bij het sluiten ontlaadt de loader de trainer uit alle spellen waarin hij is geïnjecteerd.
 
-Injecteer in `vodka.exe`, niet in `vodka-launcher.exe`. Zolang het menu open is, leest het spel je toetsenbord en muis niet.
+Injecteer in `vodka.exe` of `tequila.exe`, niet in `vodka-launcher.exe` of `tequila-launcher.exe`. Zolang het menu open is, leest het spel je toetsenbord en muis niet.
 
 ## Nieuw in deze fork
 
@@ -52,7 +52,7 @@ Injecteer in `vodka.exe`, niet in `vodka-launcher.exe`. Zolang het menu open is,
 
 - **Favorieten aanzetten bij het starten.** Vink op het tabblad Favorieten **Favoriete opties automatisch inschakelen bij het starten van de trainer** aan. Zodra het spel klaar is, gaan je favorieten een voor een aan.
 
-- **Automatisch injecteren.** De loader injecteert in `vodka.exe` zodra hij het vindt. Hij wacht tot het spel ongeveer 15 seconden draait. Als je de trainer handmatig ontlaadt, wordt hij niet opnieuw in hetzelfde spelvenster geïnjecteerd.
+- **Automatisch injecteren.** De loader injecteert in `vodka.exe` of `tequila.exe` zodra hij een van beide vindt. Hij wacht tot het spel ongeveer 15 seconden draait. Als je de trainer handmatig ontlaadt, wordt hij niet opnieuw in hetzelfde spelvenster geïnjecteerd.
 
 - **Pauze zolang het menu open is.** Zet **Opties > Spel pauzeren (Esc) voordat de trainer verschijnt** aan in de loader. Als je de trainer met zijn sneltoets opent, wordt eerst Esc in het spel ingedrukt, en bij het sluiten van het menu nog een keer om verder te spelen. Gebruik dit alleen als het spel nog niet gepauzeerd is, anders hervat Esc het spel.
 
@@ -118,7 +118,7 @@ De programma's komen in `build\bin\Release`. GitHub Actions bouwt ook bij elke p
 ## Dankwoord
 
 - **[oakboat/gta6master](https://github.com/oakboat/gta6master)** van oakboat en bijdragers is de oorspronkelijke trainer. Bijna alles hier komt uit dat project. Geef het een ster en steun het.
-- **[vodka](https://github.com/skuza-oss/vodka)** en **[VIctory](https://github.com/Marvisak/VIctory)** zijn de runners waarmee de trainer werkt.
+- **[vodka](https://github.com/skuza-oss/vodka)**, **[Tequila](https://github.com/recompdev/tequila)** en **[VIctory](https://github.com/Marvisak/VIctory)** zijn de runners waarmee de trainer werkt.
 - **[Dear ImGui](https://github.com/ocornut/imgui)**, **[MinHook](https://github.com/TsudaKageyu/minhook)** en **[Lua](https://www.lua.org/)** worden gebruikt onder hun eigen licenties, die in de release-ZIP zitten.
 
 ## Tip: het happy end

@@ -2,7 +2,7 @@
 
 [English](../README.md) | **简体中文** | [Deutsch](README.de.md) | [Français](README.fr.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português (Brasil)](README.pt-BR.md) | [Nederlands](README.nl.md) | [日本語](README.ja.md) | [العربية](README.ar.md)
 
-适用于 Windows x64 的 GTA VI 单机修改器，配合 [vodka](https://github.com/skuza-oss/vodka)（larp）和 [VIctory](https://github.com/Marvisak/VIctory) runner 使用，目标游戏版本为 Scarlett `1.0.2.1`。本项目 fork 自 [oakboat/gta6master](https://github.com/oakboat/gta6master)，并针对 vodka 做了适配。
+适用于 Windows x64 的 GTA VI 单机修改器，配合 [vodka](https://github.com/skuza-oss/vodka)（larp）、[Tequila](https://github.com/recompdev/tequila)（vodka 的分支）和 [VIctory](https://github.com/Marvisak/VIctory) runner 使用，目标游戏版本为 Scarlett `1.0.2.1`。本项目 fork 自 [oakboat/gta6master](https://github.com/oakboat/gta6master)，并针对 vodka 做了适配。
 
 <p align="center">
   <a href="https://www.buymeacoffee.com/dliedke" target="_blank" rel="noopener noreferrer"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="45"></a>
@@ -26,13 +26,13 @@
 
 ## 快速开始
 
-1. 启动 `vodka.exe` 并进入单机剧情。
+1. 启动 `vodka.exe` 或 `tequila.exe` 并进入单机剧情。
 2. 运行 `gta6master.exe`，`gta6master.dll` 和 `gta6master-cli.exe` 需放在同一目录。
-3. 修改器会自动注入 `vodka.exe`。如需手动选择窗口，在 **选项** 菜单中取消勾选 **自动注入 vodka.exe**，选中窗口后点 **注入 DLL**。
+3. 修改器会自动注入游戏。如需手动选择窗口，在 **选项** 菜单中取消勾选 **自动注入 vodka.exe 或 tequila.exe**，选中窗口后点 **注入 DLL**。
 4. 在游戏中按 **Insert** 或 **Home** 打开菜单，按 **Esc** 或点 **X** 关闭。
 5. 不关闭游戏而移除修改器：点 **卸载 DLL**，或直接关闭 `gta6master.exe`。关闭加载器会从它注入过的所有游戏中卸载修改器。
 
-请注入 `vodka.exe`，不要注入 `vodka-launcher.exe`。菜单打开时，游戏不会读取键盘和鼠标输入。
+请注入 `vodka.exe` 或 `tequila.exe`，不要注入 `vodka-launcher.exe` 或 `tequila-launcher.exe`。菜单打开时，游戏不会读取键盘和鼠标输入。
 
 发行包附带的 [使用说明](../使用说明.txt) 包含更详细的操作步骤和常见问题。
 
@@ -62,7 +62,7 @@
 
 - **更多语言。** 英文、简体中文、德语、法语、西班牙语、意大利语、巴西葡萄牙语、荷兰语、日语和阿拉伯语。
 
-- **自动注入。** 加载器发现 `vodka.exe` 后会自动注入，会先等待游戏运行约 15 秒。手动卸载后，不会再次注入同一个游戏窗口。
+- **自动注入。** 加载器发现 `vodka.exe` 或 `tequila.exe` 后会自动注入，会先等待游戏运行约 15 秒。手动卸载后，不会再次注入同一个游戏窗口。
 
 - **关闭即卸载。** 关闭 `gta6master.exe` 会从它注入过的游戏中卸载修改器。
 
@@ -120,7 +120,7 @@ ctest --test-dir build -C Release --output-on-failure
 ## 致谢
 
 - **[oakboat/gta6master](https://github.com/oakboat/gta6master)**（oakboat 及贡献者）是原版修改器，这里几乎所有内容都来自该项目。请为原项目点星支持。
-- **[vodka](https://github.com/skuza-oss/vodka)** 和 **[VIctory](https://github.com/Marvisak/VIctory)** 是修改器配合使用的 runner。
+- **[vodka](https://github.com/skuza-oss/vodka)**、**[Tequila](https://github.com/recompdev/tequila)** 和 **[VIctory](https://github.com/Marvisak/VIctory)** 是修改器配合使用的 runner。
 - **[Dear ImGui](https://github.com/ocornut/imgui)**、**[MinHook](https://github.com/TsudaKageyu/minhook)** 和 **[Lua](https://www.lua.org/)** 按各自许可证使用，许可证随发行 ZIP 一同提供。
 
 ## 提示：圆满结局

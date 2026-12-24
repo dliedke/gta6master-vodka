@@ -28,9 +28,17 @@ inline bool has_americas_title(const std::wstring& title) noexcept {
     return false;
 }
 
-// Known runner executables: vodka (larp) and VIctory.
+// Known runner executables: vodka (larp), its fork Tequila, and VIctory.
 inline bool is_known_runner(const std::wstring& process_name) noexcept {
-    for (const wchar_t* name : {L"vodka.exe", L"larp.exe", L"victory.exe"}) {
+    for (const wchar_t* name : {L"vodka.exe", L"tequila.exe", L"larp.exe", L"victory.exe"}) {
+        if (CompareStringOrdinal(process_name.c_str(), -1, name, -1, TRUE) == CSTR_EQUAL) return true;
+    }
+    return false;
+}
+
+// The runners the loader injects into on its own.
+inline bool is_auto_attach_runner(const std::wstring& process_name) noexcept {
+    for (const wchar_t* name : {L"vodka.exe", L"tequila.exe"}) {
         if (CompareStringOrdinal(process_name.c_str(), -1, name, -1, TRUE) == CSTR_EQUAL) return true;
     }
     return false;

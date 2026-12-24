@@ -2,7 +2,7 @@
 # Called by Claude during a repo watcher run (see docs/repo-watcher.md):
 #   Request-Game.ps1 -Item "#12" -Reason "check that Pause game clock no longer crashes"
 #
-# If a runner (vodka.exe, larp.exe, victory.exe) is already running, prints its PIDs and exits 0
+# If a runner (vodka.exe, tequila.exe, larp.exe, victory.exe) is already running, prints its PIDs and exits 0
 # at once. Otherwise it emails the maintainer (if email is set up), plays a sound and shows a
 # topmost window, then waits until they click "Game is ready" once a runner is running and Story
 # Mode is loaded.
@@ -20,7 +20,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$Runners = 'vodka', 'larp', 'victory'
+$Runners = 'vodka', 'tequila', 'larp', 'victory'
 
 function Get-Runners { @(Get-Process -Name $Runners -ErrorAction SilentlyContinue) }
 

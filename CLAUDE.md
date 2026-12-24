@@ -4,13 +4,13 @@ Guidance for AI coding agents working in this repository. Read this before chang
 
 ## What this is
 
-gta6master-vodka is a GTA VI single-player trainer for Windows x64. It is a fork of oakboat/gta6master, adapted for the vodka (larp) runner. It targets only the Scarlett `1.0.2.1` game image, which the runner maps into its own process (`vodka.exe`, `larp.exe` or `victory.exe`).
+gta6master-vodka is a GTA VI single-player trainer for Windows x64. It is a fork of oakboat/gta6master, adapted for the vodka (larp) runner. It also runs in Tequila, a vodka fork. It targets only the Scarlett `1.0.2.1` game image, which the runner maps into its own process (`vodka.exe`, `tequila.exe`, `larp.exe` or `victory.exe`).
 
 There are three binaries:
 
 | Binary | Source | Role |
 | --- | --- | --- |
-| `gta6master.exe` | `src/loader_gui.cpp` | Win32 loader GUI. Lists runner windows, auto-injects into vodka.exe, and shells out to the CLI for inject and unload. On close it unloads the DLL from every PID it injected (`injected_pids`). Also runs the auto-updater (`src/updater.cpp`). |
+| `gta6master.exe` | `src/loader_gui.cpp` | Win32 loader GUI. Lists runner windows, auto-injects into vodka.exe and tequila.exe (`process_windows::is_auto_attach_runner`), and shells out to the CLI for inject and unload. On close it unloads the DLL from every PID it injected (`injected_pids`). Also runs the auto-updater (`src/updater.cpp`). |
 | `gta6master-cli.exe` | `src/loader.cpp` | Does the real work. `list`, `attach [PID]`, `detach PID`. Injects with `CreateRemoteThread(LoadLibraryW)`. |
 | `gta6master.dll` | `src/app.cpp` plus most of `src/` | Injected module. Draws an ImGui/D3D11 menu in its own popup window owned by the game window, and runs game Natives on the script thread. |
 

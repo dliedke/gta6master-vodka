@@ -4,7 +4,7 @@
 
 [English](../README.md) | [简体中文](README.zh-CN.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português (Brasil)](README.pt-BR.md) | [Nederlands](README.nl.md) | [日本語](README.ja.md) | **العربية**
 
-مدرب (Trainer) للعب الفردي في GTA VI على Windows x64، يعمل مع مشغّلَي [vodka](https://github.com/skuza-oss/vodka) (larp) و[VIctory](https://github.com/Marvisak/VIctory). وهو مخصص لإصدار Scarlett `1.0.2.1`. هذا المشروع نسخة متفرعة (fork) من [oakboat/gta6master](https://github.com/oakboat/gta6master) معدّلة لتعمل مع vodka.
+مدرب (Trainer) للعب الفردي في GTA VI على Windows x64، يعمل مع المشغّلات [vodka](https://github.com/skuza-oss/vodka) (larp) و[Tequila](https://github.com/recompdev/tequila) (نسخة متفرعة من vodka) و[VIctory](https://github.com/Marvisak/VIctory). وهو مخصص لإصدار Scarlett `1.0.2.1`. هذا المشروع نسخة متفرعة (fork) من [oakboat/gta6master](https://github.com/oakboat/gta6master) معدّلة لتعمل مع vodka.
 
 <p align="center">
   <a href="https://www.buymeacoffee.com/dliedke" target="_blank" rel="noopener noreferrer"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="45"></a>
@@ -28,13 +28,13 @@
 
 ## البدء السريع
 
-1. شغّل `vodka.exe` وحمّل وضع القصة.
+1. شغّل `vodka.exe` أو `tequila.exe` وحمّل وضع القصة.
 2. شغّل `gta6master.exe`. أبقِ `gta6master.dll` و`gta6master-cli.exe` في المجلد نفسه.
-3. يحقن المدرب نفسه في `vodka.exe` تلقائيًا. لاختيار النافذة بنفسك، ألغِ تفعيل **خيارات > حقن vodka.exe تلقائيًا**، ثم اختر النافذة وانقر **حقن DLL**.
+3. يحقن المدرب نفسه في اللعبة تلقائيًا. لاختيار النافذة بنفسك، ألغِ تفعيل **خيارات > حقن vodka.exe أو tequila.exe تلقائيًا**، ثم اختر النافذة وانقر **حقن DLL**.
 4. داخل اللعبة، اضغط **Insert** أو **Home** لفتح القائمة. اضغط **Esc** أو انقر **X** لإغلاقها.
 5. لإزالة المدرب دون إغلاق اللعبة، انقر **إلغاء تحميل DLL** أو أغلق `gta6master.exe` ببساطة. عند إغلاق المُحمِّل يُزال المدرب من كل الألعاب التي حُقن فيها.
 
-احقن في `vodka.exe` وليس في `vodka-launcher.exe`. ما دامت القائمة مفتوحة، لا تقرأ اللعبة لوحة المفاتيح والفأرة.
+احقن في `vodka.exe` أو `tequila.exe` وليس في `vodka-launcher.exe` أو `tequila-launcher.exe`. ما دامت القائمة مفتوحة، لا تقرأ اللعبة لوحة المفاتيح والفأرة.
 
 ## الجديد في هذه النسخة
 
@@ -54,7 +54,7 @@
 
 - **تفعيل المفضلة عند البدء.** في تبويب المفضلة، فعّل **تفعيل الخيارات المفضلة تلقائيًا عند بدء المدرب**. بعد أن تصبح اللعبة جاهزة تُفعَّل خياراتك المفضلة واحدًا تلو الآخر.
 
-- **الحقن التلقائي.** يحقن المُحمِّل في `vodka.exe` فور العثور عليه، بعد أن تعمل اللعبة نحو 15 ثانية. إذا ألغيت تحميل المدرب يدويًا فلن يُحقن مرة أخرى في نافذة اللعبة نفسها.
+- **الحقن التلقائي.** يحقن المُحمِّل في `vodka.exe` أو `tequila.exe` فور العثور عليه، بعد أن تعمل اللعبة نحو 15 ثانية. إذا ألغيت تحميل المدرب يدويًا فلن يُحقن مرة أخرى في نافذة اللعبة نفسها.
 
 - **الإيقاف المؤقت أثناء فتح القائمة.** فعّل **خيارات > إيقاف اللعبة مؤقتًا قبل إظهار المدرب (Esc)** في المُحمِّل. عند فتح المدرب بمفتاحه يُضغط Esc في اللعبة أولًا، وعند إغلاق القائمة يُضغط Esc مرة أخرى لاستئناف اللعب. استخدمه فقط إذا لم تكن اللعبة متوقفة مسبقًا، وإلا فسيستأنفها Esc.
 
@@ -120,7 +120,7 @@ ctest --test-dir build -C Release --output-on-failure
 ## الشكر
 
 - **[oakboat/gta6master](https://github.com/oakboat/gta6master)** من oakboat والمساهمين هو المدرب الأصلي، ومعظم ما هنا مأخوذ منه. يُرجى منحه نجمة ودعمه.
-- **[vodka](https://github.com/skuza-oss/vodka)** و**[VIctory](https://github.com/Marvisak/VIctory)** هما المشغّلان اللذان يعمل معهما المدرب.
+- **[vodka](https://github.com/skuza-oss/vodka)** و**[Tequila](https://github.com/recompdev/tequila)** و**[VIctory](https://github.com/Marvisak/VIctory)** هي المشغّلات التي يعمل معها المدرب.
 - تُستخدم **[Dear ImGui](https://github.com/ocornut/imgui)** و**[MinHook](https://github.com/TsudaKageyu/minhook)** و**[Lua](https://www.lua.org/)** وفق تراخيصها الخاصة، وهي مرفقة في ملف ZIP للإصدار.
 
 ## نصيحة: النهاية السعيدة

@@ -630,7 +630,7 @@ TRANSLATION(FavoritesAutostartHelp, "Dopo l'iniezione, ogni opzione preferita vi
 TRANSLATION(FavoritesAutostartWaiting, "(avvio…)")
 TRANSLATION(FavoriteAdd, "Aggiungi ai preferiti")
 TRANSLATION(FavoriteRemove, "Rimuovi dai preferiti")
-TRANSLATION(AutoAttachVodka, "Inietta automaticamente in vodka.exe")
+TRANSLATION(AutoAttachVodka, "Inietta automaticamente in vodka.exe o tequila.exe")
 TRANSLATION(InjectedHintTitle, "Trainer iniettato")
 TRANSLATION(InjectedHint, "Nel gioco, premi {} per mostrare il trainer.")
 TRANSLATION(CloseMenu, "Chiudi menu")

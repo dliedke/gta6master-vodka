@@ -630,7 +630,7 @@ TRANSLATION(FavoritesAutostartHelp, "بعد الحقن، تُفعَّل الخي
 TRANSLATION(FavoritesAutostartWaiting, "(جارٍ البدء…)")
 TRANSLATION(FavoriteAdd, "إضافة إلى المفضلة")
 TRANSLATION(FavoriteRemove, "إزالة من المفضلة")
-TRANSLATION(AutoAttachVodka, "حقن vodka.exe تلقائيًا")
+TRANSLATION(AutoAttachVodka, "حقن vodka.exe أو tequila.exe تلقائيًا")
 TRANSLATION(InjectedHintTitle, "تم حقن المدرب")
 TRANSLATION(InjectedHint, "في اللعبة، اضغط {} لإظهار المدرب.")
 TRANSLATION(CloseMenu, "إغلاق القائمة")

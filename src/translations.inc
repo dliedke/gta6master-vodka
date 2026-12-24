@@ -642,7 +642,7 @@ MESSAGE(FavoritesAutostartHelp, "After injection, each favorite option is switch
 MESSAGE(FavoritesAutostartWaiting, "(starting…)", "（正在开启…）")
 MESSAGE(FavoriteAdd, "Add to favorites", "添加到收藏")
 MESSAGE(FavoriteRemove, "Remove from favorites", "从收藏中移除")
-MESSAGE(AutoAttachVodka, "Auto-inject into vodka.exe", "自动注入 vodka.exe")
+MESSAGE(AutoAttachVodka, "Auto-inject into vodka.exe or tequila.exe", "自动注入 vodka.exe 或 tequila.exe")
 MESSAGE(InjectedHintTitle, "Trainer injected", "修改器已注入")
 MESSAGE(InjectedHint, "In the game, press {} to show the trainer.", "在游戏中按 {} 显示修改器。")
 MESSAGE(CloseMenu, "Close the menu", "关闭菜单")
