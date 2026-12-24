@@ -19,6 +19,9 @@ Un trainer solo pour GTA VI sous Windows x64, qui fonctionne avec les runners [v
     <td align="center" width="50%"><img src="images/snow-night.jpg" alt="Neige de nuit"><br><em>Neige de nuit (onglet Monde)</em></td>
     <td align="center" width="50%"><img src="images/snow-day.jpg" alt="Neige de jour"><br><em>Neige de jour (onglet Monde)</em></td>
   </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="images/snow-tracks.jpg" alt="Traces de pneus dans la neige" width="50%"><br><em>Traces de pneus dans la neige (onglet Monde)</em></td>
+  </tr>
 </table>
 
 ## Démarrage rapide

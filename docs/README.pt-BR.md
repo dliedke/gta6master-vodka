@@ -19,6 +19,9 @@ Um trainer para o modo single-player de GTA VI no Windows x64, que funciona com 
     <td align="center" width="50%"><img src="images/snow-night.jpg" alt="Neve à noite"><br><em>Neve à noite (aba Mundo)</em></td>
     <td align="center" width="50%"><img src="images/snow-day.jpg" alt="Neve de dia"><br><em>Neve de dia (aba Mundo)</em></td>
   </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="images/snow-tracks.jpg" alt="Marcas de pneu na neve" width="50%"><br><em>Marcas de pneu na neve (aba Mundo)</em></td>
+  </tr>
 </table>
 
 ## Início rápido

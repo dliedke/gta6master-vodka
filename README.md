@@ -19,6 +19,9 @@ A single-player GTA VI trainer for Windows x64 that runs with the [vodka](https:
     <td align="center" width="50%"><img src="docs/images/snow-night.jpg" alt="Snow at night"><br><em>Snow at night (World tab)</em></td>
     <td align="center" width="50%"><img src="docs/images/snow-day.jpg" alt="Snow by day"><br><em>Snow by day (World tab)</em></td>
   </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="docs/images/snow-tracks.jpg" alt="Tyre tracks in the snow" width="50%"><br><em>Tyre tracks in the snow (World tab)</em></td>
+  </tr>
 </table>
 
 ## Quick start

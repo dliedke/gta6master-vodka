@@ -21,6 +21,9 @@
     <td align="center" width="50%"><img src="images/snow-night.jpg" alt="الثلج ليلًا"><br><em>الثلج ليلًا (تبويب العالم)</em></td>
     <td align="center" width="50%"><img src="images/snow-day.jpg" alt="الثلج نهارًا"><br><em>الثلج نهارًا (تبويب العالم)</em></td>
   </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="images/snow-tracks.jpg" alt="آثار الإطارات على الثلج" width="50%"><br><em>آثار الإطارات على الثلج (تبويب العالم)</em></td>
+  </tr>
 </table>
 
 ## البدء السريع

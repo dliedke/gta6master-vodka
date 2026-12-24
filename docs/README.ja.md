@@ -19,6 +19,9 @@ Windows x64 向けの GTA VI シングルプレイヤー用トレーナーです
     <td align="center" width="50%"><img src="images/snow-night.jpg" alt="夜の雪"><br><em>夜の雪（ワールドタブ）</em></td>
     <td align="center" width="50%"><img src="images/snow-day.jpg" alt="昼の雪"><br><em>昼の雪（ワールドタブ）</em></td>
   </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="images/snow-tracks.jpg" alt="雪に残るタイヤ跡" width="50%"><br><em>雪に残るタイヤ跡（ワールドタブ）</em></td>
+  </tr>
 </table>
 
 ## クイックスタート

@@ -19,6 +19,9 @@ Ein Einzelspieler-Trainer für GTA VI unter Windows x64, der mit den Runnern [vo
     <td align="center" width="50%"><img src="images/snow-night.jpg" alt="Schnee bei Nacht"><br><em>Schnee bei Nacht (Tab Welt)</em></td>
     <td align="center" width="50%"><img src="images/snow-day.jpg" alt="Schnee am Tag"><br><em>Schnee am Tag (Tab Welt)</em></td>
   </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="images/snow-tracks.jpg" alt="Reifenspuren im Schnee" width="50%"><br><em>Reifenspuren im Schnee (Tab Welt)</em></td>
+  </tr>
 </table>
 
 ## Schnellstart

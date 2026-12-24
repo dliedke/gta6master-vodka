@@ -19,6 +19,9 @@ Un trainer para el modo de un jugador de GTA VI en Windows x64 que funciona con 
     <td align="center" width="50%"><img src="images/snow-night.jpg" alt="Nieve de noche"><br><em>Nieve de noche (pestaña Mundo)</em></td>
     <td align="center" width="50%"><img src="images/snow-day.jpg" alt="Nieve de día"><br><em>Nieve de día (pestaña Mundo)</em></td>
   </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="images/snow-tracks.jpg" alt="Marcas de neumáticos en la nieve" width="50%"><br><em>Marcas de neumáticos en la nieve (pestaña Mundo)</em></td>
+  </tr>
 </table>
 
 ## Inicio rápido

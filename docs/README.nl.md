@@ -19,6 +19,9 @@ Een singleplayer-trainer voor GTA VI op Windows x64 die werkt met de runners [vo
     <td align="center" width="50%"><img src="images/snow-night.jpg" alt="Sneeuw 's nachts"><br><em>Sneeuw 's nachts (tabblad Wereld)</em></td>
     <td align="center" width="50%"><img src="images/snow-day.jpg" alt="Sneeuw overdag"><br><em>Sneeuw overdag (tabblad Wereld)</em></td>
   </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="images/snow-tracks.jpg" alt="Bandensporen in de sneeuw" width="50%"><br><em>Bandensporen in de sneeuw (tabblad Wereld)</em></td>
+  </tr>
 </table>
 
 ## Snel aan de slag

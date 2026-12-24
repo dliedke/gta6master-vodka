@@ -19,6 +19,9 @@
     <td align="center" width="50%"><img src="images/snow-night.jpg" alt="夜间下雪"><br><em>夜间下雪（世界页）</em></td>
     <td align="center" width="50%"><img src="images/snow-day.jpg" alt="白天下雪"><br><em>白天下雪（世界页）</em></td>
   </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="images/snow-tracks.jpg" alt="雪地上的轮胎印" width="50%"><br><em>雪地上的轮胎印（世界页）</em></td>
+  </tr>
 </table>
 
 ## 快速开始
