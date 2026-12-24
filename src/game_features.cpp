@@ -115,6 +115,10 @@ constexpr std::uint64_t kRemoveAllPedAmmo = 0x14344DEBE47C3F21;
 constexpr std::uint64_t kHidePedWeapons = 0x21C39C1303337791;
 constexpr std::uint64_t kSetPedDropsWeaponsWhenDead = 0xE2E62E57B89518D3;
 constexpr std::uint64_t kSetPedAmmoByType = 0xEE189281A02E1E0F;
+constexpr std::uint64_t kGetPedAmmoByType = 0xAA86B93EC62DDFCE;
+constexpr std::uint64_t kIsPedCarryingWeapon = 0x2BD74AAD0D65E791;
+constexpr std::uint64_t kGetPedInventoryId = 0x5C09919CEC2DCB5D;
+constexpr std::uint64_t kGetInventoryItemCount = 0x0368842118780FA2;
 constexpr std::uint64_t kGiveWeaponCollection = 0x338DA2FB7665FB50;
 constexpr std::uint64_t kIsWeaponValid = 0xA30CCB4C6C838EE9;
 constexpr std::uint64_t kHasPedGotWeapon = 0x770BD74372134FD0;
@@ -174,6 +178,13 @@ constexpr NamedHash kAmmoTypes[]{
     {0x6AA1343Fu, "AMMO_MG"}, {0x6D3194F3u, "0x6D3194F3"}, {0x2144350Eu, "0x2144350E"},
     {0x5633F9D5u, "AMMO_MOLOTOV"}, {0x785B097Bu, "0x785B097B"}, {0x7BCB8955u, "0x7BCB8955"},
     {0x7EE6CAA1u, "0x7EE6CAA1"}, {0x9AAA64ACu, "0x9AAA64AC"},
+};
+// Explosives are their own ammo: the game counts this ammo as the explosives the character has. Ammo
+// without the weapon makes shops and pickups say "full" while the weapon wheel stays empty (issue #14).
+struct Explosive { std::uint32_t weapon; std::uint32_t ammo; const char* name; };
+constexpr Explosive kExplosives[]{
+    {0x25EAE03Cu, 0xF84B15C2u, "Sticky Bomb"}, {0xC24E18BFu, 0x2144350Eu, "Frag Grenade"},
+    {0x517AB3F0u, 0x5633F9D5u, "Molotov"}, {0x82ACE2D4u, 0x9AAA64ACu, "Flash Grenade"},
 };
 constexpr NamedHash kWeaponCollections[]{
     {0x066532DDu, "LoadOut"}, {0xAFEF2A99u, "loadout_default"}, {0x8DB35C42u, "0x8DB35C42"},
@@ -556,6 +567,80 @@ void apply_drunk_effect(native_invoker::Ped ped, bool enabled) noexcept {
 
 bool owns_weapon(native_invoker::Ped ped, std::uint32_t weapon) noexcept {
     return native_invoker::invoke<bool>(kHasPedGotWeapon, ped, weapon, std::int32_t{0}, false);
+}
+
+const Explosive* explosive_with_ammo(std::uint32_t ammo) noexcept {
+    const auto found = std::find_if(std::begin(kExplosives), std::end(kExplosives),
+        [ammo](const auto& explosive) { return explosive.ammo == ammo; });
+    return found == std::end(kExplosives) ? nullptr : found;
+}
+
+bool has_explosive(native_invoker::Ped ped, const Explosive& explosive) noexcept {
+    return owns_weapon(ped, explosive.weapon) ||
+        native_invoker::invoke<bool>(kIsPedCarryingWeapon, ped, explosive.weapon);
+}
+
+std::int32_t explosive_ammo(native_invoker::Ped ped, const Explosive& explosive) noexcept {
+    return native_invoker::invoke<std::int32_t>(kGetPedAmmoByType, ped, explosive.ammo);
+}
+
+bool loose_explosives_handlers_available() noexcept {
+    return handlers_available({kGetPlayerPed, kDoesEntityExist, kHasPedGotWeapon, kIsPedCarryingWeapon,
+        kGetPedAmmoByType, kSetPedAmmoByType, kGetPedInventoryId, kGetInventoryItemCount});
+}
+
+// Ammo of an explosive that is neither held nor in the inventory in any form.
+bool explosive_is_loose(native_invoker::Ped ped, const Explosive& explosive) noexcept {
+    if (explosive_ammo(ped, explosive) <= 0 || has_explosive(ped, explosive)) return false;
+    const auto inventory = native_invoker::invoke<std::int32_t>(kGetPedInventoryId, ped);
+    return inventory && inventory != -1 &&
+        native_invoker::invoke<std::int32_t>(kGetInventoryItemCount, inventory, explosive.weapon, false) == 0;
+}
+
+// The game ignores a lower amount unless the reason is one it removes items for: "used", as its own code does.
+bool remove_loose_explosive(native_invoker::Ped ped, const Explosive& explosive) {
+    constexpr std::uint32_t kReasonUsed = 0x518E5C1C;
+    const auto before = explosive_ammo(ped, explosive);
+    native_invoker::invoke<void>(kSetPedAmmoByType, ped, explosive.ammo, std::int32_t{0}, kReasonUsed);
+    const auto after = explosive_ammo(ped, explosive);
+    gta6master_log::write("Loose explosives: " + std::string(explosive.name) +
+        " had ammo but no weapon, amount " + std::to_string(before) + " -> " + std::to_string(after) + ".");
+    return after <= 0;
+}
+
+struct LooseExplosives {
+    native_invoker::Ped ped{};
+    ULONGLONG next{};
+    std::array<int, std::size(kExplosives)> seen{};
+    std::array<int, std::size(kExplosives)> tries{};
+};
+LooseExplosives g_loose_explosives;
+
+// Older versions filled the ammo of explosives the character did not have, and it went into the save.
+// Taken out again once it has been loose for 5 s, so that a load can bring the weapon after its ammo.
+void tick_loose_explosives() {
+    auto& state = g_loose_explosives;
+    const auto now = GetTickCount64();
+    if (g_stopping || now < state.next) return;
+    state.next = now + 1000;
+    if (g_weapon_acquisition || !loose_explosives_handlers_available()) return;
+    const auto ped = native_invoker::invoke<native_invoker::Ped>(kGetPlayerPed, std::int32_t{0});
+    if (!ped.IsValid() || !native_invoker::invoke<bool>(kDoesEntityExist, ped)) return;
+    if (!(ped == state.ped)) {
+        state = {};
+        state.ped = ped;
+        state.next = now + 1000;
+    }
+    for (std::size_t i = 0; i < std::size(kExplosives); ++i) {
+        if (state.tries[i] >= 3) continue;
+        if (!explosive_is_loose(ped, kExplosives[i])) {
+            state.seen[i] = 0;
+        } else if (++state.seen[i] > 5) {
+            state.seen[i] = 0;
+            ++state.tries[i];
+            remove_loose_explosive(ped, kExplosives[i]);
+        }
+    }
 }
 
 bool read_current_weapon(native_invoker::Ped ped, std::uint32_t& weapon) noexcept {
@@ -1082,6 +1167,7 @@ void tick() {
     snow::tick();
     tick_auto_waypoint();
     tick_weapon_acquisition();
+    tick_loose_explosives();
     tick_weapon_collection_scan();
     tick_vehicle_burnout();
     apply_player_policies();
@@ -1301,10 +1387,14 @@ void tick() {
                     native_invoker::invoke<bool>(kRefillAmmoInCurrentPedWeapon, ped);
                 g_all_ammo_last_refill = now;
             }
-            // Every ammo type's reserve, so weapons not in hand are full when drawn.
+            // Every ammo type's reserve, so weapons not in hand are full when drawn. Explosives only when the
+            // character has them (see kExplosives).
             if (now - g_all_ammo_last_reserve >= 1000) {
-                for (const auto& ammo : kAmmoTypes)
+                for (const auto& ammo : kAmmoTypes) {
+                    const auto* explosive = explosive_with_ammo(ammo.hash);
+                    if (explosive && !has_explosive(ped, *explosive)) continue;
                     native_invoker::invoke<void>(kSetPedAmmoByType, ped, ammo.hash, std::int32_t{9999}, std::uint32_t{0});
+                }
                 g_all_ammo_last_reserve = now;
             }
         }
@@ -2922,6 +3012,11 @@ bool acquire_weapon(std::uint32_t weapon, std::uint32_t ammo_quantity) {
         if (g_stopping || !native_invoker::invoke<bool>(kDoesEntityExist, ped)) return Text::LocalPlayerNotReady;
         if (!native_invoker::invoke<bool>(kIsWeaponValid, weapon)) return Text::WeaponUnavailable;
         const bool already_owned = owns_weapon(ped, weapon);
+        // With loose ammo the game takes the explosive for full and rejects the request.
+        if (loose_explosives_handlers_available())
+            for (const auto& explosive : kExplosives)
+                if (explosive.weapon == weapon && explosive_is_loose(ped, explosive))
+                    remove_loose_explosive(ped, explosive);
         if (!submit_weapon_acquisition(ped, weapon, ammo_quantity)) return Text::WeaponAcquisitionRejected;
         g_weapon_acquisition = WeaponAcquisition{
             ped, weapon, ammo_quantity, already_owned, GetTickCount64() + 5000};
@@ -3074,7 +3169,7 @@ std::string_view ammo_type_name(std::size_t index) noexcept {
 }
 
 bool set_ammo_by_type_available() noexcept {
-    return handlers_available({kGetPlayerPed, kSetPedAmmoByType});
+    return handlers_available({kGetPlayerPed, kSetPedAmmoByType, kHasPedGotWeapon});
 }
 
 bool set_ammo_by_type(std::size_t index, std::int32_t amount) {
@@ -3082,6 +3177,8 @@ bool set_ammo_by_type(std::size_t index, std::int32_t amount) {
         return false;
     const auto ammo_type = kAmmoTypes[index].hash;
     return queue_player_action("Set ammo by type", Text::ActionQueued, [ammo_type, amount](native_invoker::Ped ped) {
+        const auto* explosive = explosive_with_ammo(ammo_type);
+        if (explosive && !has_explosive(ped, *explosive)) return Text::WeaponNotOwned;
         native_invoker::invoke<void>(kSetPedAmmoByType, ped, ammo_type, amount, std::uint32_t{0});
         return Text::ActionSent;
     });
