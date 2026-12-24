@@ -3,6 +3,7 @@
 // HLSL (Shader Model 5) for src/snow_render.cpp, compiled on first use.
 namespace snow {
 
+// In parts, because VS 2022 (the CI) takes at most 16380 bytes in one literal.
 inline constexpr char kShaderSource[] = R"hlsl(
 cbuffer Snow : register(b0) {
     float3 cam;      float time;
@@ -179,7 +180,8 @@ float2 trodden(float2 p, float floor_z) {
     // Not the marks on the bridge above.
     return found.xy * (inside * smoothstep(0.9, 0.6, abs((found.z - 0.5) * MAP_HEIGHT + cam.z - floor_z)));
 }
-// Height of the snow in metres. `along` spreads the marks over a pixel that covers much ground.
+)hlsl"
+R"hlsl(// Height of the snow in metres. `along` spreads the marks over a pixel that covers much ground.
 float layer(float2 p, float amount, float floor_z, float2 along, out float pressed) {
     float2 mark = 0;
     uint taps = any(along != 0) ? 4 : 1;
@@ -373,7 +375,8 @@ GroundOut ground_ps(float4 pos : SV_Position) {
     return o;
 }
 
-// The track map: every mark is a strip seen from above, a little larger than the mark for its rim. Where
+)hlsl"
+R"hlsl(// The track map: every mark is a strip seen from above, a little larger than the mark for its rim. Where
 // marks overlap, the deepest counts.
 struct MarkOut {
     float4 pos : SV_Position;
