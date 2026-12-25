@@ -69,14 +69,14 @@ cp "$root"/tests/*.lua "$root"/examples/*.lua "$scripts/"
 (cd "$bin" && exec wine victory-gta6master-test-host.exe >/dev/null 2>&1) &
 pid=""
 for _ in $(seq 1 30); do
-    pid="$(cd "$bin" && wine gta6master-cli.exe list 2>/dev/null |
+    pid="$(cd "$bin" && wine gta6trainer-cli.exe list 2>/dev/null |
         awk '/victory-gta6master-test-host\.exe/ { print $1; exit }')" || true
     [[ -n "$pid" ]] && break
     sleep 1
 done
 [[ -n "$pid" ]] || { fail "the test host window did not appear"; exit 1; }
 
-(cd "$bin" && wine gta6master-cli.exe attach "$pid")
+(cd "$bin" && wine gta6trainer-cli.exe attach "$pid")
 log="$local_app_data/gta6master/logs/gta6master-$pid.log"
 expected=("Memory API smoke passed")
 [[ -f "$root/tests/trainer.lua" ]] && expected+=("Trainer API smoke passed")
@@ -95,7 +95,7 @@ for script in "$root"/tests/*.lua "$root"/examples/*.lua; do
     else fail "$name did not load"; fi
 done
 
-(cd "$bin" && wine gta6master-cli.exe detach "$pid")
+(cd "$bin" && wine gta6trainer-cli.exe detach "$pid")
 for _ in $(seq 1 10); do grep -qF "Native runtime stopped." "$log" && break; sleep 1; done
 grep -qF "Native runtime stopped." "$log" || fail "the DLL did not shut down after detach"
 

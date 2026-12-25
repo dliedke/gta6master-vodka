@@ -72,10 +72,10 @@ add_library(gta6master_i18n STATIC src/i18n.cpp)
 target_link_libraries(gta6master_i18n PRIVATE advapi32)
 
 add_executable(gta6master_app WIN32 src/loader_gui.cpp src/updater.cpp src/app_icon.rc)
-set_target_properties(gta6master_app PROPERTIES OUTPUT_NAME gta6master)
+set_target_properties(gta6master_app PROPERTIES OUTPUT_NAME gta6trainer)
 target_link_libraries(gta6master_app PRIVATE comctl32 shell32 winhttp bcrypt gta6master_i18n)
 add_executable(gta6master_cli src/loader.cpp src/app_icon.rc)
-set_target_properties(gta6master_cli PROPERTIES OUTPUT_NAME gta6master-cli)
+set_target_properties(gta6master_cli PROPERTIES OUTPUT_NAME gta6trainer-cli)
 add_library(gta6master_module SHARED src/app.cpp src/native_invoker.cpp src/game_features.cpp src/logger.cpp src/lua_scripts.cpp
     src/process_memory.cpp src/saved_locations.cpp src/world_features.cpp src/trainer_features.cpp src/player_progress.cpp
     src/vehicle_spawn.cpp src/vehicle_paint.cpp src/super_jump.cpp src/body_controls.cpp src/body_shape.cpp src/noclip.cpp src/script_hook.cpp src/code_patch.cpp src/focus_lock.cpp src/game_speed_hook.cpp src/fault_guard.cpp src/host_input.cpp src/pad_filter.cpp
@@ -87,7 +87,7 @@ add_library(gta6master_module SHARED src/app.cpp src/native_invoker.cpp src/game
     "${imgui_SOURCE_DIR}/backends/imgui_impl_win32.cpp"
     "${imgui_SOURCE_DIR}/backends/imgui_impl_dx11.cpp"
 )
-set_target_properties(gta6master_module PROPERTIES OUTPUT_NAME gta6master)
+set_target_properties(gta6master_module PROPERTIES OUTPUT_NAME gta6trainer)
 target_include_directories(gta6master_module PRIVATE "${imgui_SOURCE_DIR}")
 # The ImGui item hooks drive the menu search (src/menu_search.cpp).
 target_compile_definitions(gta6master_module PRIVATE IMGUI_ENABLE_TEST_ENGINE

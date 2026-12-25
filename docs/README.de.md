@@ -1,8 +1,8 @@
-# GTAVI Master für vodka
+# GTA VI Trainer
 
 [English](../README.md) | [简体中文](README.zh-CN.md) | **Deutsch** | [Français](README.fr.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português (Brasil)](README.pt-BR.md) | [Nederlands](README.nl.md) | [日本語](README.ja.md) | [العربية](README.ar.md)
 
-Ein Einzelspieler-Trainer für GTA VI unter Windows x64, der mit den Runnern [vodka](https://github.com/skuza-oss/vodka) (larp), [Tequila](https://github.com/recompdev/tequila) (ein vodka-Fork) und [VIctory](https://github.com/Marvisak/VIctory) läuft. Er unterstützt den Build Scarlett `1.0.2.1`. Dies ist ein Fork von [oakboat/gta6master](https://github.com/oakboat/gta6master), angepasst an vodka.
+Ein Einzelspieler-Trainer für GTA VI unter Windows x64. Dies ist ein Fork von [oakboat/gta6master](https://github.com/oakboat/gta6master) mit Verbesserungen.
 
 <p align="center">
   <a href="https://www.buymeacoffee.com/dliedke" target="_blank" rel="noopener noreferrer"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="45"></a>
@@ -26,13 +26,13 @@ Ein Einzelspieler-Trainer für GTA VI unter Windows x64, der mit den Runnern [vo
 
 ## Schnellstart
 
-1. Starte `vodka.exe` oder `tequila.exe` und lade den Story-Modus.
-2. Starte `gta6master.exe`. Lass `gta6master.dll` und `gta6master-cli.exe` im selben Ordner.
-3. Der Trainer injiziert sich automatisch in das Spiel. Um selbst ein Fenster zu wählen, schalte **Optionen > Automatisch in vodka.exe oder tequila.exe injizieren** aus, wähle das Fenster und klicke auf **DLL injizieren**.
+1. Starte das Spiel und lade den Story-Modus.
+2. Starte `gta6trainer.exe`. Lass `gta6trainer.dll` und `gta6trainer-cli.exe` im selben Ordner.
+3. Der Trainer injiziert sich automatisch in das Spiel. Um selbst ein Fenster zu wählen, schalte das automatische Injizieren im Menü **Optionen** aus, wähle das Fenster und klicke auf **DLL injizieren**.
 4. Drücke im Spiel **Einfg** (Insert) oder **Pos1** (Home), um das Menü zu öffnen. Mit **Esc** oder einem Klick auf **X** schließt du es.
-5. Um den Trainer zu entfernen, ohne das Spiel zu beenden, klicke auf **DLL entladen** oder schließe einfach `gta6master.exe`. Beim Schließen entlädt der Loader den Trainer aus allen Spielen, in die er injiziert hat.
+5. Um den Trainer zu entfernen, ohne das Spiel zu beenden, klicke auf **DLL entladen** oder schließe einfach `gta6trainer.exe`. Beim Schließen entlädt der Loader den Trainer aus allen Spielen, in die er injiziert hat.
 
-Injiziere in `vodka.exe` oder `tequila.exe`, nicht in `vodka-launcher.exe` oder `tequila-launcher.exe`. Solange das Menü geöffnet ist, liest das Spiel weder Tastatur noch Maus.
+Injiziere in das Spiel selbst, nicht in den Launcher. Solange das Menü geöffnet ist, liest das Spiel weder Tastatur noch Maus.
 
 ## Neu in diesem Fork
 
@@ -52,7 +52,7 @@ Injiziere in `vodka.exe` oder `tequila.exe`, nicht in `vodka-launcher.exe` oder 
 
 - **Favoriten beim Start einschalten.** Aktiviere im Tab Favoriten **Favorisierte Optionen beim Start des Trainers automatisch einschalten**. Sobald das Spiel bereit ist, werden deine Favoriten nacheinander eingeschaltet.
 
-- **Automatisches Injizieren.** Der Loader injiziert in `vodka.exe` oder `tequila.exe`, sobald er eine davon findet. Er wartet, bis das Spiel etwa 15 Sekunden läuft. Wenn du den Trainer manuell entlädst, wird er nicht erneut in dasselbe Spielfenster injiziert.
+- **Automatisches Injizieren.** Der Loader injiziert in das Spiel, sobald er es findet. Er wartet, bis das Spiel etwa 15 Sekunden läuft. Wenn du den Trainer manuell entlädst, wird er nicht erneut in dasselbe Spielfenster injiziert.
 
 - **Pause, solange das Menü offen ist.** Schalte im Loader **Optionen > Spiel vor dem Anzeigen des Trainers pausieren (Esc)** ein. Beim Öffnen des Trainers per Hotkey wird im Spiel zuerst Esc gedrückt und beim Schließen des Menüs erneut, damit das Spiel weiterläuft. Nutze das nur, wenn das Spiel nicht schon pausiert ist, sonst setzt Esc es fort.
 
@@ -62,11 +62,11 @@ Injiziere in `vodka.exe` oder `tequila.exe`, nicht in `vodka-launcher.exe` oder 
 
 - **Mehr Sprachen.** Englisch, vereinfachtes Chinesisch, Deutsch, Französisch, Spanisch, Italienisch, brasilianisches Portugiesisch, Niederländisch, Japanisch und Arabisch.
 
-- **Entladen beim Schließen.** Das Schließen von `gta6master.exe` entlädt den Trainer aus den Spielen, in die er injiziert hat.
+- **Entladen beim Schließen.** Das Schließen von `gta6trainer.exe` entlädt den Trainer aus den Spielen, in die er injiziert hat.
 
 - **Trainer-Symbol.** Die Programme verwenden das GTA-VI-Symbol mit einem roten „T“.
 
-- Die Menütasten kollidieren nicht mit den F5–F10-Hotkeys von vodka: **Insert**/**Home** öffnen das Menü, **End** teleportiert zum Wegpunkt. Du kannst sie unter **Einstellungen** ändern.
+- Neue Menütasten: **Insert**/**Home** öffnen das Menü, **End** teleportiert zum Wegpunkt. Du kannst sie unter **Einstellungen** ändern.
 
 - Checkbox **Gottmodus** im Tab **Spieler** und **Unbegrenzte Munition (alle Waffen)** im Tab **Waffen**.
 
@@ -92,9 +92,9 @@ Lege `.lua`-Dateien in `%LOCALAPPDATA%\gta6master\scripts` ab und klicke im Tab 
 ## Kommandozeile
 
 ```powershell
-.\gta6master-cli.exe list
-.\gta6master-cli.exe attach <PID>
-.\gta6master-cli.exe detach <PID>
+.\gta6trainer-cli.exe list
+.\gta6trainer-cli.exe attach <PID>
+.\gta6trainer-cli.exe detach <PID>
 ```
 
 ## Fehlerbehebung
@@ -118,7 +118,6 @@ Die Programme landen in `build\bin\Release`. GitHub Actions baut außerdem bei j
 ## Danksagung
 
 - **[oakboat/gta6master](https://github.com/oakboat/gta6master)** von oakboat und Mitwirkenden ist der ursprüngliche Trainer. Fast alles hier stammt aus diesem Projekt. Bitte gib ihm einen Stern und unterstütze es.
-- **[vodka](https://github.com/skuza-oss/vodka)**, **[Tequila](https://github.com/recompdev/tequila)** und **[VIctory](https://github.com/Marvisak/VIctory)** sind die Runner, mit denen der Trainer funktioniert.
 - **[Dear ImGui](https://github.com/ocornut/imgui)**, **[MinHook](https://github.com/TsudaKageyu/minhook)** und **[Lua](https://www.lua.org/)** werden unter ihren eigenen Lizenzen verwendet, die dem Release-ZIP beiliegen.
 
 ## Tipp: das Happy End

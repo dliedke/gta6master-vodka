@@ -18,7 +18,7 @@
 # Re-run this script after editing the files in tools/repo-watcher.
 
 param(
-    [string]$Repo    = 'dliedke/gta6master-vodka',
+    [string]$Repo    = 'dliedke/gta6trainer',
     [string]$RepoDir = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path,
     [int]$Minutes    = 10,
     [switch]$Uninstall,

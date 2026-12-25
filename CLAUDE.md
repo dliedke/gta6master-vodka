@@ -4,15 +4,15 @@ Guidance for AI coding agents working in this repository. Read this before chang
 
 ## What this is
 
-gta6master-vodka is a GTA VI single-player trainer for Windows x64. It is a fork of oakboat/gta6master, adapted for the vodka (larp) runner. It also runs in Tequila, a vodka fork. It targets only the Scarlett `1.0.2.1` game image, which the runner maps into its own process (`vodka.exe`, `tequila.exe`, `larp.exe` or `victory.exe`).
+gta6trainer is a GTA VI single-player trainer for Windows x64. It is a fork of oakboat/gta6master, adapted for the vodka (larp) runner. It also runs in Tequila, a vodka fork. It targets only the Scarlett `1.0.2.1` game image, which the runner maps into its own process (`vodka.exe`, `tequila.exe`, `larp.exe` or `victory.exe`).
 
 There are three binaries:
 
 | Binary | Source | Role |
 | --- | --- | --- |
-| `gta6master.exe` | `src/loader_gui.cpp` | Win32 loader GUI. Lists runner windows, auto-injects into vodka.exe and tequila.exe (`process_windows::is_auto_attach_runner`), and shells out to the CLI for inject and unload. On close it unloads the DLL from every PID it injected (`injected_pids`). Also runs the auto-updater (`src/updater.cpp`). |
-| `gta6master-cli.exe` | `src/loader.cpp` | Does the real work. `list`, `attach [PID]`, `detach PID`. Injects with `CreateRemoteThread(LoadLibraryW)`. |
-| `gta6master.dll` | `src/app.cpp` plus most of `src/` | Injected module. Draws an ImGui/D3D11 menu in its own popup window owned by the game window, and runs game Natives on the script thread. |
+| `gta6trainer.exe` | `src/loader_gui.cpp` | Win32 loader GUI. Lists runner windows, auto-injects into vodka.exe and tequila.exe (`process_windows::is_auto_attach_runner`), and shells out to the CLI for inject and unload. On close it unloads the DLL from every PID it injected (`injected_pids`). Also runs the auto-updater (`src/updater.cpp`). |
+| `gta6trainer-cli.exe` | `src/loader.cpp` | Does the real work. `list`, `attach [PID]`, `detach PID`. Injects with `CreateRemoteThread(LoadLibraryW)`. |
+| `gta6trainer.dll` | `src/app.cpp` plus most of `src/` | Injected module. Draws an ImGui/D3D11 menu in its own popup window owned by the game window, and runs game Natives on the script thread. |
 
 ## Build and test
 
@@ -83,7 +83,7 @@ cmd /c '"C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Auxiliary\Bui
 
 - **i18n:** every user-visible string is a `MESSAGE(Key, "English", "简体中文")` line in `src/translations.inc`. It becomes `i18n::Text::Key`. Both the DLL and the loader have a `text(Text::Key)` helper: the DLL's returns UTF-8 for ImGui, and the loader's returns a wide string. Text after `###` is the ImGui ID: keep it identical in both languages and never change it, because it keeps widget state stable. Keep format placeholders consistent. Append new entries at the end.
 - **Other languages:** German, French, Spanish, Italian, Brazilian Portuguese, Dutch, Japanese and Arabic live in `src/lang/<tag>.inc` as `TRANSLATION(Key, "text")` lines. Missing keys fall back to English. Generate them from a `Key<TAB>text` TSV with `python tools/translations.py build <tag> <file.tsv>`, list untranslated keys with `missing <tag>`, and validate placeholders with `check` (set `PYTHONIOENCODING=utf-8`). A TSV cannot contain `\n`, so build multi-line messages in code. The `System` preference (default) picks the language from `GetUserDefaultUILanguage`. The DLL loads Japanese and Arabic fonts when present and falls back to English when the script's font is missing; Arabic is shaped and reordered for ImGui in `i18n.cpp`.
-- **Auto-update (`src/updater.*`):** the loader queries `https://api.github.com/repos/dliedke/gta6master-vodka/releases/latest` over WinHTTP (when GitHub cannot be reached or answers with an error, `https://git.gtahub.st/api/v1/repos/dliedke/gta6master-vodka/releases/latest`), compares the date tag with `updater::current_version`, shows the release notes' "What's new" bullets in the update prompt (`updater::highlights`: bold lead or first sentence, at most 6 lines, English only), downloads `gta6master-vodka-x64.zip` only from this repo's release URL on GitHub or the mirror (a failed GitHub download is retried there), checks its size and the asset's SHA-256 digest (the mirror's API lists no digest, so an update found there must carry a valid signature, see Signed releases), extracts it with Windows PowerShell 5.1 `[IO.Compression.ZipFile]` (tar.exe cannot read the Chinese file name), unloads every injected game, renames the old files to `*.gta6update-<tick>.old`, moves the new ones in (rolling back on failure), and restarts with `--updated <tag>`. The new loader deletes the `.old` backups. `GTA6MASTER_NO_UPDATE_CHECK=1` disables the startup check (used by `tests/gui_smoke.ps1`).
+- **Auto-update (`src/updater.*`):** the loader queries `https://api.github.com/repos/dliedke/gta6trainer/releases/latest` over WinHTTP (when GitHub cannot be reached or answers with an error, `https://git.gtahub.st/api/v1/repos/dliedke/gta6trainer/releases/latest`), compares the date tag with `updater::current_version`, shows the release notes' "What's new" bullets in the update prompt (`updater::highlights`: bold lead or first sentence, at most 6 lines, English only), downloads `gta6trainer-x64.zip` only from this repo's release URL on GitHub or the mirror (a failed GitHub download is retried there), checks its size and the asset's SHA-256 digest (the mirror's API lists no digest, so an update found there must carry a valid signature, see Signed releases), extracts it with Windows PowerShell 5.1 `[IO.Compression.ZipFile]` (tar.exe cannot read the Chinese file name), unloads every injected game, renames the old files to `*.gta6update-<tick>.old`, moves the new ones in (rolling back on failure), and restarts with `--updated <tag>`. The new loader deletes the `.old` backups. `GTA6MASTER_NO_UPDATE_CHECK=1` disables the startup check (used by `tests/gui_smoke.ps1`).
 - Wrap game work in `native_invoker::queue` or `game_features::queue_action`. Never call Natives from the menu thread.
 - Temporary switches must restore what they changed when disabled, when the character or vehicle changes, and on unload (`game_features::shutdown`).
 - Report outcomes with `game_features::report_status(Text::...)` (the menu footer) and the log.
@@ -93,7 +93,7 @@ cmd /c '"C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Auxiliary\Bui
 
 ## Release workflow
 
-Releases are built locally from `build/ci`: first set `updater::current_version` in `src/updater.hpp` to the new tag (otherwise the release offers itself as an update forever), build, then `cmake --install build/ci --config Release --prefix build/install`, then zip the CI package file list into `build/gta6master-vodka-x64.zip`. Tags are dates (`2026-12-09`, with `.2` for a second release the same day). Use `gh release create --target <full SHA>`. The notes need a `## What's new` section of top-level bullets, each starting with a short **bold** summary (optionally followed by a parenthesis such as `(World tab)`): the loader's update prompt shows those bold leads.
+Releases are built locally from `build/ci`: first set `updater::current_version` in `src/updater.hpp` to the new tag (otherwise the release offers itself as an update forever), build, then `cmake --install build/ci --config Release --prefix build/install`, then zip the CI package file list into `build/gta6trainer-x64.zip`. Tags are dates (`2026-12-09`, with `.2` for a second release the same day). Use `gh release create --target <full SHA>`. The notes need a `## What's new` section of top-level bullets, each starting with a short **bold** summary (optionally followed by a parenthesis such as `(World tab)`): the loader's update prompt shows those bold leads.
 
 `tools/release.ps1` automates this: `-Prepare` sets the next free date tag in `src/updater.hpp`, `-DryRun` builds, runs every test and packages, and `-NotesFile <whats-new.md>` publishes (only from a clean, pushed `main`; the file holds just the What's new bullets, the rest of the notes is copied from the latest release). `-InstallLocal` installs `build/ci` into `build/install` after closing the loader there and unloading its DLL (use it for test builds the user plays). Keep its package list in sync with the workflow's `$packageFiles`.
 
@@ -101,7 +101,7 @@ Only commit, push or release when the user asks. When the user says "publicar" (
 
 ### Signed releases
 
-Every release has a second asset, `gta6master-vodka-x64.zip.sig`: an ECDSA P-256 signature (r and s as hex) over the tag and the ZIP's SHA-256. `release.ps1` makes it with `tools/sign-package.ps1` and uploads it with the ZIP. The loader (`updater::signature_valid`) requires it whenever only the mirror vouches for a package, that is, when the release was found there or GitHub listed no digest. With GitHub's own digest the signature is not needed.
+Every release has a second asset, `gta6trainer-x64.zip.sig`: an ECDSA P-256 signature (r and s as hex) over the tag and the ZIP's SHA-256. `release.ps1` makes it with `tools/sign-package.ps1` and uploads it with the ZIP. The loader (`updater::signature_valid`) requires it whenever only the mirror vouches for a package, that is, when the release was found there or GitHub listed no digest. With GitHub's own digest the signature is not needed.
 
 - The private key `gta6master-release-signing` is a Windows CNG key in the maintainer's profile. It cannot be exported, so releases are published only from that PC and user. `tools/sign-package.ps1 -Check` tells whether it is there and matches `release_public_key` in `src/updater.cpp`.
 - Never sign anything but the package being published, and never weaken the check to get around a missing signature.
@@ -115,8 +115,8 @@ The repository lives in two places, and both must always have the same `main`, t
 
 | Remote | URL | Role |
 | --- | --- | --- |
-| `origin` | `https://github.com/dliedke/gta6master-vodka.git` | The main one: issues, PRs, CI, releases and the auto-updater. |
-| `gtahub` | `https://git.gtahub.st/dliedke/gta6master-vodka.git` | The mirror: a copy of `main`, the tags and the releases (from 2026-12-22.7 on). The auto-updater falls back to it. |
+| `origin` | `https://github.com/dliedke/gta6trainer.git` | The main one: issues, PRs, CI, releases and the auto-updater. |
+| `gtahub` | `https://git.gtahub.st/dliedke/gta6trainer.git` | The mirror: a copy of `main`, the tags and the releases (from 2026-12-22.7 on). The auto-updater falls back to it. |
 
 - After every push to `origin` and every PR merged on GitHub, run `tools/sync-gtahub.ps1 -NoRelease`. After every release, run `tools/sync-gtahub.ps1`: it also copies the latest GitHub release (title, notes and ZIP). It checks that both sides match, and running it again is harmless.
 - A failure on `gtahub` does not undo or block the one on `origin`: report it and say that the copy is behind.

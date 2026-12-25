@@ -1,4 +1,4 @@
-GTAVI Master 使用说明
+GTA VI Trainer 使用说明
 
 适用环境
 Windows x64，vodka（vodka.exe）、Tequila（tequila.exe）或 VIctory 运行的 GTA VI Scarlett 1.0.2.1 单机剧情。
@@ -6,7 +6,7 @@ Windows x64，vodka（vodka.exe）、Tequila（tequila.exe）或 VIctory 运行�
 首次运行
 1. 将 ZIP 完整解压到一个文件夹。
 2. 启动 vodka、Tequila 或 VIctory 并进入单机剧情。
-3. 运行 gta6master.exe，保持 gta6master.dll 和 gta6master-cli.exe 与其同目录。
+3. 运行 gta6trainer.exe，保持 gta6trainer.dll 和 gta6trainer-cli.exe 与其同目录。
 4. 在列表中选中对应的游戏窗口，点击「注入 DLL」。多个窗口可根据标题和 PID 区分。使用 vodka 时选择 vodka.exe，不要选 vodka-launcher.exe；使用 Tequila 时选择 tequila.exe，不要选 tequila-launcher.exe。
 5. 返回游戏，默认按 Insert（Ins）或 Home 打开菜单（避开 vodka 的 F5–F10 快捷键）。拖动顶部标题区域可移动菜单。
 6. 菜单的「设置」页可更改两个菜单开关键和标点传送键，按 Esc 关闭菜单。按住快捷键只触发一次，松开后可再次切换。玩家页内容较长时可用鼠标滚轮向下查看。

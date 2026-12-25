@@ -40,7 +40,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $packageFiles = @(
-            'gta6master.exe', 'gta6master-cli.exe', 'gta6master.dll',
+            'gta6trainer.exe', 'gta6trainer-cli.exe', 'gta6trainer.dll',
             '使用说明.txt', 'README.md',
             'docs/README.zh-CN.md', 'docs/README.de.md', 'docs/README.fr.md', 'docs/README.es.md',
             'docs/README.it.md', 'docs/README.pt-BR.md', 'docs/README.nl.md', 'docs/README.ja.md',

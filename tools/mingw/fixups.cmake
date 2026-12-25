@@ -14,11 +14,11 @@ function(gta6master_mingw_fixups)
     endforeach()
     # MSVC links these through #pragma comment(lib), which GCC ignores.
     target_link_libraries(gta6master_module PRIVATE d3dcompiler)
-    # The loader expects gta6master.dll, not libgta6master.dll.
+    # The loader expects gta6trainer.dll, not libgta6trainer.dll.
     set_target_properties(gta6master_module PROPERTIES PREFIX "")
     # Link the MinGW runtime statically. A fully -static link fails on mingw-w64 v14
     # (snprintf -> __ms_vsnprintf), so link libgcc/libstdc++ statically and pull in all of
-    # winpthread (std::thread needs it). A libwinpthread-1.dll beside gta6master.dll does not
+    # winpthread (std::thread needs it). A libwinpthread-1.dll beside gta6trainer.dll does not
     # help: Windows looks for the injected DLL's dependencies in the game's folder, the system
     # folders and PATH, so LoadLibraryW fails. --exclude-libs keeps winpthread's symbols out of
     # the DLL's auto-exports.

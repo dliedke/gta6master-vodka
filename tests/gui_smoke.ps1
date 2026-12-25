@@ -167,7 +167,7 @@ try {
     Send-ButtonClick $guiWindow 102
     Wait-Until {
         $modules = Get-Process -Id $hostProcess.Id -Module -ErrorAction SilentlyContinue
-        $modules.ModuleName -contains 'gta6master.dll'
+        $modules.ModuleName -contains 'gta6trainer.dll'
     } 'gta6master was not loaded.'
     Wait-Until {
         [LoaderGuiSmoke]::IsWindowEnabled([LoaderGuiSmoke]::GetDlgItem($guiWindow,103))
@@ -175,7 +175,7 @@ try {
     Send-ButtonClick $guiWindow 103
     Wait-Until {
         $modules = Get-Process -Id $hostProcess.Id -Module -ErrorAction SilentlyContinue
-        -not ($modules.ModuleName -contains 'gta6master.dll')
+        -not ($modules.ModuleName -contains 'gta6trainer.dll')
     } 'The GUI loader did not unload gta6master.'
     Wait-Until {
         [LoaderGuiSmoke]::IsWindowEnabled([LoaderGuiSmoke]::GetDlgItem($guiWindow,102))
@@ -190,7 +190,7 @@ try {
     if(-not $guiProcess.WaitForExit(15000)) { throw 'The GUI loader did not exit after closing.' }
     Wait-Until {
         $modules = Get-Process -Id $hostProcess.Id -Module -ErrorAction SilentlyContinue
-        -not ($modules.ModuleName -contains 'gta6master.dll')
+        -not ($modules.ModuleName -contains 'gta6trainer.dll')
     } 'Closing the GUI loader did not unload gta6master.'
 } finally {
     if($guiProcess) {

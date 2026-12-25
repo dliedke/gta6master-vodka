@@ -16,7 +16,7 @@
 param(
     [string]$Tag,
     [switch]$NoRelease,
-    [string]$Repo = 'dliedke/gta6master-vodka'
+    [string]$Repo = 'dliedke/gta6trainer'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -74,7 +74,7 @@ if (-not $target) {
     Write-Host "Created release $($release.tagName)."
 }
 
-$packageName = 'gta6master-vodka-x64.zip'
+$packageName = 'gta6trainer-x64.zip'
 $work = Join-Path ([IO.Path]::GetTempPath()) ("gtahub-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $work | Out-Null
 try {

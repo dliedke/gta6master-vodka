@@ -64,7 +64,7 @@ function Toggle-TestMenu {
 
 function Run-Loader {
     & $Loader @args
-    if ($LASTEXITCODE -ne 0) { throw "gta6master-cli $args exited $LASTEXITCODE" }
+    if ($LASTEXITCODE -ne 0) { throw "gta6trainer-cli $args exited $LASTEXITCODE" }
 }
 
 $originalLocalAppData = $env:LOCALAPPDATA

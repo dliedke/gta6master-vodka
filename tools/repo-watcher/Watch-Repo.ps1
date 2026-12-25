@@ -6,7 +6,7 @@
 
 param(
     [ValidateSet('pr', 'issue')][string]$Kind = 'pr',
-    [string]$Repo    = 'dliedke/gta6master-vodka',
+    [string]$Repo    = 'dliedke/gta6trainer',
     [Parameter(Mandatory)][string]$RepoDir,
     [Parameter(Mandatory)][string]$Claude,
     [string]$Assignee = 'dliedke',   # open issues with no assignee are assigned to this login

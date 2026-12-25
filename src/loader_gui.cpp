@@ -203,7 +203,7 @@ bool gta6master_loaded(DWORD pid) {
     bool loaded = false;
     if (Module32FirstW(snapshot, &entry)) {
         do {
-            if (CompareStringOrdinal(entry.szModule, -1, L"gta6master.dll", -1, TRUE) == CSTR_EQUAL) {
+            if (CompareStringOrdinal(entry.szModule, -1, L"gta6trainer.dll", -1, TRUE) == CSTR_EQUAL) {
                 loaded = true;
                 break;
             }
@@ -247,7 +247,7 @@ bool run_helper(bool attach, DWORD pid, std::wstring& details, DWORD& exit_code)
         return false;
     }
 
-    const auto cli = std::filesystem::path(module_path()).parent_path() / L"gta6master-cli.exe";
+    const auto cli = std::filesystem::path(module_path()).parent_path() / L"gta6trainer-cli.exe";
     std::wstring command = L"\"" + cli.wstring() + L"\" " +
         (attach ? L"attach " : L"detach ") + std::to_wstring(pid);
     STARTUPINFOW startup{};
@@ -265,7 +265,7 @@ bool run_helper(bool attach, DWORD pid, std::wstring& details, DWORD& exit_code)
     if (!created) {
         const DWORD error = GetLastError();
         CloseHandle(read_pipe);
-        details = L"Cannot start gta6master-cli.exe. Win32 error " + std::to_wstring(error) + L'.';
+        details = L"Cannot start gta6trainer-cli.exe. Win32 error " + std::to_wstring(error) + L'.';
         return false;
     }
 
@@ -935,7 +935,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     auto_attach_enabled = load_flag(auto_attach_value, true);
     auto_pause_enabled = load_flag(auto_pause_value, false);
     auto_update_enabled = load_flag(auto_update_value, true);
-    // Started by a finished update: gta6master.exe --updated <tag>
+    // Started by a finished update: gta6trainer.exe --updated <tag>
     std::wstring updated_to;
     int argument_count{};
     if (LPWSTR* arguments = CommandLineToArgvW(GetCommandLineW(), &argument_count)) {

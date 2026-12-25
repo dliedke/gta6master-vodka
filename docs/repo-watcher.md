@@ -1,6 +1,6 @@
 # Repo watcher (unattended PR and issue handling)
 
-Two Windows scheduled tasks poll `dliedke/gta6master-vodka` every 10 minutes and hand new work to
+Two Windows scheduled tasks poll `dliedke/gta6trainer` every 10 minutes and hand new work to
 Claude Code (Opus, high effort) running unattended. Scripts live in `tools/repo-watcher/`; releases
 go through `tools/release.ps1`. This is a maintainer tool: it is not part of the release ZIP.
 
@@ -37,7 +37,7 @@ The agent's equivalent of a publish script, also usable by hand:
 - Publishing refuses to run unless the tree is clean, on `main`, and `HEAD` is `origin/main`, and
   the tag is new. It installs into a fresh `build\release` (the loader running from
   `build\install` locks its exe), checks the ZIP against the CI package list and that
-  `gta6master.exe` contains the tag, signs the ZIP (`tools/sign-package.ps1`, with a key that only
+  `gta6trainer.exe` contains the tag, signs the ZIP (`tools/sign-package.ps1`, with a key that only
   exists in your Windows profile), then runs `gh release create --target <full SHA>` with the ZIP
   and its `.sig`.
 - `-NotesFile` holds only the "What's new" bullets, each starting with a **bold** summary (the

@@ -16,13 +16,13 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr wchar_t user_agent[] = L"gta6master-vodka-updater";
-constexpr wchar_t latest_release_url[] = L"https://api.github.com/repos/dliedke/gta6master-vodka/releases/latest";
+constexpr wchar_t user_agent[] = L"gta6trainer-updater";
+constexpr wchar_t latest_release_url[] = L"https://api.github.com/repos/dliedke/gta6trainer/releases/latest";
 constexpr wchar_t mirror_release_url[] =
-    L"https://git.gtahub.st/api/v1/repos/dliedke/gta6master-vodka/releases/latest";
+    L"https://git.gtahub.st/api/v1/repos/dliedke/gta6trainer/releases/latest";
 // Only packages attached to this repository's releases, or to the mirror's, are accepted.
-constexpr std::wstring_view download_prefix = L"https://github.com/dliedke/gta6master-vodka/releases/download/";
-constexpr std::wstring_view mirror_prefix = L"https://git.gtahub.st/dliedke/gta6master-vodka/releases/download/";
+constexpr std::wstring_view download_prefix = L"https://github.com/dliedke/gta6trainer/releases/download/";
+constexpr std::wstring_view mirror_prefix = L"https://git.gtahub.st/dliedke/gta6trainer/releases/download/";
 // Public half (X, Y) of the ECDSA P-256 key that signs the releases; tools/sign-package.ps1 has the
 // private one and reads this. A package that only the mirror vouches for must carry its signature.
 constexpr char release_public_key[] =
@@ -36,7 +36,7 @@ constexpr std::uint64_t max_package_bytes = 64u << 20;
 constexpr std::wstring_view backup_marker = L".gta6update-";
 constexpr std::wstring_view backup_extension = L".old";
 // Files every package must contain before anything is replaced.
-constexpr const wchar_t* required_files[]{L"gta6master.exe", L"gta6master-cli.exe", L"gta6master.dll"};
+constexpr const wchar_t* required_files[]{L"gta6trainer.exe", L"gta6trainer-cli.exe", L"gta6trainer.dll"};
 
 std::wstring widen(std::string_view text) {
     if (text.empty()) return {};
@@ -558,7 +558,7 @@ std::optional<Release> fetch_latest(std::wstring& error) {
         error.clear();
     }
     auto release = parse_release(*body, source);
-    if (!release) error = L"The latest release has no usable gta6master-vodka-x64.zip package.";
+    if (!release) error = L"The latest release has no usable gta6trainer-x64.zip package.";
     return release;
 }
 

@@ -57,10 +57,10 @@ void tags() {
 
 void releases() {
     const std::string json = R"({"url":"https://api.github.com/x","tag_name":"2026-12-11","name":"GTAVI Master for vodka 2026-12-11",
-        "assets":[{"name":"other.zip","size":5,"digest":"sha256:00","browser_download_url":"https://github.com/dliedke/gta6master-vodka/releases/download/2026-12-11/other.zip"},
-        {"url":"https://api.github.com/a","name": "gta6master-vodka-x64.zip","uploader":{"login":"someone","name":"x"},
+        "assets":[{"name":"other.zip","size":5,"digest":"sha256:00","browser_download_url":"https://github.com/dliedke/gta6trainer/releases/download/2026-12-11/other.zip"},
+        {"url":"https://api.github.com/a","name": "gta6trainer-x64.zip","uploader":{"login":"someone","name":"x"},
         "size": 1328759,"digest":"sha256:67A1F6B622A68E767AFA633393DAB8F7A6D4FA65047E8AB30A0B5E6A437AC2BA",
-        "browser_download_url":"https://github.com/dliedke/gta6master-vodka/releases/download/2026-12-11/gta6master-vodka-x64.zip"}]})";
+        "browser_download_url":"https://github.com/dliedke/gta6trainer/releases/download/2026-12-11/gta6trainer-x64.zip"}]})";
     const auto release = updater::parse_release(json);
     expect(release.has_value(), "the release parses");
     if (release) {
@@ -68,18 +68,18 @@ void releases() {
         expect(release->size == 1328759, "the package size is read");
         expect(release->sha256 == "67a1f6b622a68e767afa633393dab8f7a6d4fa65047e8ab30a0b5e6a437ac2ba",
             "the digest is read and lowercased");
-        expect(release->download_url.ends_with(L"/2026-12-11/gta6master-vodka-x64.zip"), "the package URL is chosen");
+        expect(release->download_url.ends_with(L"/2026-12-11/gta6trainer-x64.zip"), "the package URL is chosen");
     }
 
-    const std::string foreign = R"({"tag_name":"2026-12-11","assets":[{"name":"gta6master-vodka-x64.zip","size":1,
-        "browser_download_url":"https://example.com/gta6master-vodka-x64.zip"}]})";
+    const std::string foreign = R"({"tag_name":"2026-12-11","assets":[{"name":"gta6trainer-x64.zip","size":1,
+        "browser_download_url":"https://example.com/gta6trainer-x64.zip"}]})";
     expect(!updater::parse_release(foreign), "a package hosted elsewhere is rejected");
 
     // The mirror (Forgejo): the notes come before the assets, and there is no digest.
     const std::string mirror = R"({"id":1,"tag_name":"2026-12-22.7","name":"GTAVI Master for vodka 2026-12-22.7",
         "body":"## What's new\n- **A \"name\"** (World tab). Text.\n","author":{"id":2,"login":"someone"},
-        "assets":[{"id":3,"name":"gta6master-vodka-x64.zip","size":2222925,"download_count":1,"uuid":"x",
-        "browser_download_url":"https://git.gtahub.st/dliedke/gta6master-vodka/releases/download/2026-12-22.7/gta6master-vodka-x64.zip","type":"attachment"}]})";
+        "assets":[{"id":3,"name":"gta6trainer-x64.zip","size":2222925,"download_count":1,"uuid":"x",
+        "browser_download_url":"https://git.gtahub.st/dliedke/gta6trainer/releases/download/2026-12-22.7/gta6trainer-x64.zip","type":"attachment"}]})";
     const auto copy = updater::parse_release(mirror, updater::Source::Mirror);
     expect(copy && copy->tag == L"2026-12-22.7" && copy->size == 2222925 && copy->sha256.empty(),
         "the mirror's release parses");
@@ -87,10 +87,10 @@ void releases() {
     expect(!updater::parse_release(mirror), "GitHub cannot send the loader to the mirror's package");
     expect(!updater::parse_release(json, updater::Source::Mirror), "the mirror cannot name a package elsewhere");
     if (release && copy) {
-        expect(updater::mirror_url(L"https://github.com/dliedke/gta6master-vodka/releases/download/2026-12-22.7/"
-            L"gta6master-vodka-x64.zip") == copy->download_url, "a GitHub package maps to the mirror's");
+        expect(updater::mirror_url(L"https://github.com/dliedke/gta6trainer/releases/download/2026-12-22.7/"
+            L"gta6trainer-x64.zip") == copy->download_url, "a GitHub package maps to the mirror's");
     }
-    expect(updater::mirror_url(L"https://example.com/gta6master-vodka-x64.zip").empty(),
+    expect(updater::mirror_url(L"https://example.com/gta6trainer-x64.zip").empty(),
         "a package from elsewhere has no mirror");
 
     expect(!updater::parse_release(R"({"tag_name":"2026-12-11","assets":[]})"), "a release without the package is rejected");
@@ -133,8 +133,8 @@ void release_notes() {
         "long lines are cut at a word with an ellipsis");
 
     // GitHub may escape non-ASCII text; the notes keep it, including surrogate pairs.
-    const std::string json = R"({"tag_name":"2026-12-13","assets":[{"name":"gta6master-vodka-x64.zip",
-        "browser_download_url":"https://github.com/dliedke/gta6master-vodka/releases/download/2026-12-13/gta6master-vodka-x64.zip"}],
+    const std::string json = R"({"tag_name":"2026-12-13","assets":[{"name":"gta6trainer-x64.zip",
+        "browser_download_url":"https://github.com/dliedke/gta6trainer/releases/download/2026-12-13/gta6trainer-x64.zip"}],
         "body":"## What’s new\r\n- **Search** (Player → Health) 🤖\r\n- Café \"quoted\"\r\n\r\n## Install\r\n- x"})";
     const auto release = updater::parse_release(json);
     expect(release && release->highlights.size() == 2, "release notes come with the release");
@@ -176,16 +176,16 @@ void signatures() {
 void installs(const fs::path& root) {
     const fs::path target = root / L"install";
     const fs::path package = root / L"package";
-    write_file(target / L"gta6master.exe", "old exe");
+    write_file(target / L"gta6trainer.exe", "old exe");
     write_file(target / L"examples" / L"quick_actions.lua", "old lua");
     write_file(target / L"keep.txt", "user file");
-    write_file(package / L"gta6master.exe", "new exe");
+    write_file(package / L"gta6trainer.exe", "new exe");
     write_file(package / L"examples" / L"quick_actions.lua", "new lua");
     write_file(package / L"examples" / L"added.lua", "added");
 
     std::wstring error;
     expect(updater::install(package, target, error), "the package installs");
-    expect(read_file(target / L"gta6master.exe") == "new exe", "existing files are replaced");
+    expect(read_file(target / L"gta6trainer.exe") == "new exe", "existing files are replaced");
     expect(read_file(target / L"examples" / L"quick_actions.lua") == "new lua", "files in subfolders are replaced");
     expect(read_file(target / L"examples" / L"added.lua") == "added", "new files are added");
     expect(read_file(target / L"keep.txt") == "user file", "files outside the package are kept");
@@ -206,7 +206,7 @@ void installs(const fs::path& root) {
     CloseHandle(held);
     expect(read_file(target / L"a.txt") == "old a", "replaced files are rolled back");
     expect(read_file(target / L"z.txt") == "old z", "the locked file is unchanged");
-    expect(read_file(target / L"gta6master.exe") == "new exe", "files from the first install stay");
+    expect(read_file(target / L"gta6trainer.exe") == "new exe", "files from the first install stay");
     expect(backups(target) == 0, "a rollback leaves no backups");
 }
 
