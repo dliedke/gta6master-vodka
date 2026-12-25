@@ -213,3 +213,31 @@ if(BUILD_TESTING)
             "$<TARGET_FILE:victory-gta6master-test-host>")
     set_tests_properties(gui_loader_attach_and_detach PROPERTIES TIMEOUT 180)
 endif()
+
+# How the solution looks in Visual Studio (tools/open-vs2026.cmd). Nothing here changes the release binaries.
+if(CMAKE_GENERATOR MATCHES "Visual Studio")
+    set_property(GLOBAL PROPERTY USE_FOLDERS ON)
+    set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT gta6master_app)
+    # A debugged loader must not replace itself with the latest release.
+    set_target_properties(gta6master_app PROPERTIES VS_DEBUGGER_ENVIRONMENT "GTA6MASTER_NO_UPDATE_CHECK=1")
+
+    # The loader and the DLL are both named gta6trainer: without this they overwrite each other's symbols.
+    set_target_properties(gta6master_module PROPERTIES PDB_NAME gta6trainer-dll)
+
+    file(GLOB ide_headers CONFIGURE_DEPENDS src/*.hpp src/*.inc)
+    file(GLOB ide_languages CONFIGURE_DEPENDS src/lang/*.inc)
+    target_sources(gta6master_module PRIVATE ${ide_headers} ${ide_languages})
+    target_sources(gta6master_app PRIVATE src/updater.hpp src/zip.hpp src/ipc.hpp src/process_windows.hpp)
+    target_sources(gta6master_cli PRIVATE src/ipc.hpp src/game_image.hpp src/process_windows.hpp)
+    target_sources(gta6master_i18n PRIVATE src/i18n.hpp src/translations.inc ${ide_languages})
+    source_group("Header Files" FILES ${ide_headers})
+    source_group("Languages" FILES ${ide_languages})
+    source_group("Dear ImGui" REGULAR_EXPRESSION "/imgui[^/]*-src/")
+
+    set_target_properties(lua54 minhook PROPERTIES FOLDER "Dependencies")
+    if(BUILD_TESTING)
+        get_property(ide_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+        list(FILTER ide_targets INCLUDE REGEX "_test$|-test-host$")
+        set_target_properties(${ide_targets} PROPERTIES FOLDER "Tests")
+    endif()
+endif()
