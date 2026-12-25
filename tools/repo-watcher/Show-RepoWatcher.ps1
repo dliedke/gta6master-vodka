@@ -3,12 +3,12 @@
 # The checks themselves run hidden; each one writes a line to watcher.log. When there is work,
 # the Claude run opens its own console window with the live steps.
 
-$InstallDir = Join-Path $env:USERPROFILE '.claude\repo-watcher-gta6master-vodka'
+$InstallDir = Join-Path $env:USERPROFILE '.claude\repo-watcher-gta6trainer'
 $MainLog    = Join-Path $InstallDir 'logs\watcher.log'
 
-$Host.UI.RawUI.WindowTitle = 'Claude repo watcher (gta6master-vodka) - status'
+$Host.UI.RawUI.WindowTitle = 'Claude repo watcher (gta6trainer) - status'
 
-foreach ($name in 'gta6master-vodka PR Watcher', 'gta6master-vodka Issue Watcher') {
+foreach ($name in 'gta6trainer PR Watcher', 'gta6trainer Issue Watcher') {
     $task = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
     if (-not $task) { Write-Host "${name}: not installed (run Install-RepoWatcher.ps1)" -ForegroundColor Red; continue }
     $info  = $task | Get-ScheduledTaskInfo

@@ -807,7 +807,7 @@ MESSAGE(SuperJumpHeight, "Jump height###super_jump_height", "跳跃高度###supe
 MESSAGE(SuperJumpExplosiveLanding, "Explosive landing###super_jump_explosive_landing", "爆炸落地###super_jump_explosive_landing")
 MESSAGE(SuperJumpHelp, "Jump as usual to reach the height set below, keeping your run. The jump and the landing can't hurt you. Explosive landing sets off a blast at your feet when you come down.", "照常跳跃即可达到下方设置的高度，并保持奔跑速度。跳跃和落地不会伤到你。爆炸落地会在你落地时于脚下引发爆炸。")
 MESSAGE(OptionHotkeysSection, "Option hotkeys", "选项热键")
-MESSAGE(OptionHotkeysHelp, "Switch an option on and off from the game with a key. Right-click the option in any tab, or pick it below, then press the key. A short message in the game shows the new state. Avoid F5 to F10: the vodka runner uses them.", "在游戏中用按键开关选项。在任意标签页右键单击选项，或在下方选择选项，然后按下按键。游戏中会短暂显示新的状态。请避免 F5 到 F10：vodka 运行器使用这些键。")
+MESSAGE(OptionHotkeysHelp, "Switch an option on and off from the game with a key. Right-click the option in any tab, or pick it below, then press the key. A short message in the game shows the new state. Avoid F5 to F10: they may already be in use.", "在游戏中用按键开关选项。在任意标签页右键单击选项，或在下方选择选项，然后按下按键。游戏中会短暂显示新的状态。请避免 F5 到 F10：这些键可能已被占用。")
 MESSAGE(OptionHotkeyOption, "Option###option_hotkey_option", "选项###option_hotkey_option")
 MESSAGE(OptionHotkeySet, "Set hotkey...###option_hotkey_set", "设置热键...###option_hotkey_set")
 MESSAGE(OptionHotkeyRemove, "Remove hotkey###option_hotkey_remove", "移除热键###option_hotkey_remove")

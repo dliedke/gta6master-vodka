@@ -1,14 +1,14 @@
 GTA VI Trainer 使用说明
 
 适用环境
-Windows x64，vodka（vodka.exe）、Tequila（tequila.exe）或 VIctory 运行的 GTA VI Scarlett 1.0.2.1 单机剧情。
+Windows x64 上的 GTA VI 单机剧情。
 
 首次运行
 1. 将 ZIP 完整解压到一个文件夹。
-2. 启动 vodka、Tequila 或 VIctory 并进入单机剧情。
+2. 启动游戏并进入单机剧情。
 3. 运行 gta6trainer.exe，保持 gta6trainer.dll 和 gta6trainer-cli.exe 与其同目录。
-4. 在列表中选中对应的游戏窗口，点击「注入 DLL」。多个窗口可根据标题和 PID 区分。使用 vodka 时选择 vodka.exe，不要选 vodka-launcher.exe；使用 Tequila 时选择 tequila.exe，不要选 tequila-launcher.exe。
-5. 返回游戏，默认按 Insert（Ins）或 Home 打开菜单（避开 vodka 的 F5–F10 快捷键）。拖动顶部标题区域可移动菜单。
+4. 在列表中选中对应的游戏窗口，点击「注入 DLL」。多个窗口可根据标题和 PID 区分。请选择游戏本身的窗口，不要选启动器。
+5. 返回游戏，默认按 Insert（Ins）或 Home 打开菜单。拖动顶部标题区域可移动菜单。
 6. 菜单的「设置」页可更改两个菜单开关键和标点传送键，按 Esc 关闭菜单。按住快捷键只触发一次，松开后可再次切换。玩家页内容较长时可用鼠标滚轮向下查看。
 
 传送快捷键
@@ -150,7 +150,7 @@ Lua 脚本
 更新程序时先卸载并关闭加载器，再将新版文件完整解压，重新注入。
 
 常见情况
-找不到游戏窗口时，确认已启动 vodka、Tequila 或 VIctory，进入游戏后点击「刷新」。
+找不到游戏窗口时，确认游戏已启动，进入游戏后点击「刷新」。
 按钮为灰色时，相关游戏接口尚未就绪或当前构建不受支持，可查看「日志」页。
 执行失败时查看当前功能页面的状态和「日志」页。
 「会话」页显示本次运行的日志文件路径，日志目录为

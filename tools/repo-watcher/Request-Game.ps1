@@ -39,7 +39,7 @@ if (-not $Retry) {
         . (Join-Path $PSScriptRoot 'Notify.ps1')
         $config = Get-WatcherMailConfig $PSScriptRoot
         if ($config) {
-            Send-WatcherMail $config "[gta6master-vodka] Claude needs the game open ($Item)" (
+            Send-WatcherMail $config "[gta6trainer] Claude needs the game open ($Item)" (
                 "The repo watcher is working on $Item and wants to test it in game: $Reason`n`n" +
                 "Start the game from vodka-launcher, load into Story Mode and click 'Game is ready' in the " +
                 "window on the PC. It waits about $TimeoutMinutes minutes per request, then continues " +
@@ -57,7 +57,7 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
 
 $form = New-Object Windows.Forms.Form
-$form.Text = 'Claude repo watcher (gta6master-vodka) - game needed'
+$form.Text = 'Claude repo watcher (gta6trainer) - game needed'
 $form.TopMost = $true
 $form.StartPosition = 'CenterScreen'
 $form.FormBorderStyle = 'FixedDialog'

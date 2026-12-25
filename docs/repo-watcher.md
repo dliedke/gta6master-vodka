@@ -55,7 +55,7 @@ The agent's equivalent of a publish script, also usable by hand:
   starts `claude -p --model opus --effort high --permission-mode bypassPermissions` when
   something is unhandled. The agent follows `prompt-pr.md` or `prompt-issue.md`.
 - **Visible while working.** The Claude run gets its own console window (`Run-Claude.ps1`),
-  titled "Claude repo watcher (gta6master-vodka) - issue #N - do not shut down". It streams
+  titled "Claude repo watcher (gta6trainer) - issue #N - do not shut down". It streams
   Claude's steps live and keeps the PC from sleeping. It ends with a green "safe to shut down" or
   a red failure banner and closes 5 minutes later (or on a key press).
 - **In-game tests.** Changes whose effect is in the game are tested in it: the agent installs
@@ -102,7 +102,7 @@ The agent's equivalent of a publish script, also usable by hand:
   comment (marked `<!-- repo-watcher-claim -->`); the earliest live claim wins and the other PCs
   skip that item. The comment is deleted when the run ends. A claim older than 4 hours is ignored.
 - **Installed copy.** The installer copies the scripts to
-  `%USERPROFILE%\.claude\repo-watcher-gta6master-vodka` and the tasks run that copy, so a merged
+  `%USERPROFILE%\.claude\repo-watcher-gta6trainer` and the tasks run that copy, so a merged
   PR can't change what the agent runs. Re-run the installer after editing `tools/repo-watcher/`.
   `tools/release.ps1` runs from the repo, which is why PRs that touch it are deferred to you.
 - **Email.** Claude writes a `run-<kind>-<time>.results.json` with each item's outcome, release
@@ -111,7 +111,7 @@ The agent's equivalent of a publish script, also usable by hand:
   DPAPI-encrypted in the install folder and sends a test email. Delete `email.json` to turn
   emails off.
 
-Check activity with `%USERPROFILE%\.claude\repo-watcher-gta6master-vodka\Show-RepoWatcher.ps1`
+Check activity with `%USERPROFILE%\.claude\repo-watcher-gta6trainer\Show-RepoWatcher.ps1`
 (task state, last/next run, then a live tail of `logs\watcher.log`) and the `run-<kind>-<time>.log`
 files (Claude's summary for each run).
 

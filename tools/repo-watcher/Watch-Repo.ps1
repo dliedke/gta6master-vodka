@@ -1,4 +1,4 @@
-# PR / issue watcher for the gta6master-vodka GitHub repo.
+# PR / issue watcher for the gta6trainer GitHub repo.
 # Installed and scheduled by Install-RepoWatcher.ps1 (see docs/repo-watcher.md).
 # Runs from Task Scheduler:  Watch-Repo.ps1 -Kind pr|issue -Repo owner/name -RepoDir <clone> -Claude <claude.exe>
 # The check uses only gh/git (no tokens); Claude Code (Opus, high effort) is started only when an
@@ -67,7 +67,7 @@ function Send-Results([string]$resultFile, [int]$exitCode) {
         }
 
         if ($results.Count -eq 0) {
-            $subject = "[gta6master-vodka] $noun watcher run failed for $numbers"
+            $subject = "[gta6trainer] $noun watcher run failed for $numbers"
             $body = "Claude exited with code $exitCode and reported no results for $list.`n" +
                     "It may have stopped partway through; check GitHub and the repo for half-done work.`n`n" +
                     "Run log: $runLog`nSummary:`n" + $(if (Test-Path $runLog) { Get-Content $runLog -Raw } else { '(none)' })
@@ -84,9 +84,9 @@ function Send-Results([string]$resultFile, [int]$exitCode) {
         }
         $first   = $results[0]
         $subject = if ($results.Count -eq 1) {
-            "[gta6master-vodka] $noun #$($first.number) $($first.outcome)" + $(if ($first.version) { ", $($first.version) released" })
+            "[gta6trainer] $noun #$($first.number) $($first.outcome)" + $(if ($first.version) { ", $($first.version) released" })
         } else {
-            "[gta6master-vodka] $($results.Count) ${noun}s: " + (($results | ForEach-Object { "#$($_.number) $($_.outcome)" }) -join ', ')
+            "[gta6trainer] $($results.Count) ${noun}s: " + (($results | ForEach-Object { "#$($_.number) $($_.outcome)" }) -join ', ')
         }
         $summary = if (Test-Path $runLog) { "`n----- Claude's summary -----`n" + (Get-Content $runLog -Raw) } else { '' }
         Send-WatcherMail $config $subject (($lines -join "`n") + "`nRun log: $runLog`n" + $summary)
@@ -169,7 +169,7 @@ function Invoke-ShutdownWhenDone {
         $others = @(Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" |
             Where-Object { $_.CommandLine -match 'Run-Claude\.ps1' })
         if ($others.Count -gt 0) { Write-Log 'Shutdown skipped: another Claude watcher run is in progress.'; return }
-        $out = & shutdown.exe /s /t 300 /c "gta6master-vodka repo watcher: all PRs and issues are done. Windows shuts down in 5 minutes. To cancel, run: shutdown /a" 2>&1
+        $out = & shutdown.exe /s /t 300 /c "gta6trainer repo watcher: all PRs and issues are done. Windows shuts down in 5 minutes. To cancel, run: shutdown /a" 2>&1
         if ($LASTEXITCODE -eq 0) { Write-Log 'All work done: Windows shuts down in 5 minutes (cancel with "shutdown /a").' }
         else { Write-Log "Shutdown failed: $out" }
     }
