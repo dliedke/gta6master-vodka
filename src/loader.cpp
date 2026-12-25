@@ -1,4 +1,5 @@
 #include "ipc.hpp"
+#include "legacy_name.hpp"
 #include "process_windows.hpp"
 
 #include <tlhelp32.h>
@@ -27,7 +28,7 @@ std::filesystem::path module_path() {
     const DWORD size = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
     if (size == 0 || size == path.size()) return {};
     path.resize(size);
-    return std::filesystem::path(path).parent_path() / L"gta6master.dll";
+    return std::filesystem::path(path).parent_path() / L"gta6trainer.dll";
 }
 
 enum class ModuleMatch { Name, Path };
@@ -100,18 +101,22 @@ int attach(const Target& target) {
     const auto path = module_path();
     std::error_code file_error;
     if (!std::filesystem::is_regular_file(path, file_error)) {
-        return error(L"Place gta6master.dll beside gta6master.exe.");
+        return error(L"Place gta6trainer.dll beside gta6trainer.exe.");
     }
     DWORD failure{};
-    if (find_module(target.pid, L"gta6master.dll", ModuleMatch::Name, failure)) {
-        return error(L"gta6master.dll is already loaded. Detach it before loading again.");
+    if (find_module(target.pid, L"gta6trainer.dll", ModuleMatch::Name, failure)) {
+        return error(L"gta6trainer.dll is already loaded. Detach it before loading again.");
+    }
+    // Two trainers would hook the same game code.
+    if (!failure && find_module(target.pid, legacy_name::dll, ModuleMatch::Name, failure)) {
+        return error(L"gta6master.dll, the trainer under its old name, is loaded. Unload it with its own loader or restart the game.");
     }
     if (failure) return error(L"Cannot enumerate the selected process's modules", failure);
 
     Handle map(CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
         sizeof(Session), ipc_name(target.pid, L".state").c_str()));
     if (!map) return error(L"Cannot create the session", GetLastError());
-    if (GetLastError() == ERROR_ALREADY_EXISTS) return error(L"A gta6master session already exists.");
+    if (GetLastError() == ERROR_ALREADY_EXISTS) return error(L"A gta6trainer session already exists.");
     SessionView session(map.value, FILE_MAP_WRITE);
     if (!session.data) return error(L"Cannot map the session", GetLastError());
     session.data->game_window = reinterpret_cast<ULONG_PTR>(target.window);
@@ -158,7 +163,7 @@ int attach(const Target& target) {
         case Startup::GraphicsError:
             return error(L"The DLL could not initialize its menu renderer.");
         default:
-            return error(L"Unknown gta6master startup status.");
+            return error(L"Unknown gta6trainer startup status.");
     }
 }
 
@@ -166,13 +171,13 @@ int detach(DWORD pid) {
     Handle process(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, pid));
     if (!process) return error(L"Cannot open the selected process", GetLastError());
     const auto path = module_path();
-    if (path.empty()) return error(L"Cannot determine the gta6master module path.");
+    if (path.empty()) return error(L"Cannot determine the gta6trainer module path.");
     DWORD failure{};
     if (!find_module(pid, path.c_str(), ModuleMatch::Path, failure)) {
-        return error(L"The matching gta6master.dll is not loaded", failure);
+        return error(L"The matching gta6trainer.dll is not loaded", failure);
     }
     Handle stop(OpenEventW(EVENT_MODIFY_STATE, FALSE, ipc_name(pid, L".stop").c_str()));
-    if (!stop || !SetEvent(stop.value)) return error(L"Cannot request gta6master shutdown", GetLastError());
+    if (!stop || !SetEvent(stop.value)) return error(L"Cannot request gta6trainer shutdown", GetLastError());
     for (int attempt = 0; attempt < 100; ++attempt) {
         if (WaitForSingleObject(process.value, 50) == WAIT_OBJECT_0 ||
             (!find_module(pid, path.c_str(), ModuleMatch::Path, failure) && !failure)) {
@@ -230,5 +235,5 @@ int wmain(int argc, wchar_t** argv) {
         print_targets(targets);
         return error(L"Select a PID from the process list.");
     }
-    return error(L"Usage: gta6master-cli [list | attach [PID] | detach PID]");
+    return error(L"Usage: gta6trainer-cli [list | attach [PID] | detach PID]");
 }

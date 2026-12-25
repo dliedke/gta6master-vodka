@@ -1,4 +1,4 @@
-# GTAVI Master for vodka
+# GTA6 Trainer
 
 [English](../README.md) | **简体中文** | [Deutsch](README.de.md) | [Français](README.fr.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português (Brasil)](README.pt-BR.md) | [Nederlands](README.nl.md) | [日本語](README.ja.md) | [العربية](README.ar.md)
 
@@ -27,10 +27,10 @@
 ## 快速开始
 
 1. 启动 `vodka.exe` 或 `tequila.exe` 并进入单机剧情。
-2. 运行 `gta6master.exe`，`gta6master.dll` 和 `gta6master-cli.exe` 需放在同一目录。
+2. 运行 `gta6trainer.exe`，`gta6trainer.dll` 和 `gta6trainer-cli.exe` 需放在同一目录。
 3. 修改器会自动注入游戏。如需手动选择窗口，在 **选项** 菜单中取消勾选 **自动注入 vodka.exe 或 tequila.exe**，选中窗口后点 **注入 DLL**。
 4. 在游戏中按 **Insert** 或 **Home** 打开菜单，按 **Esc** 或点 **X** 关闭。
-5. 不关闭游戏而移除修改器：点 **卸载 DLL**，或直接关闭 `gta6master.exe`。关闭加载器会从它注入过的所有游戏中卸载修改器。
+5. 不关闭游戏而移除修改器：点 **卸载 DLL**，或直接关闭 `gta6trainer.exe`。关闭加载器会从它注入过的所有游戏中卸载修改器。
 
 请注入 `vodka.exe` 或 `tequila.exe`，不要注入 `vodka-launcher.exe` 或 `tequila-launcher.exe`。菜单打开时，游戏不会读取键盘和鼠标输入。
 
@@ -64,7 +64,7 @@
 
 - **自动注入。** 加载器发现 `vodka.exe` 或 `tequila.exe` 后会自动注入，会先等待游戏运行约 15 秒。手动卸载后，不会再次注入同一个游戏窗口。
 
-- **关闭即卸载。** 关闭 `gta6master.exe` 会从它注入过的游戏中卸载修改器。
+- **关闭即卸载。** 关闭 `gta6trainer.exe` 会从它注入过的游戏中卸载修改器。
 
 - **修改器图标。** 程序使用带红色 “T” 角标的 GTA VI 图标。
 
@@ -89,19 +89,20 @@
 
 ## Lua 脚本
 
-将 `.lua` 文件放入 `%LOCALAPPDATA%\gta6master\scripts`，然后在 **脚本** 页点 **重新加载脚本**。脚本可以添加页面、开关修改器选项、调用游戏 Native 和读写内存。详见 [Lua 脚本参考](lua-scripting.zh-CN.md) 和 [示例](../examples/)。
+将 `.lua` 文件放入 `%LOCALAPPDATA%\gta6trainer\scripts`，然后在 **脚本** 页点 **重新加载脚本**。脚本可以添加页面、开关修改器选项、调用游戏 Native 和读写内存。详见 [Lua 脚本参考](lua-scripting.zh-CN.md) 和 [示例](../examples/)。
 
 ## 命令行
 
 ```powershell
-.\gta6master-cli.exe list
-.\gta6master-cli.exe attach <PID>
-.\gta6master-cli.exe detach <PID>
+.\gta6trainer-cli.exe list
+.\gta6trainer-cli.exe attach <PID>
+.\gta6trainer-cli.exe detach <PID>
 ```
 
 ## 常见问题
 
-- 日志位于 `%LOCALAPPDATA%\gta6master\logs\gta6master-<PID>.log`，**日志** 页会显示最新消息。
+- 日志位于 `%LOCALAPPDATA%\gta6trainer\logs\gta6trainer-<PID>.log`，**日志** 页会显示最新消息。
+- 本修改器原名 gta6master。首次启动时，gta6trainer 会复制你的设置、收藏、脚本和已保存的位置。自动更新后，指向 `gta6master.exe` 的快捷方式仍可使用。
 - 如果选项一直是灰色，说明游戏仍在加载，请稍候。注入后修改器会在几分钟内持续重试。
 - 许多功能尚未在游戏中完整测试，如遇问题欢迎反馈。
 

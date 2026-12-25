@@ -78,7 +78,7 @@ bool code_matches() noexcept {
             char message[96]{};
             std::snprintf(message, sizeof(message), "Body shape is off: the game code at RVA %08llX is not the expected one.",
                 static_cast<unsigned long long>(code.rva));
-            if (g_code_state.exchange(-1, std::memory_order_acq_rel) == 0) gta6master_log::write(message);
+            if (g_code_state.exchange(-1, std::memory_order_acq_rel) == 0) gta6trainer_log::write(message);
             return false;
         }
     }
@@ -100,7 +100,7 @@ int character_of(const Ped& ped) noexcept {
         char message[96]{};
         std::snprintf(message, sizeof(message), "Body shape: model 0x%016llX is neither Lucia nor Jason; left as it is.",
             static_cast<unsigned long long>(model));
-        gta6master_log::write(message);
+        gta6trainer_log::write(message);
     }
     return -1;
 }
@@ -141,7 +141,7 @@ bool with_store(const Ped& ped, Use use) noexcept {
         char message[128]{};
         std::snprintf(message, sizeof(message),
             "Body shape: a game call faulted (0x%08X); it is off until the trainer is reloaded.", fault);
-        gta6master_log::write(message);
+        gta6trainer_log::write(message);
         game_features::report_status(i18n::Text::BodyShapeFailed);
         return false;
     }
@@ -156,7 +156,7 @@ void give_back(int index) noexcept {
         return;
     }
     if (with_store(character.ped, [&](auto store, auto set) { return character.body.restore(store, set); }))
-        gta6master_log::write(std::string("Body shape: ") + kNames[index] + " has their own body back.");
+        gta6trainer_log::write(std::string("Body shape: ") + kNames[index] + " has their own body back.");
 }
 
 void hold(int index, const Ped& ped, const Shape& shape, bool played) noexcept {
@@ -182,7 +182,7 @@ void hold(int index, const Ped& ped, const Shape& shape, bool played) noexcept {
             character.body.known(), character.body.let_go());
     else
         std::snprintf(message, sizeof(message), "Body shape: %s has no body controls yet; still waiting.", kNames[index]);
-    gta6master_log::write(message);
+    gta6trainer_log::write(message);
 }
 
 } // namespace
@@ -198,7 +198,7 @@ bool enabled() noexcept { return g_enabled.load(std::memory_order_acquire); }
 bool set_enabled(bool enabled) noexcept {
     if (enabled && !available()) return false;
     if (g_enabled.exchange(enabled, std::memory_order_acq_rel) != enabled)
-        gta6master_log::write(enabled ? "Body shape enabled." : "Body shape disabled.");
+        gta6trainer_log::write(enabled ? "Body shape enabled." : "Body shape disabled.");
     return true;
 }
 

@@ -1,4 +1,4 @@
-# GTAVI Master pour vodka
+# GTA6 Trainer
 
 [English](../README.md) | [简体中文](README.zh-CN.md) | [Deutsch](README.de.md) | **Français** | [Español](README.es.md) | [Italiano](README.it.md) | [Português (Brasil)](README.pt-BR.md) | [Nederlands](README.nl.md) | [日本語](README.ja.md) | [العربية](README.ar.md)
 
@@ -27,10 +27,10 @@ Un trainer solo pour GTA VI sous Windows x64, qui fonctionne avec les runners [v
 ## Démarrage rapide
 
 1. Lancez `vodka.exe` ou `tequila.exe` et chargez le mode Histoire.
-2. Lancez `gta6master.exe`. Gardez `gta6master.dll` et `gta6master-cli.exe` dans le même dossier.
+2. Lancez `gta6trainer.exe`. Gardez `gta6trainer.dll` et `gta6trainer-cli.exe` dans le même dossier.
 3. Le trainer s’injecte automatiquement dans le jeu. Pour choisir une fenêtre vous-même, désactivez **Options > Injecter automatiquement dans vodka.exe ou tequila.exe**, sélectionnez la fenêtre et cliquez sur **Injecter la DLL**.
 4. En jeu, appuyez sur **Inser** (Insert) ou **Début** (Home) pour ouvrir le menu. Appuyez sur **Échap** ou cliquez sur **X** pour le fermer.
-5. Pour retirer le trainer sans fermer le jeu, cliquez sur **Décharger la DLL** ou fermez simplement `gta6master.exe`. Fermer le loader décharge le trainer de tous les jeux dans lesquels il l’a injecté.
+5. Pour retirer le trainer sans fermer le jeu, cliquez sur **Décharger la DLL** ou fermez simplement `gta6trainer.exe`. Fermer le loader décharge le trainer de tous les jeux dans lesquels il l’a injecté.
 
 Injectez dans `vodka.exe` ou `tequila.exe`, pas dans `vodka-launcher.exe` ni `tequila-launcher.exe`. Tant que le menu est ouvert, le jeu ne lit plus le clavier ni la souris.
 
@@ -62,7 +62,7 @@ Injectez dans `vodka.exe` ou `tequila.exe`, pas dans `vodka-launcher.exe` ni `te
 
 - **Plus de langues.** Anglais, chinois simplifié, allemand, français, espagnol, italien, portugais du Brésil, néerlandais, japonais et arabe.
 
-- **Déchargement à la fermeture.** Fermer `gta6master.exe` décharge le trainer des jeux dans lesquels il l’a injecté.
+- **Déchargement à la fermeture.** Fermer `gta6trainer.exe` décharge le trainer des jeux dans lesquels il l’a injecté.
 
 - **Icône du trainer.** Les programmes utilisent l’icône de GTA VI avec un badge « T » rouge.
 
@@ -87,19 +87,20 @@ L’interface est disponible en anglais, chinois simplifié, allemand, français
 
 ## Scripts Lua
 
-Placez des fichiers `.lua` dans `%LOCALAPPDATA%\gta6master\scripts` puis cliquez sur **Recharger les scripts** dans l’onglet **Scripts**. Les scripts peuvent ajouter des onglets, basculer les options du trainer, appeler les Natives du jeu et lire la mémoire. Voir la [référence Lua](lua-scripting.md) (en anglais) et les [exemples](../examples/).
+Placez des fichiers `.lua` dans `%LOCALAPPDATA%\gta6trainer\scripts` puis cliquez sur **Recharger les scripts** dans l’onglet **Scripts**. Les scripts peuvent ajouter des onglets, basculer les options du trainer, appeler les Natives du jeu et lire la mémoire. Voir la [référence Lua](lua-scripting.md) (en anglais) et les [exemples](../examples/).
 
 ## Ligne de commande
 
 ```powershell
-.\gta6master-cli.exe list
-.\gta6master-cli.exe attach <PID>
-.\gta6master-cli.exe detach <PID>
+.\gta6trainer-cli.exe list
+.\gta6trainer-cli.exe attach <PID>
+.\gta6trainer-cli.exe detach <PID>
 ```
 
 ## Dépannage
 
-- Les journaux se trouvent dans `%LOCALAPPDATA%\gta6master\logs\gta6master-<PID>.log`. L’onglet **Journaux** affiche les derniers messages.
+- Les journaux se trouvent dans `%LOCALAPPDATA%\gta6trainer\logs\gta6trainer-<PID>.log`. L’onglet **Journaux** affiche les derniers messages.
+- Le trainer s’appelait auparavant gta6master. Au premier lancement, gta6trainer copie vos réglages, favoris, scripts et lieux enregistrés. Les raccourcis vers `gta6master.exe` continuent de fonctionner après une mise à jour automatique.
 - Si des options restent grisées, le jeu est encore en chargement. Patientez un instant. Le trainer réessaie pendant quelques minutes après l’injection.
 - Beaucoup de fonctionnalités n’ont pas été entièrement testées en jeu. Signalez tout ce qui ne fonctionne pas correctement.
 

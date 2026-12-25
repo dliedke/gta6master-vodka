@@ -157,7 +157,7 @@ void record(const GamepadState& state) noexcept {
     ReleaseSRWLockExclusive(&g_samples_lock);
     if (sample.pad.wButtons && !g_logged_first_press.exchange(true, std::memory_order_relaxed)) {
         // Off the game thread's hot path only once; the logger is asynchronous.
-        gta6master_log::write("Game pad filter: first pad buttons from the game " +
+        gta6trainer_log::write("Game pad filter: first pad buttons from the game " +
             hex(state.buttons) + " (GameInput), menu controls follow this pad.");
     }
 }
@@ -202,7 +202,7 @@ bool install(std::uintptr_t image_base) {
     std::array<std::uint8_t, kGetGameInputCode.size()> code{};
     if (!read(image_base + kGetGameInput, code) || code != kGetGameInputCode) {
         g_gave_up = true;
-        gta6master_log::write("Game pad filter: unexpected GameInput code; the game keeps reading the controller while the menu is open.");
+        gta6trainer_log::write("Game pad filter: unexpected GameInput code; the game keeps reading the controller while the menu is open.");
         return false;
     }
     std::uintptr_t game_input{};
@@ -213,7 +213,7 @@ bool install(std::uintptr_t image_base) {
         !read(input_table + kGetCurrentReadingSlot * sizeof(void*), get_current_reading) ||
         !executable(reinterpret_cast<const void*>(get_current_reading))) {
         g_gave_up = true;
-        gta6master_log::write("Game pad filter: the game's GameInput object is not readable.");
+        gta6trainer_log::write("Game pad filter: the game's GameInput object is not readable.");
         return false;
     }
 
@@ -224,13 +224,13 @@ bool install(std::uintptr_t image_base) {
             hr = get_current_reading(reinterpret_cast<void*>(game_input), kGameInputKindGamepad, nullptr, &reading);
         }, &fault)) {
         g_gave_up = true;
-        gta6master_log::write("Game pad filter: GetCurrentReading faulted (" + hex(fault) + ").");
+        gta6trainer_log::write("Game pad filter: GetCurrentReading faulted (" + hex(fault) + ").");
         return false;
     }
     if (hr < 0 || !reading) {
         if (!g_logged_waiting) {
             g_logged_waiting = true;
-            gta6master_log::write("Game pad filter: waiting for the first gamepad reading.");
+            gta6trainer_log::write("Game pad filter: waiting for the first gamepad reading.");
         }
         return false;
     }
@@ -246,7 +246,7 @@ bool install(std::uintptr_t image_base) {
         fault_guard::guarded([&] { release(reading); });
     if (!readable) {
         g_gave_up = true;
-        gta6master_log::write("Game pad filter: the gamepad reading table is not readable.");
+        gta6trainer_log::write("Game pad filter: the gamepad reading table is not readable.");
         return false;
     }
 
@@ -256,7 +256,7 @@ bool install(std::uintptr_t image_base) {
         g_stub = static_cast<Stub*>(VirtualAlloc(nullptr, sizeof(Stub), MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
         if (!g_stub) {
             g_gave_up = true;
-            gta6master_log::write("Game pad filter: could not allocate the hook stub.");
+            gta6trainer_log::write("Game pad filter: could not allocate the hook stub.");
             return false;
         }
         constexpr std::uint8_t code[8]{0xFF, 0x25, 0x02, 0x00, 0x00, 0x00, 0xCC, 0xCC};
@@ -266,11 +266,11 @@ bool install(std::uintptr_t image_base) {
     FlushInstructionCache(GetCurrentProcess(), g_stub, sizeof(Stub));
     if (!write_slot(slot, g_stub)) {
         g_gave_up = true;
-        gta6master_log::write("Game pad filter: could not patch the gamepad reading table.");
+        gta6trainer_log::write("Game pad filter: could not patch the gamepad reading table.");
         return false;
     }
     g_slot = slot;
-    gta6master_log::write("Game pad filter: GameInput gamepad reading table " + hex(reading_table) +
+    gta6trainer_log::write("Game pad filter: GameInput gamepad reading table " + hex(reading_table) +
         " hooked; the game reads a neutral pad while the menu has focus.");
     return true;
 }
@@ -324,15 +324,15 @@ bool uninstall() {
     InterlockedExchangePointer(const_cast<void**>(&g_stub->target), original);
     if (*g_slot == g_stub) {
         if (!write_slot(g_slot, original))
-            gta6master_log::write("Game pad filter: the table slot could not be restored; the stub passes calls through.");
+            gta6trainer_log::write("Game pad filter: the table slot could not be restored; the stub passes calls through.");
     } else {
-        gta6master_log::write("Game pad filter: another mod hooked the pad after the trainer; its calls now pass straight to the game.");
+        gta6trainer_log::write("Game pad filter: another mod hooked the pad after the trainer; its calls now pass straight to the game.");
     }
     g_slot = nullptr;
     // A game thread may have read the slot just before it was restored.
     for (int i = 0; i < 100 && g_in_flight.load(std::memory_order_acquire) != 0; ++i) Sleep(10);
     Sleep(50);
-    gta6master_log::write("Game pad filter: removed.");
+    gta6trainer_log::write("Game pad filter: removed.");
     return g_in_flight.load(std::memory_order_acquire) == 0;
 }
 

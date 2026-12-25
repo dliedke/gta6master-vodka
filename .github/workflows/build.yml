@@ -40,7 +40,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $packageFiles = @(
-            'gta6master.exe', 'gta6master-cli.exe', 'gta6master.dll',
+            'gta6trainer.exe', 'gta6trainer-cli.exe', 'gta6trainer.dll',
             '使用说明.txt', 'README.md',
             'docs/README.zh-CN.md', 'docs/README.de.md', 'docs/README.fr.md', 'docs/README.es.md',
             'docs/README.it.md', 'docs/README.pt-BR.md', 'docs/README.nl.md', 'docs/README.ja.md',
@@ -59,10 +59,10 @@ jobs:
             Get-Item -LiteralPath build/install/examples
             Get-Item -LiteralPath build/install/docs
           )
-          Compress-Archive -LiteralPath $inputs.FullName -DestinationPath build/GTAVI-Master-x64.zip -CompressionLevel Optimal
+          Compress-Archive -LiteralPath $inputs.FullName -DestinationPath build/gta6trainer-x64.zip -CompressionLevel Optimal
 
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $archive = [IO.Compression.ZipFile]::OpenRead((Join-Path $PWD 'build/GTAVI-Master-x64.zip'))
+          $archive = [IO.Compression.ZipFile]::OpenRead((Join-Path $PWD 'build/gta6trainer-x64.zip'))
           try {
             $entries = @($archive.Entries | ForEach-Object { $_.FullName.Replace('\', '/') })
             if (@(Compare-Object $packageFiles $entries -CaseSensitive).Count -ne 0) {
@@ -75,7 +75,7 @@ jobs:
       - name: Upload package
         uses: actions/upload-artifact@v4
         with:
-          name: GTAVI-Master-windows-x64
-          path: build/GTAVI-Master-x64.zip
+          name: gta6trainer-windows-x64
+          path: build/gta6trainer-x64.zip
           if-no-files-found: error
           retention-days: 14

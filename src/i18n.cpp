@@ -126,7 +126,7 @@ const Slot& lookup(Language language, Text key) noexcept {
     return slot.utf8 ? slot : english_table[index];
 }
 
-constexpr wchar_t settings_key[] = L"Software\\gta6master";
+constexpr wchar_t settings_key[] = L"Software\\gta6trainer";
 constexpr wchar_t language_value[] = L"Language";
 
 // ---- Arabic for ImGui -------------------------------------------------------------------

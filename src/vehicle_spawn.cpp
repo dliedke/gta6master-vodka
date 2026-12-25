@@ -340,11 +340,11 @@ bool begin_runtime_catalog_scan() {
     runtime_catalog_scan = {catalog, storage, offsets, count, 0, 0, 0, 0, count != 0};
     if (!count) {
         runtime_catalog_pending.store(false, std::memory_order_release);
-        gta6master_log::write("Runtime vehicle catalog is available but currently empty.");
+        gta6trainer_log::write("Runtime vehicle catalog is available but currently empty.");
         game_features::report_status(Text::RuntimeVehicleCatalogRefreshed);
         return true;
     }
-    gta6master_log::write("Runtime vehicle catalog scan started. entries=" + std::to_string(count));
+    gta6trainer_log::write("Runtime vehicle catalog scan started. entries=" + std::to_string(count));
     return true;
 }
 void finish_runtime_catalog_scan(bool stable) {
@@ -352,7 +352,7 @@ void finish_runtime_catalog_scan(bool stable) {
     const auto rejected = runtime_catalog_scan.rejected;
     runtime_catalog_scan = {};
     runtime_catalog_pending.store(false, std::memory_order_release);
-    gta6master_log::write("Runtime vehicle catalog scan " + std::string(stable ? "finished" : "stopped") +
+    gta6trainer_log::write("Runtime vehicle catalog scan " + std::string(stable ? "finished" : "stopped") +
         ". added=" + std::to_string(accepted) + ", skipped=" + std::to_string(rejected));
     game_features::report_status(stable ? Text::RuntimeVehicleCatalogRefreshed : Text::RuntimeVehicleCatalogUnavailable);
 }
@@ -431,7 +431,7 @@ constexpr bool slot_in_use(std::uint32_t state, std::uint32_t mask) noexcept {
 bool scan_faulted(int& faults) {
     if (!native_invoker::last_call_fault()) return false;
     if (++faults < 3) return false;
-    gta6master_log::write("Vehicle pool scan stopped after " + std::to_string(faults) + " faulted Native calls.");
+    gta6trainer_log::write("Vehicle pool scan stopped after " + std::to_string(faults) + " faulted Native calls.");
     return true;
 }
 bool collect_nearby_vehicles(float x, float y, float z, float radius, bool skip_current,
@@ -693,7 +693,7 @@ bool unlock_current_vehicle() {
         const auto now = GetTickCount64();
         unlock_work = {ped, vehicle, now, now};
         unlock_active.store(true, std::memory_order_release);
-        gta6master_log::write("Current vehicle unlock request submitted. GUID low=" +
+        gta6trainer_log::write("Current vehicle unlock request submitted. GUID low=" +
             std::to_string(vehicle.Low) + ", high=" + std::to_string(vehicle.High));
         return Text::VehicleUnlockPending;
     });
@@ -752,7 +752,7 @@ bool warp_into_nearest_vehicle() {
         const auto submitted = GetTickCount64();
         warp_last_request.store(submitted, std::memory_order_release);
         warp_work = {ped, vehicle, submitted, submitted + 100, true};
-        gta6master_log::write("Nearest-vehicle warp requested for vehicle GUID " +
+        gta6trainer_log::write("Nearest-vehicle warp requested for vehicle GUID " +
             std::to_string(vehicle.Low) + ":" + std::to_string(vehicle.High) + ".");
         return Text::WarpVehiclePending;
     })) {
@@ -935,7 +935,7 @@ bool collect_nearby_vehicle_models() {
             std::lock_guard lock(runtime_presets_mutex);
             for (auto& preset : discovered) runtime_presets.push_back(std::move(preset));
         }
-        gta6master_log::write("Nearby vehicle model collection finished. added=" +
+        gta6trainer_log::write("Nearby vehicle model collection finished. added=" +
             std::to_string(added) + ", total runtime models=" + std::to_string(runtime_catalog_count()));
         return Text::RuntimeVehicleCatalogRefreshed;
     });
@@ -985,7 +985,7 @@ bool spawn_model(std::uint64_t requested_model, float distance, bool enter_when_
         work.started = GetTickCount64();
         active.store(true);
         invoke<void>(model_request, model);
-        gta6master_log::write("Vehicle model requested: " + std::to_string(model));
+        gta6trainer_log::write("Vehicle model requested: " + std::to_string(model));
         return Text::SpawnLoading;
     });
 }
@@ -1018,7 +1018,7 @@ void tick() {
         int status{};
         const auto id = submit(&request, &status);
         if (status == 1 && id == UINT32_MAX) { work.next_poll = now + 250; return; }
-        gta6master_log::write("Vehicle create request=" + std::to_string(id) + ", status=" + std::to_string(status));
+        gta6trainer_log::write("Vehicle create request=" + std::to_string(id) + ", status=" + std::to_string(status));
         if (status != 5 || id == UINT32_MAX) { finish(Text::SpawnRejected); return; }
         work.request_id = id;
         work.submitted = now;
@@ -1030,14 +1030,14 @@ void tick() {
         if (postprocess_complete(work.result_vehicle, work.ped, work.unlock_when_ready,
                 work.enter_when_ready, work.postprocessing_started_at, successful)) {
             if (successful) {
-                gta6master_log::write("Spawn options confirmed. vehicle low=" +
+                gta6trainer_log::write("Spawn options confirmed. vehicle low=" +
                     std::to_string(work.result_vehicle.Low) + ", high=" +
                     std::to_string(work.result_vehicle.High) + ", unlocked=" +
                     (work.unlock_when_ready ? "yes" : "not requested") + ", seated=" +
                     (work.enter_when_ready ? "yes" : "not requested"));
                 finish(Text::SpawnPostprocessApplied);
             } else {
-                gta6master_log::write("Spawned vehicle was detected, but one or more requested options could not be confirmed.");
+                gta6trainer_log::write("Spawned vehicle was detected, but one or more requested options could not be confirmed.");
                 finish(Text::SpawnPostprocessUnconfirmed);
             }
         }
@@ -1047,12 +1047,12 @@ void tick() {
     const auto match = find_result(result);
     if (match < 0) finish(Text::SpawnStoppedAfterSubmit);
     else if (match > 1) {
-        gta6master_log::write("Multiple new matching vehicles near destination for request " +
+        gta6trainer_log::write("Multiple new matching vehicles near destination for request " +
             std::to_string(work.request_id) + "; result attribution is ambiguous.");
         finish(Text::SpawnAmbiguous);
     }
     else if (match == 1) {
-        gta6master_log::write("New matching vehicle detected for request " + std::to_string(work.request_id) +
+        gta6trainer_log::write("New matching vehicle detected for request " + std::to_string(work.request_id) +
             ": GUID low=" + std::to_string(result.Low) + ", high=" + std::to_string(result.High));
         vehicle_paint::vehicle_spawned(result, work.paint);
         trainer_features::vehicle_spawned(result);
@@ -1064,14 +1064,14 @@ void tick() {
             work.postprocessing_started_at = now;
             if (work.unlock_when_ready) {
                 if (!submit_vehicle_unlock(result))
-                    gta6master_log::write("Could not read vehicle lock and hotwire state before unlock request.");
+                    gta6trainer_log::write("Could not read vehicle lock and hotwire state before unlock request.");
             }
             if (work.enter_when_ready) {
                 if (find_handler(set_ped_into_vehicle)) {
                     invoke<void>(set_ped_into_vehicle, work.ped, result, std::int32_t{-1});
                     work.seating_requested = true;
                 } else {
-                    gta6master_log::write("SET_PED_INTO_VEHICLE handler disappeared before seating request.");
+                    gta6trainer_log::write("SET_PED_INTO_VEHICLE handler disappeared before seating request.");
                 }
             }
             game_features::report_status(Text::SpawnPostprocessPending);

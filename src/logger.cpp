@@ -11,7 +11,7 @@
 #include <mutex>
 #include <thread>
 
-namespace gta6master_log {
+namespace gta6trainer_log {
 namespace {
 
 constexpr std::size_t kMaximumPendingLines = 4096;
@@ -197,12 +197,12 @@ bool initialize() {
     if (!size) return false;
     local.resize(size);
 
-    const std::wstring root = local + L"\\gta6master";
+    const std::wstring root = local + L"\\gta6trainer";
     const std::wstring directory = root + L"\\logs";
     if (!CreateDirectoryW(root.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return false;
     if (!CreateDirectoryW(directory.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return false;
 
-    g_path = directory + L"\\gta6master-" + std::to_wstring(GetCurrentProcessId()) + L".log";
+    g_path = directory + L"\\gta6trainer-" + std::to_wstring(GetCurrentProcessId()) + L".log";
     g_stopping = false;
     g_initialized = true;
     g_writer = std::thread(write_file);
@@ -252,4 +252,4 @@ std::wstring file_path() {
     return g_path;
 }
 
-} // namespace gta6master_log
+} // namespace gta6trainer_log

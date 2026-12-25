@@ -1,6 +1,6 @@
 #include <windows.h>
 
-extern "C" __declspec(dllexport) unsigned char gta6master_memory_fixture[] = {
+extern "C" __declspec(dllexport) unsigned char gta6trainer_memory_fixture[] = {
     0xE2, 0x10, 0x58, 0xD5, 0x49, 0x60, 0xCA, 0x1B,
     0x3E, 0x14, 0xA7, 0x90, 0x56, 0x8F, 0xAB, 0x2D,
     0x11, 0x22, 0x33, 0x44
@@ -23,7 +23,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     cls.lpfnWndProc = window_proc;
     cls.hInstance = instance;
     cls.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
-    cls.lpszClassName = L"VictoryGta6masterTestHost";
+    cls.lpszClassName = L"VictoryGta6trainerTestHost";
     if (!RegisterClassW(&cls)) return 1;
     // Off the screen, never active and not on the taskbar, so a test run does not get in the way of
     // a game that is being played. Not minimized: the loader skips windows without a client area.

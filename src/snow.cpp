@@ -84,7 +84,7 @@ void check_inside(native_invoker::Ped ped) {
     line += " (interior " + std::to_string(interior);
     if (native_invoker::find_handler(kGetRoomKeyFromEntity))
         line += ", room " + std::to_string(native_invoker::invoke<std::uint32_t>(kGetRoomKeyFromEntity, ped));
-    gta6master_log::write(line + (g_roofed ? ", roof above)." : ", open sky)."));
+    gta6trainer_log::write(line + (g_roofed ? ", roof above)." : ", open sky)."));
 }
 
 // The rain comes back with the last of the snow.
@@ -92,10 +92,10 @@ bool remove_hooks() noexcept {
     const auto refused = snow_rain::refused();
     if (snow_rain::installed()) {
         if (!snow_rain::remove()) {
-            gta6master_log::write("The rain hook could not be removed.");
+            gta6trainer_log::write("The rain hook could not be removed.");
             return false;
         }
-        gta6master_log::write("Snow: it may rain again (the weather looked for its rain " + std::to_string(refused) + " times).");
+        gta6trainer_log::write("Snow: it may rain again (the weather looked for its rain " + std::to_string(refused) + " times).");
     }
     return snow_render::remove();
 }
@@ -114,7 +114,7 @@ bool enabled() noexcept { return g_enabled.load(std::memory_order_acquire); }
 bool set_enabled(bool value) noexcept {
     if (value && !available()) return false;
     if (g_enabled.exchange(value, std::memory_order_acq_rel) != value)
-        gta6master_log::write(value ? "Snow on." : "Snow off.");
+        gta6trainer_log::write(value ? "Snow on." : "Snow off.");
     return true;
 }
 
@@ -136,7 +136,7 @@ void tick() noexcept {
     if (!finite(position) || !finite(rotation) || !std::isfinite(fov) || fov <= 0.0f) return;
     if (!g_camera_logged) {
         g_camera_logged = true;
-        gta6master_log::write("Snow camera: at " + std::to_string(position.x) + ", " + std::to_string(position.y) +
+        gta6trainer_log::write("Snow camera: at " + std::to_string(position.x) + ", " + std::to_string(position.y) +
             ", " + std::to_string(position.z) + ", rotation " + std::to_string(rotation.x) + ", " +
             std::to_string(rotation.y) + ", " + std::to_string(rotation.z) + ", field of view " + std::to_string(fov) +
             ", near plane " + std::to_string(near_plane));
@@ -183,12 +183,12 @@ bool sync() noexcept {
     if (!wanted && !snow_render::installed()) return true;
     if (wanted && !snow_render::installed()) {
         if (g_install_failed || !native_invoker::ready()) return true;
-        if (!snow_render::install([](const std::string& line) { gta6master_log::write(line); })) {
+        if (!snow_render::install([](const std::string& line) { gta6trainer_log::write(line); })) {
             g_install_failed = true;
             g_enabled.store(false, std::memory_order_release);
             return false;
         }
-        gta6master_log::write(snow_rain::install(native_invoker::game_image_base()) ? "Snow: no rain while it snows." :
+        gta6trainer_log::write(snow_rain::install(native_invoker::game_image_base()) ? "Snow: no rain while it snows." :
             "Snow: the game's rain code did not match, so it can rain while it snows.");
     }
     snow_render::set_amounts(wanted ? g_falling.load(std::memory_order_acquire) : 0.0f,

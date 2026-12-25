@@ -305,7 +305,7 @@ void auto_repair_tick(Entity vehicle) {
     // Keep it clean too. The game has no dirt getter, so the level is simply set on every check.
     if (native_invoker::find_handler(set_vehicle_dirt_level)) {
         invoke<void>(set_vehicle_dirt_level, vehicle, 0.0f);
-        if (!auto_repair_last_check) gta6master_log::write("Auto-repair is keeping the current vehicle clean.");
+        if (!auto_repair_last_check) gta6trainer_log::write("Auto-repair is keeping the current vehicle clean.");
     }
     auto_repair_last_check = now;
     std::array<bool, 6> burst{};
@@ -345,7 +345,7 @@ void auto_repair_tick(Entity vehicle) {
     const float body_current_after = invoke<float>(get_vehicle_body_health, vehicle);
     const bool body_read_after = std::isfinite(body_current_after) &&
         body_current_after >= 0.0f && body_current_after <= 1.0f;
-    gta6master_log::write("Automatic vehicle repair submitted. burst tyres before repair=" +
+    gta6trainer_log::write("Automatic vehicle repair submitted. burst tyres before repair=" +
         std::to_string(burst_tyres) + ", burst tyres after repair readback=" +
         std::to_string(burst_tyres_after) + ", engine read=" + (engine_read ? "yes" : "no") +
         (engine_read ? ", engine condition=" + std::to_string(engine_current) + "/" +
@@ -452,7 +452,7 @@ void tracker_tick(Ped ped, Entity vehicle) {
     tracker_removal.last_submit = now;
     ++tracker_removal.attempts;
     invoke<void>(mod_remove, vehicle, tracker_removal.part);
-    gta6master_log::write("Tracker removal retry sent. attempt=" + std::to_string(tracker_removal.attempts));
+    gta6trainer_log::write("Tracker removal retry sent. attempt=" + std::to_string(tracker_removal.attempts));
 }
 void spawn_tracker_tick() {
     if (!spawn_tracker.active) return;
@@ -460,7 +460,7 @@ void spawn_tracker_tick() {
     std::uint32_t entity_id{};
     if (!invoke<bool>(exists, spawn_tracker.vehicle) || !vehicle_entity_id(spawn_tracker.vehicle, entity_id) ||
         entity_id != spawn_tracker.entity_id) {
-        gta6master_log::write("Spawned vehicle tracker removal stopped: the vehicle disappeared.");
+        gta6trainer_log::write("Spawned vehicle tracker removal stopped: the vehicle disappeared.");
         spawn_tracker = {};
         return;
     }
@@ -470,18 +470,18 @@ void spawn_tracker_tick() {
     const auto scan = scan_tracker(spawn_tracker.vehicle, current);
     if (scan == TrackerScan::Absent) {
         if (spawn_tracker.attempts) {
-            gta6master_log::write("Spawned vehicle tracker removal confirmed. attempts=" +
+            gta6trainer_log::write("Spawned vehicle tracker removal confirmed. attempts=" +
                 std::to_string(spawn_tracker.attempts));
             game_features::report_status(Text::TrackerRemoved);
             spawn_tracker = {};
         } else if (now - spawn_tracker.started >= 10000) {
-            gta6master_log::write("Spawned vehicle has no supported tracker.");
+            gta6trainer_log::write("Spawned vehicle has no supported tracker.");
             spawn_tracker = {};
         }
         return;
     }
     if (scan == TrackerScan::NotRemovable) {
-        gta6master_log::write("Spawned vehicle tracker is marked as not removable. part=" +
+        gta6trainer_log::write("Spawned vehicle tracker is marked as not removable. part=" +
             std::to_string(current.id));
         game_features::report_status(Text::TrackerNotRemovable);
         spawn_tracker = {};
@@ -489,7 +489,7 @@ void spawn_tracker_tick() {
     }
     if (scan == TrackerScan::Failed) {
         if (now - spawn_tracker.started >= 10000) {
-            gta6master_log::write("Spawned vehicle tracker removal could not read the vehicle parts.");
+            gta6trainer_log::write("Spawned vehicle tracker removal could not read the vehicle parts.");
             if (spawn_tracker.attempts) game_features::report_status(Text::TrackerUnconfirmed);
             spawn_tracker = {};
         }
@@ -497,7 +497,7 @@ void spawn_tracker_tick() {
     }
     if (spawn_tracker.attempts && current.id == spawn_tracker.part && now - spawn_tracker.last_submit < 2000) return;
     if (spawn_tracker.attempts >= 3) {
-        gta6master_log::write("Spawned vehicle tracker removal could not be confirmed. part=" +
+        gta6trainer_log::write("Spawned vehicle tracker removal could not be confirmed. part=" +
             std::to_string(current.id));
         game_features::report_status(Text::TrackerUnconfirmed);
         spawn_tracker = {};
@@ -507,7 +507,7 @@ void spawn_tracker_tick() {
     spawn_tracker.last_submit = now;
     ++spawn_tracker.attempts;
     invoke<void>(mod_remove, spawn_tracker.vehicle, current.id);
-    gta6master_log::write("Spawned vehicle tracker removal sent. part=" + std::to_string(current.id) +
+    gta6trainer_log::write("Spawned vehicle tracker removal sent. part=" + std::to_string(current.id) +
         ", vehicle id=" + std::to_string(spawn_tracker.entity_id) + ", attempt=" +
         std::to_string(spawn_tracker.attempts));
 }
@@ -518,7 +518,7 @@ void restore_nitro() {
     if (nitro.original) invoke<void>(mod_add, nitro.vehicle, nitro.original);
     nitro.phase = Nitro::Phase::Restoring;
     nitro.submitted = GetTickCount64();
-    gta6master_log::write("Original nitro part restoration requested.");
+    gta6trainer_log::write("Original nitro part restoration requested.");
 }
 void nitro_tick(Entity vehicle) {
     auto& wanted = desired[static_cast<std::size_t>(Toggle::Nitro)];
@@ -530,7 +530,7 @@ void nitro_tick(Entity vehicle) {
             (now - nitro.submitted >= 100 && vehicle_part(nitro.vehicle, nitro_category, actual) && actual == nitro.original)) {
             nitro = {};
         } else if (now - nitro.submitted > 5000) {
-            gta6master_log::write("Nitro part restoration could not be confirmed; no retry submitted.");
+            gta6trainer_log::write("Nitro part restoration could not be confirmed; no retry submitted.");
             game_features::report_status(Text::NitroFailed);
             wanted.store(false);
             nitro = {};
@@ -690,7 +690,7 @@ Text begin_ped_spawn(std::uint64_t model, Ped ped) {
         angle, GetTickCount64(), 0, true};
     ped_spawn_pending_state.store(true, std::memory_order_release);
     invoke<void>(model_request, model);
-    gta6master_log::write("Requested Ped model key=" + std::to_string(model));
+    gta6trainer_log::write("Requested Ped model key=" + std::to_string(model));
     return Text::PedSpawnLoading;
 }
 void remove_tracked_peds() noexcept {
@@ -710,7 +710,7 @@ void remove_tracked_peds() noexcept {
     }
     spawned_peds = std::move(remaining);
     spawned_ped_count_state.store(spawned_peds.size(), std::memory_order_release);
-    gta6master_log::write("Cleanup of tool-spawned Peds. removed=" + std::to_string(removed) +
+    gta6trainer_log::write("Cleanup of tool-spawned Peds. removed=" + std::to_string(removed) +
         ", still present=" + std::to_string(spawned_peds.size()));
 }
 void ped_spawn_tick() {
@@ -737,7 +737,7 @@ void ped_spawn_tick() {
             "Submitting CREATE_PED. model=0x%016llX position=(%.2f, %.2f, %.2f) heading=%.2f",
             static_cast<unsigned long long>(model), ped_spawn_work.position.x,
             ped_spawn_work.position.y, ped_spawn_work.position.z, ped_spawn_work.heading);
-        gta6master_log::write(details);
+        gta6trainer_log::write(details);
     }
     Ped ped{};
     std::uint32_t create_fault{};
@@ -749,7 +749,7 @@ void ped_spawn_tick() {
             game_features::report_status(Text::PedSpawnNoScriptThread);
             return;
         }
-        gta6master_log::write("CREATE_PED runs as script thread " + std::to_string(script.thread_id()) + ".");
+        gta6trainer_log::write("CREATE_PED runs as script thread " + std::to_string(script.thread_id()) + ".");
         ped = invoke<Ped>(create_ped, static_cast<std::uint64_t>(model),
             ped_spawn_work.position, ped_spawn_work.heading);
         create_fault = native_invoker::last_call_fault();
@@ -758,7 +758,7 @@ void ped_spawn_tick() {
         ped_spawn_faulted_state.store(true, std::memory_order_release);
         ped_spawn_work = {};
         ped_spawn_pending_state.store(false, std::memory_order_release);
-        gta6master_log::write("CREATE_PED faulted inside the game. The model was not released, "
+        gta6trainer_log::write("CREATE_PED faulted inside the game. The model was not released, "
             "and person spawning is blocked until the trainer is injected into a restarted game.");
         game_features::report_status(Text::PedSpawnFaulted);
         return;
@@ -766,7 +766,7 @@ void ped_spawn_tick() {
     release_ped_spawn_model();
     if (!ped.IsValid() || !invoke<bool>(exists, ped)) {
         game_features::report_status(Text::PedSpawnUnconfirmed);
-        gta6master_log::write("CREATE_PED returned no existing entity. model=" + std::to_string(model));
+        gta6trainer_log::write("CREATE_PED returned no existing entity. model=" + std::to_string(model));
         return;
     }
     if (!invoke<bool>(is_entity_a_ped, ped)) {
@@ -774,7 +774,7 @@ void ped_spawn_tick() {
             native_invoker::ScriptThreadScope script;
             invoke<void>(delete_entity, ped);
         }
-        gta6master_log::write("CREATE_PED returned an entity that failed the Ped-type check. model=" +
+        gta6trainer_log::write("CREATE_PED returned an entity that failed the Ped-type check. model=" +
             std::to_string(model) + ", deleted=" +
             (invoke<bool>(exists, ped) ? "not confirmed" : "yes"));
         game_features::report_status(Text::PedSpawnUnconfirmed);
@@ -782,7 +782,7 @@ void ped_spawn_tick() {
     }
     spawned_peds.push_back(ped);
     spawned_ped_count_state.store(spawned_peds.size(), std::memory_order_release);
-    gta6master_log::write("Created and tracked Ped. model=" + std::to_string(model) +
+    gta6trainer_log::write("Created and tracked Ped. model=" + std::to_string(model) +
         ", guid_low=" + std::to_string(ped.Low) + ", guid_high=" + std::to_string(ped.High));
     game_features::report_status(Text::PedSpawnCreated);
 }
@@ -952,7 +952,7 @@ bool collision_there(ULONGLONG now) {
         std::snprintf(details, sizeof(details), "Teleport collision at (%.2f, %.2f, %.2f): %s after %llu ms.",
             teleport.target.x, teleport.target.y, teleport.target.z, source,
             static_cast<unsigned long long>(now - teleport.started));
-        gta6master_log::write(details);
+        gta6trainer_log::write(details);
     }
     return true;
 }
@@ -962,17 +962,17 @@ bool begin_scene(ULONGLONG now) {
     if (scene_faulted || !handlers({scene_start_sphere, scene_stop, scene_active, scene_loaded})) return false;
     // Starting one replaces whatever is loading, so leave the game's own alone.
     if (invoke<bool>(scene_active)) {
-        gta6master_log::write("Teleport scene: the game is loading a scene of its own; not preloading.");
+        gta6trainer_log::write("Teleport scene: the game is loading a scene of its own; not preloading.");
         return false;
     }
     const bool accepted = invoke<bool>(scene_start_sphere, teleport.target, scene_radius, std::int32_t{0});
     if (native_invoker::last_call_fault()) {
         scene_faulted = true;
-        gta6master_log::write("Teleport scene: the preload failed inside the game; off for this session.");
+        gta6trainer_log::write("Teleport scene: the preload failed inside the game; off for this session.");
         return false;
     }
     if (!accepted) {
-        gta6master_log::write("Teleport scene: the game refused the preload.");
+        gta6trainer_log::write("Teleport scene: the game refused the preload.");
         return false;
     }
     teleport.scene = Teleport::Scene::Loading;
@@ -1003,7 +1003,7 @@ bool scene_loading(Entity entity, ULONGLONG now) {
         "Teleport scene at (%.2f, %.2f, %.2f), radius %.0f m: %s after %llu ms (%llu ms since the request).",
         teleport.target.x, teleport.target.y, teleport.target.z, scene_radius, outcome,
         static_cast<unsigned long long>(elapsed), static_cast<unsigned long long>(now - teleport.started));
-    gta6master_log::write(details);
+    gta6trainer_log::write(details);
     return false;
 }
 void move_to_target(Entity entity, ULONGLONG now) {
@@ -1042,7 +1042,7 @@ void hold_tick(Entity entity, ULONGLONG now) {
         const auto at = invoke<Vector3>(coordinates, entity, true);
         const float drift = finite(at) ? std::hypot(at.x - spot.x, at.y - spot.y, at.z - spot.z) : 0.0f;
         if (drift > 50.0f) { // a respawn or a mission: the character is the game's again
-            gta6master_log::write("Teleport hold: the game moved the character away; letting go.");
+            gta6trainer_log::write("Teleport hold: the game moved the character away; letting go.");
             finish_teleport(home ? teleport.hold_result : Text::TeleportCancelled);
             return;
         }
@@ -1062,7 +1062,7 @@ void hold_tick(Entity entity, ULONGLONG now) {
         char details[96];
         std::snprintf(details, sizeof(details), "Teleport hold: let go after %llu ms.",
             static_cast<unsigned long long>(elapsed));
-        gta6master_log::write(details);
+        gta6trainer_log::write(details);
         let_go(false);
         teleport.moved = true;
         teleport.placed = now;
@@ -1070,7 +1070,7 @@ void hold_tick(Entity entity, ULONGLONG now) {
     }
     teleport.ready_samples = 0;
     if (elapsed < hold_limit) return;
-    gta6master_log::write("Teleport hold: the ground there never loaded; going back to where the teleport started.");
+    gta6trainer_log::write("Teleport hold: the ground there never loaded; going back to where the teleport started.");
     go_home(entity, Text::TeleportTimedOut, now);
 }
 void teleport_tick() {
@@ -1091,7 +1091,7 @@ void teleport_tick() {
             teleport.target.x, teleport.target.y, teleport.target.z,
             !teleport.ground ? "not needed" : teleport.ground_found ? "found" : "never found",
             teleport.ready_samples);
-        gta6master_log::write(details);
+        gta6trainer_log::write(details);
         finish_teleport(Text::TeleportTimedOut);
         return;
     }
@@ -1146,7 +1146,7 @@ void teleport_tick() {
             teleport.target.x, teleport.target.y, teleport.target.z,
             static_cast<unsigned long long>(now - teleport.started), probe,
             held ? "holding the character there while it loads" : "the character cannot be held there");
-        gta6master_log::write(details);
+        gta6trainer_log::write(details);
         return;
     }
     if (++teleport.ready_samples < 3 || now - teleport.started < 200 || waiting_for_scene) return;
@@ -1164,7 +1164,7 @@ void teleport_tick() {
             "Waypoint is on a map activity at (%.2f, %.2f); landing %.0f m away at (%.2f, %.2f) so the game "
             "can start it as the player arrives.", activity.x, activity.y, spot.distance,
             spot.position.x, spot.position.y);
-        gta6master_log::write(details);
+        gta6trainer_log::write(details);
         teleport.target = spot.position;
         teleport.ready_samples = 0;
         invoke<void>(focus, teleport.target, Vector3{});
@@ -1190,7 +1190,7 @@ void teleport_tick() {
             std::snprintf(details, sizeof(details), "%s; keeping it.",
                 in_water ? "has no dry ground within 96 m" : "has no lower street level nearby");
         }
-        gta6master_log::write(message + details);
+        gta6trainer_log::write(message + details);
         if (spot) {
             teleport.target = spot->position;
             teleport.target.z += clearance;
@@ -1266,7 +1266,7 @@ bool refill_armour() {
             invoke<void>(armour_set, ped, maximum, part);
             ++parts;
         }
-        gta6master_log::write("Armour refill requested for " + std::to_string(parts) + " body parts.");
+        gta6trainer_log::write("Armour refill requested for " + std::to_string(parts) + " body parts.");
         return parts ? Text::ArmourSent : Text::ArmourUnavailable;
     });
 }
@@ -1294,7 +1294,7 @@ bool remove_vehicle_tracker() {
         tracker_removal = {ped, vehicle, id, part.id, 1, now, now, now};
         invoke<void>(mod_remove, vehicle, part.id);
         tracker_is_pending.store(true, std::memory_order_release);
-        gta6master_log::write("Tracker removal submitted. part=" + std::to_string(part.id) +
+        gta6trainer_log::write("Tracker removal submitted. part=" + std::to_string(part.id) +
             ", vehicle id=" + std::to_string(id));
         return Text::TrackerPending;
     });
@@ -1307,12 +1307,12 @@ void vehicle_spawned(Entity vehicle) {
         !vehicle.IsValid() || !invoke<bool>(exists, vehicle)) return;
     std::uint32_t id{};
     if (!vehicle_entity_id(vehicle, id)) {
-        gta6master_log::write("Spawned vehicle tracker removal skipped: the vehicle id could not be read.");
+        gta6trainer_log::write("Spawned vehicle tracker removal skipped: the vehicle id could not be read.");
         return;
     }
     const auto now = GetTickCount64();
     spawn_tracker = {vehicle, id, 0, 0, now, 0, 0, true};
-    gta6master_log::write("Watching the spawned vehicle for a tracker. vehicle id=" + std::to_string(id));
+    gta6trainer_log::write("Watching the spawned vehicle for a tracker. vehicle id=" + std::to_string(id));
 }
 bool ped_spawn_available() noexcept {
     return handlers({player, exists, coordinates, heading_get, model_is_ped, model_request,

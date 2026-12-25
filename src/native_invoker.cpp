@@ -88,7 +88,7 @@ void set_status(std::wstring status) {
         WideCharToMultiByte(CP_UTF8, 0, status.c_str(), -1,
             text.data(), size, nullptr, nullptr);
         text.resize(static_cast<std::size_t>(size - 1));
-        gta6master_log::write(text);
+        gta6trainer_log::write(text);
     }
     std::lock_guard lock(g_status_mutex);
     g_status = std::move(status);
@@ -149,7 +149,7 @@ std::uintptr_t scan_game_image() {
             base == reinterpret_cast<std::uintptr_t>(region.AllocationBase) &&
             matches_game_image(base)) {
             if (found) {
-                gta6master_log::write("Two mapped game images were found; none is used.");
+                gta6trainer_log::write("Two mapped game images were found; none is used.");
                 return 0;
             }
             found = base;
@@ -158,7 +158,7 @@ std::uintptr_t scan_game_image() {
         address = next;
     }
     if (found) {
-        gta6master_log::write("Game image found at 0x" + std::to_string(found) +
+        gta6trainer_log::write("Game image found at 0x" + std::to_string(found) +
             " by scanning the address space.");
     }
     return found;
@@ -320,7 +320,7 @@ bool find_runtime_signatures(std::uintptr_t image_base) {
         "41 57 41 56 56 57 55 53 48 83 EC 28 48 8D B1 10 07 00 00",
         L"script update");
     if (!tls || !count || !update) return false;
-    gta6master_log::write("Native runtime signatures matched uniquely.");
+    gta6trainer_log::write("Native runtime signatures matched uniquely.");
 
     std::memcpy(&g_runtime.tls_holder_offset, reinterpret_cast<const void*>(tls + 6),
         sizeof(g_runtime.tls_holder_offset));
@@ -346,7 +346,7 @@ bool find_runtime_signatures(std::uintptr_t image_base) {
         set_status(L"The game thread context did not pass validation.");
         return false;
     }
-    gta6master_log::write("Script thread state validated. Registered thread count: " +
+    gta6trainer_log::write("Script thread state validated. Registered thread count: " +
         std::to_string(thread_count) + ".");
     return true;
 }
@@ -377,7 +377,7 @@ bool initialize_hook() {
     }
     g_runtime.hook_installed = true;
     g_hook_active.store(true, std::memory_order_release);
-    gta6master_log::write("Script UpdateAll hook installed.");
+    gta6trainer_log::write("Script UpdateAll hook installed.");
     return true;
 }
 
@@ -424,14 +424,14 @@ bool initialize() {
         set_status(L"The supported Scarlett 1.0.2.1 image was not found.");
         return false;
     }
-    gta6master_log::write("Supported GTA VI image located at base 0x" +
+    gta6trainer_log::write("Supported GTA VI image located at base 0x" +
         std::to_string(image_base) + ".");
     if (!find_runtime_signatures(image_base)) return false;
 
     set_status(L"Resolving Native handlers from the PE exception directory.");
     const auto handlers = resolve_handlers(image_base, g_runtime.text_start, g_runtime.text_end);
     g_handler_count.store(handlers, std::memory_order_release);
-    gta6master_log::write("Resolved " + std::to_string(handlers) + " Native handlers.");
+    gta6trainer_log::write("Resolved " + std::to_string(handlers) + " Native handlers.");
     if (handlers < 1000) {
         set_status(L"Native handler resolution did not return enough handlers.");
         clear_handlers();
@@ -439,7 +439,7 @@ bool initialize() {
     }
 
     if (fault_guard::register_unwind_data(image_base))
-        gta6master_log::write("Registered the game image's unwind data (the runner had not).");
+        gta6trainer_log::write("Registered the game image's unwind data (the runner had not).");
     if (!initialize_hook()) {
         clear_handlers();
         g_handler_count.store(0, std::memory_order_release);
@@ -447,10 +447,10 @@ bool initialize() {
     }
     focus_lock::prepare(image_base, g_runtime.text_start, g_runtime.text_end);
     game_speed_hook::prepare(image_base, g_runtime.text_start, g_runtime.text_end);
-    gta6master_log::write(game_speed_hook::available() ? "Frame timer code verified; game speeds above 1x are available." :
+    gta6trainer_log::write(game_speed_hook::available() ? "Frame timer code verified; game speeds above 1x are available." :
         "Frame timer code did not match; game speeds above 1x are unavailable.");
     g_runtime.image_base = image_base;
-    gta6master_log::set_game_image(image_base, kGameImageSize);
+    gta6trainer_log::set_game_image(image_base, kGameImageSize);
     g_ready.store(true, std::memory_order_release);
     set_status(L"Native runtime ready. " + std::to_wstring(handlers) + L" handlers.");
     return true;
@@ -476,7 +476,7 @@ bool shutdown() {
         return false;
     }
     if (const auto raised = game_speed_hook::raised_substeps())
-        gta6master_log::write("Buoyancy solver got extra substeps " + std::to_string(raised) + " times at speeds above 1x.");
+        gta6trainer_log::write("Buoyancy solver got extra substeps " + std::to_string(raised) + " times at speeds above 1x.");
     script_hook::remove();
     if (g_runtime.hook_installed) {
         const auto disabled = MH_DisableHook(reinterpret_cast<void*>(g_runtime.update_all));
@@ -511,7 +511,7 @@ bool shutdown() {
         }
         g_runtime.hook_installed = false;
         MH_Uninitialize();
-        gta6master_log::write("Script UpdateAll hook removed.");
+        gta6trainer_log::write("Script UpdateAll hook removed.");
     }
     fault_guard::unregister_unwind_data();
     g_runtime = {};
@@ -569,7 +569,7 @@ void log_native_fault(std::uint64_t hash, std::uint32_t code) {
     char text[96];
     std::snprintf(text, sizeof(text), "Native 0x%016llX faulted (0x%08lX); call skipped.",
         static_cast<unsigned long long>(hash), static_cast<unsigned long>(code));
-    gta6master_log::write(text);
+    gta6trainer_log::write(text);
 }
 } // namespace
 
@@ -680,7 +680,7 @@ std::uintptr_t executing_script() noexcept {
         if (!read_pointer(reinterpret_cast<std::uintptr_t>(slots + slot), &block)) return 0;
         if (const auto script = script_in_block(reinterpret_cast<std::uintptr_t>(block))) {
             if (known.exchange(slot, std::memory_order_acq_rel) < 0)
-                gta6master_log::write("Scripts run with the game's TLS block in slot " + std::to_string(slot) + ".");
+                gta6trainer_log::write("Scripts run with the game's TLS block in slot " + std::to_string(slot) + ".");
             return script;
         }
     }
@@ -692,7 +692,7 @@ ScriptThreadScope::ScriptThreadScope() noexcept {
         !g_runtime.thread_hash_table) return;
     auto* slot = active_script_slot();
     if (!slot) {
-        gta6master_log::write("Script thread scope: the game TLS block is not available on this thread.");
+        gta6trainer_log::write("Script thread scope: the game TLS block is not available on this thread.");
         return;
     }
     std::uint32_t capacity{};
@@ -700,7 +700,7 @@ ScriptThreadScope::ScriptThreadScope() noexcept {
     if (!read_integer(reinterpret_cast<std::uintptr_t>(g_runtime.thread_hash_count), &capacity) ||
         !read_pointer(reinterpret_cast<std::uintptr_t>(g_runtime.thread_hash_table), &table) ||
         !capacity || capacity > 4096 || !table) {
-        gta6master_log::write("Script thread scope: the script thread table is empty or unreadable.");
+        gta6trainer_log::write("Script thread scope: the script thread table is empty or unreadable.");
         return;
     }
     // Prefer the lowest thread id: the earliest script started, which lives the longest.
@@ -722,13 +722,13 @@ ScriptThreadScope::ScriptThreadScope() noexcept {
         }
     }
     if (!chosen) {
-        gta6master_log::write("Script thread scope: no registered script thread passed validation." +
+        gta6trainer_log::write("Script thread scope: no registered script thread passed validation." +
             (rejected.empty() ? std::string(" The table has no entries.") : " Rejected:" + rejected));
         return;
     }
     std::uintptr_t previous{};
     if (!fault_guard::guarded([&] { previous = *slot; *slot = chosen; })) {
-        gta6master_log::write("Script thread scope: the active script slot could not be written.");
+        gta6trainer_log::write("Script thread scope: the active script slot could not be written.");
         return;
     }
     slot_ = slot;

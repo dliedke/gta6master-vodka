@@ -661,7 +661,7 @@ TRANSLATION(UpdateDownloading, "バージョン {} をダウンロードして�
 TRANSLATION(UpdateInstalling, "バージョン {} をインストールしています…")
 TRANSLATION(UpdateFailed, "更新をインストールできませんでした。何も変更されていません。")
 TRANSLATION(UpdateInstalled, "バージョン {} に更新しました。")
-TRANSLATION(UpdateRestartFailed, "バージョン {} をインストールしましたが、ローダーを再起動できませんでした。gta6master.exe をもう一度起動してください。")
+TRANSLATION(UpdateRestartFailed, "バージョン {} をインストールしましたが、ローダーを再起動できませんでした。gta6trainer.exe をもう一度起動してください。")
 TRANSLATION(GameSpeedEnabled, "ゲーム速度を変更")
 TRANSLATION(GameSpeedMultiplier, "ゲーム速度###game_speed_multiplier")
 TRANSLATION(GameSpeedNormal, "標準###game_speed_normal")

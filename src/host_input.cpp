@@ -70,7 +70,7 @@ bool install(HWND menu_window) {
     for (void** slot : find_slots(host, real)) {
         if (write_slot(slot, reinterpret_cast<void*>(&foreground_hook))) g_slots.push_back(slot);
     }
-    gta6master_log::write("Host foreground filter: " + std::to_string(g_slots.size()) + " import slot(s) patched.");
+    gta6trainer_log::write("Host foreground filter: " + std::to_string(g_slots.size()) + " import slot(s) patched.");
     return !g_slots.empty();
 }
 
@@ -81,7 +81,7 @@ bool uninstall() {
     g_slots.clear();
     g_menu.store(nullptr, std::memory_order_release);
     if (!restored) {
-        gta6master_log::write("Host foreground filter: an import slot could not be restored.");
+        gta6trainer_log::write("Host foreground filter: an import slot could not be restored.");
         return false;
     }
     // A host thread may have read the slot just before it was restored.

@@ -1,6 +1,6 @@
 # Repo watcher (unattended PR and issue handling)
 
-Two Windows scheduled tasks poll `dliedke/gta6master-vodka` every 10 minutes and hand new work to
+Two Windows scheduled tasks poll `dliedke/gta6trainer` every 10 minutes and hand new work to
 Claude Code (Opus, high effort) running unattended. Scripts live in `tools/repo-watcher/`; releases
 go through `tools/release.ps1`. This is a maintainer tool: it is not part of the release ZIP.
 
@@ -37,7 +37,7 @@ The agent's equivalent of a publish script, also usable by hand:
 - Publishing refuses to run unless the tree is clean, on `main`, and `HEAD` is `origin/main`, and
   the tag is new. It installs into a fresh `build\release` (the loader running from
   `build\install` locks its exe), checks the ZIP against the CI package list and that
-  `gta6master.exe` contains the tag, signs the ZIP (`tools/sign-package.ps1`, with a key that only
+  `gta6trainer.exe` contains the tag, signs the ZIP (`tools/sign-package.ps1`, with a key that only
   exists in your Windows profile), then runs `gh release create --target <full SHA>` with the ZIP
   and its `.sig`.
 - `-NotesFile` holds only the "What's new" bullets, each starting with a **bold** summary (the
@@ -55,7 +55,7 @@ The agent's equivalent of a publish script, also usable by hand:
   starts `claude -p --model opus --effort high --permission-mode bypassPermissions` when
   something is unhandled. The agent follows `prompt-pr.md` or `prompt-issue.md`.
 - **Visible while working.** The Claude run gets its own console window (`Run-Claude.ps1`),
-  titled "Claude repo watcher (gta6master-vodka) - issue #N - do not shut down". It streams
+  titled "Claude repo watcher (gta6trainer) - issue #N - do not shut down". It streams
   Claude's steps live and keeps the PC from sleeping. It ends with a green "safe to shut down" or
   a red failure banner and closes 5 minutes later (or on a key press).
 - **In-game tests.** Changes whose effect is in the game are tested in it: the agent installs
@@ -83,7 +83,7 @@ The agent's equivalent of a publish script, also usable by hand:
 - **PRs first.** The issue run waits while any ready PR is still unreviewed, and skips (without
   marking handled) every issue an open PR closes or mentions by number.
 - **Issues**: questions are answered (in the reporter's language plus English), unclear bugs get
-  a request for the release tag and the `%LOCALAPPDATA%\gta6master\logs` log, bugs already fixed
+  a request for the release tag and the `%LOCALAPPDATA%\gta6trainer\logs` log, bugs already fixed
   in a newer release are pointed to it, sensible features are implemented without waiting for
   approval, requests for other game builds, runners or online play are closed as not planned.
   Clear bugs and small features get the smallest fix on main with translations in every language,
@@ -102,8 +102,10 @@ The agent's equivalent of a publish script, also usable by hand:
   comment (marked `<!-- repo-watcher-claim -->`); the earliest live claim wins and the other PCs
   skip that item. The comment is deleted when the run ends. A claim older than 4 hours is ignored.
 - **Installed copy.** The installer copies the scripts to
-  `%USERPROFILE%\.claude\repo-watcher-gta6master-vodka` and the tasks run that copy, so a merged
+  `%USERPROFILE%\.claude\repo-watcher-gta6trainer` and the tasks run that copy, so a merged
   PR can't change what the agent runs. Re-run the installer after editing `tools/repo-watcher/`.
+  It also takes over an install from before the project was renamed (`repo-watcher-gta6master-vodka`):
+  the old tasks are removed, and the state, logs and email setup move to the new folder.
   `tools/release.ps1` runs from the repo, which is why PRs that touch it are deferred to you.
 - **Email.** Claude writes a `run-<kind>-<time>.results.json` with each item's outcome, release
   tag and details; every outcome is mailed with Claude's summary (`Notify.ps1`). A run with no
@@ -111,7 +113,7 @@ The agent's equivalent of a publish script, also usable by hand:
   DPAPI-encrypted in the install folder and sends a test email. Delete `email.json` to turn
   emails off.
 
-Check activity with `%USERPROFILE%\.claude\repo-watcher-gta6master-vodka\Show-RepoWatcher.ps1`
+Check activity with `%USERPROFILE%\.claude\repo-watcher-gta6trainer\Show-RepoWatcher.ps1`
 (task state, last/next run, then a live tail of `logs\watcher.log`) and the `run-<kind>-<time>.log`
 files (Claude's summary for each run).
 

@@ -1,4 +1,4 @@
-# GTAVI Master for vodka
+# GTA6 Trainer
 
 [English](../README.md) | [简体中文](README.zh-CN.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português (Brasil)](README.pt-BR.md) | [Nederlands](README.nl.md) | **日本語** | [العربية](README.ar.md)
 
@@ -27,10 +27,10 @@ Windows x64 向けの GTA VI シングルプレイヤー用トレーナーです
 ## クイックスタート
 
 1. `vodka.exe` または `tequila.exe` を起動し、ストーリーモードを読み込みます。
-2. `gta6master.exe` を実行します。`gta6master.dll` と `gta6master-cli.exe` は同じフォルダーに置いてください。
+2. `gta6trainer.exe` を実行します。`gta6trainer.dll` と `gta6trainer-cli.exe` は同じフォルダーに置いてください。
 3. トレーナーはゲームに自動で注入されます。ウィンドウを自分で選ぶ場合は、**オプション > vodka.exe または tequila.exe に自動で注入** をオフにし、ウィンドウを選んで **DLLを注入** をクリックします。
 4. ゲーム内で **Insert** または **Home** を押すとメニューが開きます。**Esc** を押すか **X** をクリックすると閉じます。
-5. ゲームを終了せずにトレーナーを外すには、**DLLをアンロード** をクリックするか、`gta6master.exe` を閉じます。ローダーを閉じると、注入したすべてのゲームからトレーナーがアンロードされます。
+5. ゲームを終了せずにトレーナーを外すには、**DLLをアンロード** をクリックするか、`gta6trainer.exe` を閉じます。ローダーを閉じると、注入したすべてのゲームからトレーナーがアンロードされます。
 
 注入先は `vodka-launcher.exe` や `tequila-launcher.exe` ではなく、`vodka.exe` または `tequila.exe` です。メニューを開いている間、ゲームはキーボードとマウスの入力を受け取りません。
 
@@ -62,7 +62,7 @@ Windows x64 向けの GTA VI シングルプレイヤー用トレーナーです
 
 - **対応言語の追加。** 英語、簡体字中国語、ドイツ語、フランス語、スペイン語、イタリア語、ブラジルポルトガル語、オランダ語、日本語、アラビア語。
 
-- **終了時にアンロード。** `gta6master.exe` を閉じると、注入したゲームからトレーナーがアンロードされます。
+- **終了時にアンロード。** `gta6trainer.exe` を閉じると、注入したゲームからトレーナーがアンロードされます。
 
 - **トレーナーのアイコン。** 赤い「T」バッジ付きの GTA VI アイコンを使っています。
 
@@ -87,19 +87,20 @@ Windows x64 向けの GTA VI シングルプレイヤー用トレーナーです
 
 ## Lua スクリプト
 
-`.lua` ファイルを `%LOCALAPPDATA%\gta6master\scripts` に置き、**スクリプト** タブで **スクリプトを再読み込み** をクリックします。スクリプトではタブの追加、トレーナーのオプション切り替え、ゲームの Native 呼び出し、メモリの読み取りができます。[Lua リファレンス](lua-scripting.md)（英語）と[サンプル](../examples/)を参照してください。
+`.lua` ファイルを `%LOCALAPPDATA%\gta6trainer\scripts` に置き、**スクリプト** タブで **スクリプトを再読み込み** をクリックします。スクリプトではタブの追加、トレーナーのオプション切り替え、ゲームの Native 呼び出し、メモリの読み取りができます。[Lua リファレンス](lua-scripting.md)（英語）と[サンプル](../examples/)を参照してください。
 
 ## コマンドライン
 
 ```powershell
-.\gta6master-cli.exe list
-.\gta6master-cli.exe attach <PID>
-.\gta6master-cli.exe detach <PID>
+.\gta6trainer-cli.exe list
+.\gta6trainer-cli.exe attach <PID>
+.\gta6trainer-cli.exe detach <PID>
 ```
 
 ## トラブルシューティング
 
-- ログは `%LOCALAPPDATA%\gta6master\logs\gta6master-<PID>.log` にあります。**ログ** タブに最新のメッセージが表示されます。
+- ログは `%LOCALAPPDATA%\gta6trainer\logs\gta6trainer-<PID>.log` にあります。**ログ** タブに最新のメッセージが表示されます。
+- このトレーナーの以前の名前は gta6master です。初回起動時に、gta6trainer が設定、お気に入り、スクリプト、保存した場所をコピーします。自動更新の後も、`gta6master.exe` へのショートカットはそのまま使えます。
 - オプションがグレーのままの場合、ゲームはまだ読み込み中です。少し待ってください。トレーナーは注入後、数分間再試行を続けます。
 - 多くの機能はゲーム内で十分にテストされていません。正しく動かないものがあれば報告してください。
 

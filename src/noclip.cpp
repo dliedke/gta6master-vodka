@@ -176,7 +176,7 @@ void find_footing(const Entity& entity, bool put_down) noexcept {
     char line[160];
     std::snprintf(line, sizeof(line), "Noclip: off below the ground at (%.1f, %.1f, %.1f); placed on it at z=%.1f.",
         at.x, at.y, at.z, z);
-    gta6master_log::write(line);
+    gta6trainer_log::write(line);
 }
 
 // Undo everything noclip did to one entity, except what the trainer's other options want kept.
@@ -315,7 +315,7 @@ void fly(float dt) noexcept {
             "Noclip: moving %s: wanted (%.1f, %.1f, %.1f), now at (%.1f, %.1f, %.1f), was (%.1f, %.1f, %.1f).",
             f.ped.IsValid() ? "in a vehicle" : "on foot", f.wanted.x, f.wanted.y, f.wanted.z,
             f.last.x, f.last.y, f.last.z, at.x, at.y, at.z);
-        gta6master_log::write(line);
+        gta6trainer_log::write(line);
     }
     const auto now = GetTickCount64();
     const bool keep_up = now >= f.next_keep_up || g_refresh_alpha.exchange(false, std::memory_order_acq_rel);
@@ -343,7 +343,7 @@ void step() noexcept {
     const auto ticks = GetTickCount64();
     if (g_landing.until && (unloading || ticks >= g_landing.until || !exists(g_landing.entity) ||
             (ticks >= g_landing.from && !invoke<bool>(kIsEntityInAir, g_landing.entity)))) {
-        gta6master_log::write("Noclip: landed after " +
+        gta6trainer_log::write("Noclip: landed after " +
             std::to_string(static_cast<double>(ticks + kFallStartsMs - g_landing.from) / 1000.0).substr(0, 4) +
             " s; damage is back to normal.");
         end_landing();
@@ -357,7 +357,7 @@ void step() noexcept {
     if (!exists(me)) return;
     if (invoke<bool>(kIsPedDeadOrDying, me, true)) {
         g_enabled.store(false, std::memory_order_release);
-        gta6master_log::write("Noclip: off, the character is down.");
+        gta6trainer_log::write("Noclip: off, the character is down.");
         stop(false);
         return;
     }
@@ -399,7 +399,7 @@ bool enabled() noexcept { return g_enabled.load(std::memory_order_acquire); }
 bool set_enabled(bool enabled) noexcept {
     if (enabled && (!available() || g_unloading.load(std::memory_order_acquire))) return false;
     if (g_enabled.exchange(enabled, std::memory_order_acq_rel) != enabled)
-        gta6master_log::write(enabled ? "Noclip enabled." : "Noclip disabled.");
+        gta6trainer_log::write(enabled ? "Noclip enabled." : "Noclip disabled.");
     return true;
 }
 
@@ -436,18 +436,18 @@ void tick() noexcept {
         g_next_install = now + 1000;
         if (!script_hook::install(reinterpret_cast<void*>(native_invoker::find_handler(kPlayerPedId)), &script_tick,
                 &native_invoker::executing_script)) {
-            gta6master_log::write("Noclip: the script hook could not be installed (unexpected code); switched off.");
+            gta6trainer_log::write("Noclip: the script hook could not be installed (unexpected code); switched off.");
             g_enabled.store(false, std::memory_order_release);
             game_features::report_status(i18n::Text::NoclipFailed);
         } else if (!g_logged_hook) {
             g_logged_hook = true;
-            gta6master_log::write("Noclip: script hook installed.");
+            gta6trainer_log::write("Noclip: script hook installed.");
         }
     }
     if (now - std::max(g_last_script_tick.load(std::memory_order_acquire), g_waiting_since) < kScriptSilentMs) return;
     if (!g_logged_silence) {  // normal while the game is paused or loading
         g_logged_silence = true;
-        gta6master_log::write("Noclip: waiting for a game script (" + std::to_string(script_hook::calls()) +
+        gta6trainer_log::write("Noclip: waiting for a game script (" + std::to_string(script_hook::calls()) +
             " calls of the hooked Native so far, " + std::to_string(script_hook::script_calls()) + " by a script).");
     }
     if (!g_enabled.load(std::memory_order_acquire)) {  // switched off, and no script comes to let go
@@ -467,7 +467,7 @@ void stop_and_wait() noexcept {
 
 void shutdown() noexcept {
     if (!g_active.load(std::memory_order_acquire) || !native_invoker::find_handler(kDoesEntityExist)) return;
-    gta6master_log::write("Noclip: no game script came by before unloading; letting go from the cleanup.");
+    gta6trainer_log::write("Noclip: no game script came by before unloading; letting go from the cleanup.");
     const std::lock_guard lock(g_lock);
     stop(true);
     end_landing();

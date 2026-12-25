@@ -1,4 +1,4 @@
-# Builds and publishes a gta6master-vodka release (see CLAUDE.md -> Release workflow).
+# Builds and publishes a gta6trainer release (see CLAUDE.md -> Release workflow).
 #
 #   .\tools\release.ps1 -Prepare                   # set updater::current_version to the next free date tag
 #   .\tools\release.ps1 -NotesFile whats-new.md    # build, test, package and publish that tag
@@ -14,7 +14,10 @@
 # those bold leads. The rest of the release notes (intro, Install, Changes from upstream) is taken
 # from the latest release, with its "## What's new" section replaced.
 #
-# Publishing signs the ZIP with tools\sign-package.ps1 and uploads the signature next to it. The key
+# Two ZIPs are published: gta6trainer-x64.zip, and gta6master-vodka-x64.zip for the auto-updater of
+# loaders up to 2026-12-24, which only take that name (see CLAUDE.md -> The old name).
+#
+# Publishing signs both with tools\sign-package.ps1 and uploads the signatures next to them. The key
 # exists only in the maintainer's Windows profile (see CLAUDE.md -> Signed releases).
 #
 # -InstallLocal is for the maintainer's own copy and for in-game tests: the loader often runs from
@@ -30,7 +33,7 @@ param(
     [switch]$DryRun,
     [switch]$SkipTests,
     [switch]$InstallLocal,
-    [string]$Repo = 'dliedke/gta6master-vodka'
+    [string]$Repo = 'dliedke/gta6trainer'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -41,7 +44,8 @@ $Root        = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $UpdaterHpp  = Join-Path $Root 'src\updater.hpp'
 $CiDir       = Join-Path $Root 'build\ci'
 $TestDir     = Join-Path $Root 'build\test'
-$ZipPath     = Join-Path $Root 'build\gta6master-vodka-x64.zip'
+$ZipPath     = Join-Path $Root 'build\gta6trainer-x64.zip'
+$OldZipPath  = Join-Path $Root 'build\gta6master-vodka-x64.zip'
 $SignScript  = Join-Path $PSScriptRoot 'sign-package.ps1'
 $Generator   = 'Visual Studio 18 2026'
 $VersionRx   = 'current_version\[\] = L"([^"]*)"'
@@ -50,7 +54,7 @@ $VersionRx   = 'current_version\[\] = L"([^"]*)"'
 # from code points so this file stays ASCII (Windows PowerShell reads BOM-less files as ANSI).
 $ReadmeZh = (-join [char[]](0x4F7F, 0x7528, 0x8BF4, 0x660E)) + '.txt'
 $PackageFiles = @(
-    'gta6master.exe', 'gta6master-cli.exe', 'gta6master.dll',
+    'gta6trainer.exe', 'gta6trainer-cli.exe', 'gta6trainer.dll',
     $ReadmeZh, 'README.md',
     'docs/README.zh-CN.md', 'docs/README.de.md', 'docs/README.fr.md', 'docs/README.es.md',
     'docs/README.it.md', 'docs/README.pt-BR.md', 'docs/README.nl.md', 'docs/README.ja.md',
@@ -59,6 +63,37 @@ $PackageFiles = @(
     'examples/quick_actions.lua', 'examples/native_invoke.lua', 'examples/position_probe.lua',
     'examples/trainer_options.lua'
 )
+
+# Loaders up to 2026-12-24 refuse a package without these names and restart gta6master.exe after the
+# update. They are copies: the loader hands over to gta6trainer.exe when it runs under the old name.
+$OldNames = [ordered]@{
+    'gta6master.exe' = 'gta6trainer.exe'; 'gta6master-cli.exe' = 'gta6trainer-cli.exe'; 'gta6master.dll' = 'gta6trainer.dll'
+}
+
+# Writes the files of $Prefix into a new ZIP and checks what is in it. $Copies adds files under a
+# second name.
+function New-Package([string]$Path, [string]$Prefix, $Copies = @{}) {
+    foreach ($old in $Path, "$Path.sig") { if (Test-Path $old) { Remove-Item $old -Force } }
+    $expected = @($PackageFiles) + @($Copies.Keys)
+    $zip = [IO.Compression.ZipFile]::Open($Path, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($file in $expected) {
+            $from = if ($Copies.Contains($file)) { $Copies[$file] } else { $file }
+            $source = Join-Path $Prefix ($from -replace '/', '\')
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $source, $file, [IO.Compression.CompressionLevel]::Optimal)
+        }
+    } finally {
+        $zip.Dispose()
+    }
+    $archive = [IO.Compression.ZipFile]::OpenRead($Path)
+    try {
+        $entries = @($archive.Entries | ForEach-Object { $_.FullName.Replace('\', '/') })
+        if (@(Compare-Object $expected $entries -CaseSensitive).Count -ne 0) { throw "The contents of $Path do not match the package file list" }
+    } finally {
+        $archive.Dispose()
+    }
+    Write-Host "Packaged $Path ($([math]::Round((Get-Item $Path).Length / 1MB, 2)) MB)" -ForegroundColor Green
+}
 
 function Write-Step([string]$text) { Write-Host "`n== $text" -ForegroundColor Cyan }
 
@@ -92,7 +127,7 @@ function Get-VcVars {
 # cmake and ctest are not on PATH: run them through vcvars from a temporary batch file, which
 # avoids cmd.exe quoting problems. Output streams to the console.
 function Invoke-VsCommand([string]$command) {
-    $bat = Join-Path $env:TEMP ("gta6master-release-{0}.cmd" -f [guid]::NewGuid().ToString('N'))
+    $bat = Join-Path $env:TEMP ("gta6trainer-release-{0}.cmd" -f [guid]::NewGuid().ToString('N'))
     $text = "@echo off`r`ncall `"$script:VcVars`" >nul 2>nul`r`n$command`r`nexit /b %ERRORLEVEL%`r`n"
     [IO.File]::WriteAllText($bat, $text, [Text.Encoding]::ASCII)
     try {
@@ -152,8 +187,10 @@ if ($Prepare) {
 if ($InstallLocal) {
     $script:VcVars = Get-VcVars
     $installDir = Join-Path $Root 'build\install'
-    $loaderPath = Join-Path $installDir 'gta6master.exe'
-    $cliPath    = Join-Path $installDir 'gta6master-cli.exe'
+    $loaderPath = Join-Path $installDir 'gta6trainer.exe'
+    # What runs there may still be a build from before the rename.
+    $loaderPaths = @($loaderPath, (Join-Path $installDir 'gta6master.exe'))
+    $cliPaths    = @((Join-Path $installDir 'gta6trainer-cli.exe'), (Join-Path $installDir 'gta6master-cli.exe'))
 
     Write-Step 'Building Release in build\ci'
     if (-not (Test-Path (Join-Path $CiDir 'CMakeCache.txt'))) {
@@ -162,8 +199,8 @@ if ($InstallLocal) {
     Invoke-VsCommand 'cmake --build build/ci --config Release --parallel'
 
     Write-Step 'Unloading the trainer that runs from build\install'
-    $loaders = @(Get-Process -Name gta6master -ErrorAction SilentlyContinue | Where-Object {
-        try { $_.Path -eq $loaderPath } catch { $false }
+    $loaders = @(Get-Process -Name gta6trainer, gta6master -ErrorAction SilentlyContinue | Where-Object {
+        try { $loaderPaths -contains $_.Path } catch { $false }
     })
     foreach ($p in $loaders) {
         # WM_CLOSE: the loader unloads the DLL from every game it injected, then exits.
@@ -171,7 +208,8 @@ if ($InstallLocal) {
         if (-not $p.WaitForExit(30000)) { Stop-Process -Id $p.Id -Force; Write-Host "Killed loader PID $($p.Id)." }
         else { Write-Host "Closed loader PID $($p.Id)." }
     }
-    if (Test-Path $cliPath) {
+    foreach ($cliPath in $cliPaths) {
+        if (-not (Test-Path $cliPath)) { continue }
         foreach ($runner in @(Get-Process -Name vodka, tequila, larp, victory -ErrorAction SilentlyContinue)) {
             # Fails harmlessly ("not loaded") when this copy of the DLL isn't injected there.
             $out = Invoke-Tool $cliPath @('detach', "$($runner.Id)") -AllowFail
@@ -221,6 +259,14 @@ if (-not $DryRun) {
 
     # Keep the intro, Install and Changes from upstream of the latest release; replace What's new.
     $previous = (Invoke-Tool gh @('release', 'view', '--repo', $Repo, '--json', 'body', '-q', '.body')).Replace("`r`n", "`n")
+    # Notes from before the rename: the package, the programs and the trainer's name at the start.
+    if ($previous -notmatch 'gta6trainer-x64\.zip') {
+        $previous = $previous.Replace('gta6master-vodka-x64.zip', 'gta6trainer-x64.zip')
+        $previous = $previous -replace '^gta6master trainer adapted for', 'Single-player trainer for'
+        $previous = $previous -replace '(?<![/\w-])gta6master(?=(-cli)?\.(exe|dll)|\s)', 'gta6trainer'
+        $previous = ([regex]'(?m)^## Changes from upstream').Replace($previous,
+            "``gta6master-vodka-x64.zip`` holds the same files for the automatic update from versions up to 2026-12-24. For a new install, use ``gta6trainer-x64.zip```.`n`n`$0", 1)
+    }
     $section = "## What's new`n$bullets`n`n"
     $rx = [regex]"(?ms)^## What's new\s*\n.*?(?=^## |\z)"
     if ($rx.IsMatch($previous)) {
@@ -249,7 +295,7 @@ if (-not $SkipTests) {
     Invoke-VsCommand 'ctest --test-dir build/test -C Release --output-on-failure'
 }
 
-# A fresh prefix: the loader is often running from build\install, which locks gta6master.exe and
+# A fresh prefix: the loader is often running from build\install, which locks gta6trainer.exe and
 # would make "cmake --install" fail halfway and leave a stale exe in the ZIP.
 Write-Step 'Installing and packaging'
 $prefix = Join-Path $Root 'build\release'
@@ -266,31 +312,15 @@ foreach ($file in $PackageFiles) {
 # The loader compares updater::current_version with the latest release; a stale exe would offer
 # the update forever. The literal is stored as UTF-16 in the exe.
 $latin1   = [Text.Encoding]::GetEncoding(28591)
-$exeText  = $latin1.GetString([IO.File]::ReadAllBytes((Join-Path $prefix 'gta6master.exe')))
+$exeText  = $latin1.GetString([IO.File]::ReadAllBytes((Join-Path $prefix 'gta6trainer.exe')))
 $needle   = $latin1.GetString([Text.Encoding]::Unicode.GetBytes($tag))
 if ($exeText.IndexOf($needle, [StringComparison]::Ordinal) -lt 0) {
-    throw "The packaged gta6master.exe does not contain the version $tag. Rebuild build\ci."
+    throw "The packaged gta6trainer.exe does not contain the version $tag. Rebuild build\ci."
 }
 
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-foreach ($old in $ZipPath, "$ZipPath.sig") { if (Test-Path $old) { Remove-Item $old -Force } }
-$zip = [IO.Compression.ZipFile]::Open($ZipPath, [IO.Compression.ZipArchiveMode]::Create)
-try {
-    foreach ($file in $PackageFiles) {
-        $source = Join-Path $prefix ($file -replace '/', '\')
-        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $source, $file, [IO.Compression.CompressionLevel]::Optimal)
-    }
-} finally {
-    $zip.Dispose()
-}
-$archive = [IO.Compression.ZipFile]::OpenRead($ZipPath)
-try {
-    $entries = @($archive.Entries | ForEach-Object { $_.FullName.Replace('\', '/') })
-    if (@(Compare-Object $PackageFiles $entries -CaseSensitive).Count -ne 0) { throw 'ZIP contents do not match the package file list' }
-} finally {
-    $archive.Dispose()
-}
-Write-Host "Packaged $ZipPath ($([math]::Round((Get-Item $ZipPath).Length / 1MB, 2)) MB)" -ForegroundColor Green
+New-Package $ZipPath $prefix
+New-Package $OldZipPath $prefix $OldNames
 
 if ($DryRun) {
     # Not signed: only what is published gets a signature. Publishing would stop without the key.
@@ -300,19 +330,20 @@ if ($DryRun) {
 }
 
 Write-Step "Signing and publishing $tag"
-& $SignScript -Tag $tag -Package $ZipPath
-$notesPath = Join-Path $env:TEMP ("gta6master-release-notes-{0}.md" -f [guid]::NewGuid().ToString('N'))
+foreach ($package in $ZipPath, $OldZipPath) { & $SignScript -Tag $tag -Package $package }
+$notesPath = Join-Path $env:TEMP ("gta6trainer-release-notes-{0}.md" -f [guid]::NewGuid().ToString('N'))
 [IO.File]::WriteAllText($notesPath, $notes, $Utf8)
 try {
-    Invoke-Tool gh @('release', 'create', $tag, $ZipPath, "$ZipPath.sig", '--repo', $Repo, '--target', $head,
-                     '--title', "GTAVI Master for vodka $tag", '--notes-file', $notesPath) | Out-Host
+    Invoke-Tool gh @('release', 'create', $tag, $ZipPath, "$ZipPath.sig", $OldZipPath, "$OldZipPath.sig",
+                     '--repo', $Repo, '--target', $head, '--title', "GTA6 Trainer $tag", '--notes-file', $notesPath) | Out-Host
 } finally {
     Remove-Item $notesPath -Force -ErrorAction SilentlyContinue
 }
 
 $view = Invoke-Tool gh @('release', 'view', $tag, '--repo', $Repo, '--json', 'tagName,isDraft,assets,url') | ConvertFrom-Json
-$asset = @($view.assets | Where-Object { @('gta6master-vodka-x64.zip', 'gta6master-vodka-x64.zip.sig') -contains $_.name })
-if ($view.isDraft -or $asset.Count -ne 2) { throw "Release $tag was created but looks wrong (draft or missing asset): $($view.url)" }
+$expectedAssets = @($ZipPath, $OldZipPath | ForEach-Object { $name = Split-Path -Leaf $_; $name; "$name.sig" })
+$asset = @($view.assets | Where-Object { $expectedAssets -contains $_.name })
+if ($view.isDraft -or $asset.Count -ne $expectedAssets.Count) { throw "Release $tag was created but looks wrong (draft or missing asset): $($view.url)" }
 $latest = (Invoke-Tool gh @('release', 'view', '--repo', $Repo, '--json', 'tagName', '-q', '.tagName')).Trim()
 if ($latest -ne $tag) { throw "Release $tag was published, but GitHub's latest release is $latest." }
 Write-Host "`nPublished $tag`: $($view.url)" -ForegroundColor Green

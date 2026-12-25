@@ -1,4 +1,4 @@
-"""Build assets/gta6master.ico: the source game icon with a small "trainer" badge.
+"""Build assets/gta6trainer.ico: the source game icon with a small "trainer" badge.
 
 Usage: python tools/make_trainer_icon.py <source.ico> [output.ico]
 Requires Pillow. Each frame keeps the source artwork; a red notification-style
@@ -54,7 +54,7 @@ def main() -> int:
         return 2
     source = Path(sys.argv[1])
     output = Path(sys.argv[2]) if len(sys.argv) > 2 else \
-        Path(__file__).resolve().parent.parent / "assets" / "gta6master.ico"
+        Path(__file__).resolve().parent.parent / "assets" / "gta6trainer.ico"
     frames = load_frames(source)
     images = []
     for size in SIZES:

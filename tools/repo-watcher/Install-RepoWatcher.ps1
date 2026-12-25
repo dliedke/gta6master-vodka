@@ -1,4 +1,4 @@
-# Installs (or removes) the gta6master-vodka PR and issue watchers as two Windows scheduled tasks.
+# Installs (or removes) the gta6trainer PR and issue watchers as two Windows scheduled tasks.
 # See docs/repo-watcher.md.
 #
 #   .\Install-RepoWatcher.ps1              # install / update, poll every 10 minutes
@@ -14,11 +14,11 @@
 # Run it in a normal PowerShell window: it reads the password from the keyboard.
 #
 # The scripts are copied out of the repo on purpose: the tasks run the copy in
-# %USERPROFILE%\.claude\repo-watcher-gta6master-vodka, so a merged PR can't change what the unattended agent runs.
+# %USERPROFILE%\.claude\repo-watcher-gta6trainer, so a merged PR can't change what the unattended agent runs.
 # Re-run this script after editing the files in tools/repo-watcher.
 
 param(
-    [string]$Repo    = 'dliedke/gta6master-vodka',
+    [string]$Repo    = 'dliedke/gta6trainer',
     [string]$RepoDir = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path,
     [int]$Minutes    = 10,
     [switch]$Uninstall,
@@ -30,8 +30,20 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$InstallDir = Join-Path $env:USERPROFILE '.claude\repo-watcher-gta6master-vodka'
-$Tasks = [ordered]@{ pr = 'gta6master-vodka PR Watcher'; issue = 'gta6master-vodka Issue Watcher' }
+$InstallDir = Join-Path $env:USERPROFILE '.claude\repo-watcher-gta6trainer'
+$Tasks = [ordered]@{ pr = 'gta6trainer PR Watcher'; issue = 'gta6trainer Issue Watcher' }
+
+# Installs from before the project was renamed. Their tasks go away, so that nothing runs twice, and
+# their folder is taken over: it knows which PRs and issues are handled, and the email setup.
+$OldInstallDir = Join-Path $env:USERPROFILE '.claude\repo-watcher-gta6master-vodka'
+$OldTasks = 'gta6master-vodka PR Watcher', 'gta6master-vodka Issue Watcher'
+foreach ($name in $OldTasks) {
+    $old = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+    if (-not $old) { continue }
+    if ($old.State -eq 'Running') { throw "The task '$name' is running. Run this again when it is done." }
+    Unregister-ScheduledTask -TaskName $name -Confirm:$false
+}
+if ((Test-Path $OldInstallDir) -and -not (Test-Path $InstallDir)) { Move-Item $OldInstallDir $InstallDir }
 
 if ($Uninstall) {
     foreach ($name in $Tasks.Values) {
@@ -53,7 +65,7 @@ if ($SetupEmail) {
             Export-Clixml (Join-Path $InstallDir 'email-credential.xml')
         @{ To = $SetupEmail; From = $SetupEmail } | ConvertTo-Json | Set-Content (Join-Path $InstallDir 'email.json') -Encoding utf8
     }
-    Send-WatcherMail (Get-WatcherMailConfig $InstallDir) '[gta6master-vodka] Repo watcher email test' `
+    Send-WatcherMail (Get-WatcherMailConfig $InstallDir) '[gta6trainer] Repo watcher email test' `
         'Email notifications are set up. You will get one email per watcher run with the outcome of each PR or issue (merged, fixed and released, answered, rejected, deferred, failed, ...).'
     Write-Host "Test email sent to $SetupEmail. To turn emails off, delete email.json in $InstallDir."
     return

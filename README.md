@@ -1,4 +1,4 @@
-# GTAVI Master for vodka
+# GTA6 Trainer
 
 **English** | [简体中文](docs/README.zh-CN.md) | [Deutsch](docs/README.de.md) | [Français](docs/README.fr.md) | [Español](docs/README.es.md) | [Italiano](docs/README.it.md) | [Português (Brasil)](docs/README.pt-BR.md) | [Nederlands](docs/README.nl.md) | [日本語](docs/README.ja.md) | [العربية](docs/README.ar.md)
 
@@ -27,10 +27,10 @@ A single-player GTA VI trainer for Windows x64 that runs with the [vodka](https:
 ## Quick start
 
 1. Start `vodka.exe` or `tequila.exe` and load Story Mode.
-2. Run `gta6master.exe`. Keep `gta6master.dll` and `gta6master-cli.exe` in the same folder.
+2. Run `gta6trainer.exe`. Keep `gta6trainer.dll` and `gta6trainer-cli.exe` in the same folder.
 3. The trainer injects itself into the game automatically. To pick a window yourself, turn off **Options > Auto-inject into vodka.exe or tequila.exe**, select the window, and click **Inject DLL**.
 4. In the game, press **Insert** or **Home** to open the menu. Press **Esc** or click **X** to close it.
-5. To remove the trainer without closing the game, click **Unload DLL** or just close `gta6master.exe`. Closing the loader unloads the trainer from every game it injected.
+5. To remove the trainer without closing the game, click **Unload DLL** or just close `gta6trainer.exe`. Closing the loader unloads the trainer from every game it injected.
 
 Inject into `vodka.exe` or `tequila.exe`, not into `vodka-launcher.exe` or `tequila-launcher.exe`. While the menu is open, the game stops reading your keyboard and mouse.
 
@@ -62,7 +62,7 @@ Inject into `vodka.exe` or `tequila.exe`, not into `vodka-launcher.exe` or `tequ
 
 - **More languages.** English, Simplified Chinese, German, French, Spanish, Italian, Brazilian Portuguese, Dutch, Japanese and Arabic.
 
-- **Unload on close.** Closing `gta6master.exe` unloads the trainer from the games it injected.
+- **Unload on close.** Closing `gta6trainer.exe` unloads the trainer from the games it injected.
 
 - **Trainer icon.** The programs use the GTA VI icon with a red "T" badge.
 
@@ -87,19 +87,20 @@ The interface is available in English, Simplified Chinese, German, French, Spani
 
 ## Lua scripts
 
-Put `.lua` files in `%LOCALAPPDATA%\gta6master\scripts` and click **Reload scripts** on the **Scripts** tab. Scripts can add tabs, switch trainer options, call game Natives and read memory. See the [Lua scripting reference](docs/lua-scripting.md) and the [examples](examples/).
+Put `.lua` files in `%LOCALAPPDATA%\gta6trainer\scripts` and click **Reload scripts** on the **Scripts** tab. Scripts can add tabs, switch trainer options, call game Natives and read memory. See the [Lua scripting reference](docs/lua-scripting.md) and the [examples](examples/).
 
 ## Command line
 
 ```powershell
-.\gta6master-cli.exe list
-.\gta6master-cli.exe attach <PID>
-.\gta6master-cli.exe detach <PID>
+.\gta6trainer-cli.exe list
+.\gta6trainer-cli.exe attach <PID>
+.\gta6trainer-cli.exe detach <PID>
 ```
 
 ## Troubleshooting
 
-- Logs are in `%LOCALAPPDATA%\gta6master\logs\gta6master-<PID>.log`. The **Logs** tab shows the latest messages.
+- Logs are in `%LOCALAPPDATA%\gta6trainer\logs\gta6trainer-<PID>.log`. The **Logs** tab shows the latest messages.
+- The trainer was called gta6master before. On its first start, gta6trainer copies your settings, favorites, scripts and saved locations. Shortcuts to `gta6master.exe` keep working after an automatic update.
 - If options stay greyed out, the game is still loading. Wait a moment. The trainer keeps retrying for a few minutes after injection.
 - Many features have not been fully tested in game. Please report anything that misbehaves.
 

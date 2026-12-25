@@ -15,7 +15,7 @@ namespace {
 
 class FileLock {
 public:
-    FileLock() : handle_(CreateMutexW(nullptr, FALSE, L"Local\\gta6master.saved-locations")) {
+    FileLock() : handle_(CreateMutexW(nullptr, FALSE, L"Local\\gta6trainer.saved-locations")) {
         if (handle_) {
             const auto result = WaitForSingleObject(handle_, 1000);
             locked_ = result == WAIT_OBJECT_0 || result == WAIT_ABANDONED;
@@ -38,7 +38,7 @@ std::filesystem::path file_path() {
     const auto length = GetEnvironmentVariableW(L"LOCALAPPDATA", directory.data(), size);
     if (!length || length >= size) return {};
     directory.resize(length);
-    return std::filesystem::path(directory) / L"gta6master" / L"locations.txt";
+    return std::filesystem::path(directory) / L"gta6trainer" / L"locations.txt";
 }
 
 bool valid(const Location& location) {

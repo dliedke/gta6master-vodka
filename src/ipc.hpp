@@ -13,10 +13,10 @@ struct Handle {
 };
 
 inline std::wstring ipc_name(DWORD pid, const wchar_t* suffix) {
-    return L"Local\\gta6master.v1." + std::to_wstring(pid) + suffix;
+    return L"Local\\gta6trainer.v1." + std::to_wstring(pid) + suffix;
 }
 
-inline constexpr wchar_t gta6master_window_class[] = L"gta6master.Menu";
+inline constexpr wchar_t gta6trainer_window_class[] = L"gta6trainer.Menu";
 
 enum class Startup : LONG {
     Starting,

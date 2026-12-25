@@ -174,7 +174,7 @@ bool submit_cash_batch() {
     if (!grant_cash(cash.inventory, amount, cash.transaction)) return false;
     cash.remaining -= amount;
     cash.submitted = GetTickCount64();
-    gta6master_log::write("Cash reward transaction " + std::to_string(cash.transaction) +
+    gta6trainer_log::write("Cash reward transaction " + std::to_string(cash.transaction) +
         " submitted; awaiting balance " + std::to_string(cash.expected));
     return true;
 }
@@ -246,18 +246,18 @@ bool bank_code_matches() noexcept {
         if (!read(base + code.rva, now) || std::memcmp(now, code.bytes, sizeof(now)) != 0) {
             char rva[16]{};
             std::snprintf(rva, sizeof(rva), "%08X", code.rva);
-            gta6master_log::write(std::string("BuckMe is off: the game code at RVA ") + rva + " is not the expected one");
+            gta6trainer_log::write(std::string("BuckMe is off: the game code at RVA ") + rva + " is not the expected one");
             bank_code_state.store(-1);
             return false;
         }
     }
     bank_code_state.store(1);
-    gta6master_log::write("BuckMe: game code matches");
+    gta6trainer_log::write("BuckMe: game code matches");
     return true;
 }
 void bank_fault(const char* where) {
     if (!bank_faulted.exchange(true))
-        gta6master_log::write(std::string("BuckMe: ") + where + " faulted; BuckMe is off until the trainer is reloaded");
+        gta6trainer_log::write(std::string("BuckMe: ") + where + " faulted; BuckMe is off until the trainer is reloaded");
     bank_cached.store(-1);
 }
 bool read_bank_balance(std::int64_t& result) noexcept {
@@ -345,7 +345,7 @@ Deposit pay_into_bank(const Purse& purse, std::int64_t amount, std::int64_t& fit
     return result;
 }
 void finish_bank(Text result, std::int64_t balance) {
-    gta6master_log::write("BuckMe " + std::to_string(bank.before) + " -> " + std::to_string(balance) +
+    gta6trainer_log::write("BuckMe " + std::to_string(bank.before) + " -> " + std::to_string(balance) +
         " (requested " + std::to_string(bank.requested) + ")");
     bank_active.store(false);
     bank = {};
@@ -360,7 +360,7 @@ Text deposit(std::int64_t before, std::int64_t amount) {
     std::int64_t fits{};
     const auto result = pay_into_bank(purse, pay, fits);
     constexpr const char* names[]{"taken", "inventory not ready", "refused", "account full", "fault"};
-    gta6master_log::write("BuckMe " + std::to_string(before) + ": paying in " + std::to_string(pay) +
+    gta6trainer_log::write("BuckMe " + std::to_string(before) + ": paying in " + std::to_string(pay) +
         ", the account takes " + std::to_string(fits) + ": " + names[static_cast<int>(result)]);
     switch (result) {
     case Deposit::Taken: break;
@@ -432,7 +432,7 @@ Text apply_profile(int character, int profile) {
     relock_profile(character);
     refresh_profile(character);
     const bool applied = read_profile(character) == profile;
-    gta6master_log::write(std::string("Criminal profile: ") + character_names[character] + " -> " +
+    gta6trainer_log::write(std::string("Criminal profile: ") + character_names[character] + " -> " +
         profile_names[profile] + ": reads " + profile_log(character) + (applied ? "" : " (not applied)"));
     return applied ? Text::CriminalProfileApplied : Text::CriminalProfileNotApplied;
 }
@@ -444,7 +444,7 @@ Text apply_score(int character, int score) {
     refresh_profile(character);
     const float actual = read_score(character);
     const bool applied = std::isfinite(actual) && std::abs(actual - static_cast<float>(score)) < 0.5f;
-    gta6master_log::write(std::string("Criminal score: ") + character_names[character] + " -> " +
+    gta6trainer_log::write(std::string("Criminal score: ") + character_names[character] + " -> " +
         std::to_string(score) + ": reads " + profile_log(character) + (applied ? "" : " (not applied)"));
     return applied ? Text::CriminalProfileApplied : Text::CriminalProfileNotApplied;
 }
@@ -456,7 +456,7 @@ void enforce_profile_lock(int character) {
     if (!lock.captured) {
         relock_profile(character);
         if (lock.captured) {
-            gta6master_log::write(std::string("Criminal profile locked: ") + character_names[character] + ", " +
+            gta6trainer_log::write(std::string("Criminal profile locked: ") + character_names[character] + ", " +
                 profile_log(character));
             game_features::report_status(Text::CriminalProfileLocked);
         }
@@ -464,7 +464,7 @@ void enforce_profile_lock(int character) {
     }
     const int condition = read_condition(character);
     if (condition != lock.condition) {
-        gta6master_log::write(std::string("Criminal profile lock: ") + character_names[character] + "'s condition went " +
+        gta6trainer_log::write(std::string("Criminal profile lock: ") + character_names[character] + "'s condition went " +
             std::to_string(condition) + ", back to " + std::to_string(lock.condition));
         invoke<void>(condition_set, characters[character], lock.condition);
     }
@@ -473,7 +473,7 @@ void enforce_profile_lock(int character) {
         char line[128];
         std::snprintf(line, sizeof(line), "Criminal profile lock: %s's score went %.1f, back to %.1f",
             character_names[character], score, lock.score);
-        gta6master_log::write(line);
+        gta6trainer_log::write(line);
         invoke<void>(score_set, characters[character], lock.score);
     }
 }
@@ -531,7 +531,7 @@ bool set_relationship_lock(bool enabled) {
     if (enabled && !relationship_available()) return false;
     if (enabled) relation_recapture.store(true);
     relation_lock.store(enabled);
-    if (!enabled) gta6master_log::write("Relationship lock off");
+    if (!enabled) gta6trainer_log::write("Relationship lock off");
     return true;
 }
 bool criminal_record_available() noexcept {
@@ -571,7 +571,7 @@ bool set_criminal_lock(int character, bool enabled) {
     if (character < 0 || character > 1 || (enabled && !criminal_record_available())) return false;
     if (enabled) profile_locks[character].recapture.store(true);
     profile_locks[character].on.store(enabled);
-    if (!enabled) gta6master_log::write(std::string("Criminal profile lock off: ") + character_names[character]);
+    if (!enabled) gta6trainer_log::write(std::string("Criminal profile lock off: ") + character_names[character]);
     return true;
 }
 bool cash_transactions_available() noexcept {
@@ -608,7 +608,7 @@ void tick() {
         char line[96];
         std::snprintf(line, sizeof(line), "Relationship: %d -> reads %.1f, grade %d%s", points, actual,
             relation_grade_of(points), applied ? "" : " (not applied)");
-        gta6master_log::write(line);
+        gta6trainer_log::write(line);
         if (!relation_quiet) game_features::report_status(applied ? Text::RelationshipApplied : Text::ProgressFailed);
     }
     const bool profiles = criminal_record_available();
@@ -630,13 +630,13 @@ void tick() {
         if (relation_locked < 0) {
             if (std::isfinite(value) && value >= 0.0f && value <= 100.0f) {
                 relation_locked = static_cast<int>(std::lround(value));
-                gta6master_log::write("Relationship locked at " + std::to_string(relation_locked));
+                gta6trainer_log::write("Relationship locked at " + std::to_string(relation_locked));
                 game_features::report_status(Text::RelationshipLocked);
             }
         } else if (std::isfinite(value) && std::abs(value - relation_locked) >= 0.5f) {
             char line[96];
             std::snprintf(line, sizeof(line), "Relationship lock: moved to %.1f, back to %d", value, relation_locked);
-            gta6master_log::write(line);
+            gta6trainer_log::write(line);
             start_relationship(relation_locked, true);
         }
     }
@@ -668,6 +668,6 @@ void shutdown() {
     relation_lock.store(false);
     for (auto& lock : profile_locks) lock.on.store(false);
     if (cash_active.load()) finish_cash(Text::CashTransactionInterrupted);
-    if (bank_active.exchange(false)) gta6master_log::write("BuckMe: unloaded before the deposit was confirmed");
+    if (bank_active.exchange(false)) gta6trainer_log::write("BuckMe: unloaded before the deposit was confirmed");
 }
 } // namespace player_progress

@@ -132,7 +132,7 @@ bool finite(const Point& p) { return std::isfinite(p.x) && std::isfinite(p.y) &&
 void stop(const char* reason) {
     g_stopped = true;
     snow_render::set_tracks({});
-    gta6master_log::write(std::string("Snow tracks stopped: ") + reason);
+    gta6trainer_log::write(std::string("Snow tracks stopped: ") + reason);
 }
 // Runs one of the game's own functions. They are not expected to fault: the first time is the last.
 template <class Call>
@@ -237,7 +237,7 @@ void feet(const Near& ped, const Point& at, double now) {
         char line[200];
         std::snprintf(line, sizeof(line), "Snow tracks: feet found, ankle at %.2f, %.2f, %.2f, %.2f m to the toes.",
             ankle.x, ankle.y, ankle.z, length);
-        gta6master_log::write(line);
+        gta6trainer_log::write(line);
     };
     one(kLeftFoot, kLeftToe, ped.address * 8);
     one(kRightFoot, kRightToe, ped.address * 8 + 1);
@@ -287,7 +287,7 @@ bool find_wheels(const Near& vehicle, std::uintptr_t skeleton, const Point& at, 
         char line[200];
         std::snprintf(line, sizeof(line), "Snow tracks: %d wheels found, the first %.2f m from the middle of the vehicle.",
             found, distance(hub, at));
-        gta6master_log::write(line);
+        gta6trainer_log::write(line);
     }
     return true;
 }
@@ -329,7 +329,7 @@ void spent(double time) {
     std::snprintf(line, sizeof(line), "%.2f ms a frame, %.2f ms at most, over %u frames.", g_spent / g_timed * 1000.0,
         g_longest * 1000.0, g_timed);
     if (g_spent >= kMostSpent) stop((std::string("too slow, ") + line).c_str());
-    else if (!g_time_logged) gta6master_log::write(std::string("Snow tracks take ") + line);
+    else if (!g_time_logged) gta6trainer_log::write(std::string("Snow tracks take ") + line);
     g_time_logged = true;
     g_spent = g_longest = 0.0;
     g_timed = 0;

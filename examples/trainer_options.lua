@@ -1,8 +1,8 @@
 -- Switch built-in trainer options from Lua.
--- gta6master.trainer.set is asynchronous for options that run on the game script
+-- gta6trainer.trainer.set is asynchronous for options that run on the game script
 -- thread: trainer.enabled reports the new state once the game has applied it.
 
-local trainer = gta6master.trainer
+local trainer = gta6trainer.trainer
 local status = "Ready"
 
 local function set(name, value)
@@ -15,7 +15,7 @@ end
 local keep_on = { "infinite_stamina", "never_wanted", "auto_repair" }
 local keep_on_enabled = false
 
-gta6master.on_tick(1000, function()
+gta6trainer.on_tick(1000, function()
     if not keep_on_enabled then return end
     for _, name in ipairs(keep_on) do
         if trainer.available(name) and not trainer.enabled(name) then
@@ -25,7 +25,7 @@ gta6master.on_tick(1000, function()
     end
 end)
 
-gta6master.register_tab("Trainer options", function(ui)
+gta6trainer.register_tab("Trainer options", function(ui)
     local changed, value = ui.checkbox("Keep stamina, never wanted and auto repair on", keep_on_enabled)
     if changed then keep_on_enabled = value end
     ui.separator()

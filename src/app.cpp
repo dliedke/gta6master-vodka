@@ -1,6 +1,7 @@
 #include "ipc.hpp"
 #include "game_features.hpp"
 #include "i18n.hpp"
+#include "legacy_name.hpp"
 #include "logger.hpp"
 #include "lua_scripts.hpp"
 #include "native_invoker.hpp"
@@ -83,12 +84,12 @@ public:
                 if (!slot.connected && now < slot.next_probe) continue;
                 XINPUT_STATE state{};
                 if (get_state_(user, &state) != ERROR_SUCCESS) {
-                    if (slot.connected) gta6master_log::write("Controller " + std::to_string(user) + " disconnected.");
+                    if (slot.connected) gta6trainer_log::write("Controller " + std::to_string(user) + " disconnected.");
                     slot.connected = false;
                     slot.next_probe = now + 2000;
                     continue;
                 }
-                if (!slot.connected) gta6master_log::write("Controller " + std::to_string(user) + " connected.");
+                if (!slot.connected) gta6trainer_log::write("Controller " + std::to_string(user) + " connected.");
                 slot.connected = true;
                 merge(state.Gamepad);
             }
@@ -99,7 +100,7 @@ public:
         const bool game_connected = pad_filter::latest(game_pad);
         if (game_connected) merge(game_pad);
         if (game_connected != game_pad_connected_) {
-            gta6master_log::write(game_connected ? "Controller: the game's pad (GameInput) is available to the menu."
+            gta6trainer_log::write(game_connected ? "Controller: the game's pad (GameInput) is available to the menu."
                                                  : "Controller: the game stopped reading a pad.");
             game_pad_connected_ = game_connected;
         }
@@ -255,7 +256,7 @@ private:
             }
         }
         load_failed_ = true;
-        gta6master_log::write("XInput is not available; the controller shortcut is off.");
+        gta6trainer_log::write("XInput is not available; the controller shortcut is off.");
         return false;
     }
 
@@ -586,7 +587,7 @@ const ActionSpec& action_spec(Action action) {
     return action_specs[static_cast<std::size_t>(action)];
 }
 
-// Option hotkeys (Settings tab, HKCU\Software\gta6master\OptionHotkeys): a virtual key plus
+// Option hotkeys (Settings tab, HKCU\Software\gta6trainer\OptionHotkeys): a virtual key plus
 // Ctrl, Shift and Alt bits, for an on/off option (switched) or an action (run). A key with no
 // modifiers also fires while a modifier is held (Shift is sprint in the game) unless another
 // hotkey uses that key with exactly those modifiers.
@@ -742,7 +743,7 @@ bool favorite_star(bool favorite, const char* tooltip) {
     return clicked;
 }
 
-#if defined(GTA6MASTER_TESTING)
+#if defined(GTA6TRAINER_TESTING)
 std::atomic<bool> test_visibility_override{};
 #endif
 
@@ -752,7 +753,7 @@ RECT close_button_rect{};
 RECT search_box_rect{};
 
 LRESULT CALLBACK menu_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
-#if defined(GTA6MASTER_TESTING)
+#if defined(GTA6TRAINER_TESTING)
     // Let the desktop smoke test toggle visibility without stealing the user's focus.
     if (message == WM_APP + 1) {
         const bool visible = !test_visibility_override.load();
@@ -766,7 +767,7 @@ LRESULT CALLBACK menu_proc(HWND window, UINT message, WPARAM wparam, LPARAM lpar
         return 0;
     }
 #endif
-    if (message == WM_NCHITTEST && GetPropW(window, L"gta6master.speedometer.overlay"))
+    if (message == WM_NCHITTEST && GetPropW(window, L"gta6trainer.speedometer.overlay"))
         return HTTRANSPARENT;
     if (message == WM_NCHITTEST) {
         const LRESULT hit = DefWindowProcW(window, message, wparam, lparam);
@@ -803,7 +804,7 @@ public:
         if (context_) ImGui::DestroyContext(context_);
         if (device_context_) device_context_->ClearState();
         if (window_) DestroyWindow(window_);
-        if (class_registered_) UnregisterClassW(gta6master_window_class, instance_);
+        if (class_registered_) UnregisterClassW(gta6trainer_window_class, instance_);
     }
 
     HWND window() const { return window_; }
@@ -813,7 +814,7 @@ public:
         cls.lpfnWndProc = menu_proc;
         cls.hInstance = instance_;
         cls.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-        cls.lpszClassName = gta6master_window_class;
+        cls.lpszClassName = gta6trainer_window_class;
         class_registered_ = RegisterClassW(&cls) != 0;
         if (!class_registered_) return false;
 
@@ -825,7 +826,7 @@ public:
             static_cast<int>(GetSystemMetrics(SM_CYSCREEN) * 0.84f));
         load_preferences();
         // Layered for the menu opacity setting (whole-window alpha; works with the blt-model swap chain).
-        window_ = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_LAYERED, gta6master_window_class,
+        window_ = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_LAYERED, gta6trainer_window_class,
             i18n::wide(language_, Text::AppTitle),
             WS_POPUP, 0, 0, width_, height_, game, nullptr, instance_, nullptr);
         if (!window_) return false;
@@ -875,7 +876,7 @@ public:
                     font_config.MergeMode = !io.Fonts->Sources.empty();
                     const auto font_path = utf8(windows_directory + L"\\Fonts\\" + file);
                     if (io.Fonts->AddFontFromFileTTF(font_path.c_str(), 16.0f, &font_config)) {
-                        gta6master_log::write("Loaded menu font: " + utf8(file));
+                        gta6trainer_log::write("Loaded menu font: " + utf8(file));
                         return true;
                     }
                 }
@@ -888,7 +889,7 @@ public:
             arabic_font_available_ = load_first({L"segoeui.ttf", L"tahoma.ttf", L"arial.ttf"});
         }
         if (io.Fonts->Sources.empty()) {
-            gta6master_log::write("No system menu font was found. ImGui will use its default font and English labels.");
+            gta6trainer_log::write("No system menu font was found. ImGui will use its default font and English labels.");
         }
         refresh_language();
         ImGui::StyleColorsDark();
@@ -1014,7 +1015,7 @@ public:
                     if (FAILED(draw())) break;
                 }
             } else if (IsWindowVisible(window_)) {
-#if defined(GTA6MASTER_TESTING)
+#if defined(GTA6TRAINER_TESTING)
                 const bool test_override = test_visibility_override.load();
 #else
                 constexpr bool test_override = false;
@@ -1064,11 +1065,11 @@ public:
 
 private:
     // "Pause the game before showing the trainer" is set in the loader's Options menu
-    // (HKCU\Software\gta6master\AutoPauseGame). Read on every open so it applies at once.
+    // (HKCU\Software\gta6trainer\AutoPauseGame). Read on every open so it applies at once.
     static bool auto_pause_enabled() {
         DWORD value{};
         DWORD size = sizeof(value);
-        return RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"AutoPauseGame",
+        return RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"AutoPauseGame",
                    RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value != 0;
     }
 
@@ -1112,12 +1113,12 @@ private:
         paused_by_menu_ = false;
         if (!auto_pause_enabled() || GetForegroundWindow() != game) return false;
         if (!send_escape()) {
-            gta6master_log::write("Auto-pause: could not send Esc to the game.");
+            gta6trainer_log::write("Auto-pause: could not send Esc to the game.");
             return false;
         }
         wait_game_frames(6, 200, 800);
         paused_by_menu_ = true;
-        gta6master_log::write("Auto-pause: sent Esc to the game before showing the menu.");
+        gta6trainer_log::write("Auto-pause: sent Esc to the game before showing the menu.");
         return true;
     }
 
@@ -1128,11 +1129,11 @@ private:
         if (!IsWindow(game) || IsIconic(game)) return;
         Sleep(120); // Give the game a moment to take focus.
         if (GetForegroundWindow() != game) {
-            gta6master_log::write("Auto-pause: the game is not in front after closing the menu, so it was not resumed.");
+            gta6trainer_log::write("Auto-pause: the game is not in front after closing the menu, so it was not resumed.");
             return;
         }
-        if (send_escape()) gta6master_log::write("Auto-pause: sent Esc to resume the game after closing the menu.");
-        else gta6master_log::write("Auto-pause: could not send Esc to resume the game.");
+        if (send_escape()) gta6trainer_log::write("Auto-pause: sent Esc to resume the game after closing the menu.");
+        else gta6trainer_log::write("Auto-pause: could not send Esc to resume the game.");
     }
 
     // Falls back to English when the language's script has no loaded font. Latin languages also
@@ -1149,35 +1150,35 @@ private:
     void load_preferences() {
         DWORD value{};
         DWORD size = sizeof(value);
-        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"VehicleSpeedUnit",
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"VehicleSpeedUnit",
                 RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value <= 1)
             speed_unit_ = static_cast<int>(value);
         value = 0;
         size = sizeof(value);
-        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"VehicleSpeedometerOverlay",
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"VehicleSpeedometerOverlay",
                 RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS)
             overlay_enabled_ = value != 0;
         value = 0;
         size = sizeof(value);
-        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"ControllerShortcut",
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"ControllerShortcut",
                 RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS)
             controller_shortcut_ = value != 0;
         value = 0;
         size = sizeof(value);
-        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"MenuOpacity",
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"MenuOpacity",
                 RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS &&
                 value >= static_cast<DWORD>(kMinOpacity) && value <= 100)
             menu_opacity_ = static_cast<int>(value);
         value = 0;
         size = sizeof(value);
-        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"GameSpeed",
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"GameSpeed",
                 RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value >= 10 && value <= 200)
             world_features::set_time_scale_target(static_cast<float>(value) / 100.0f);
 
         const auto load_hotkey = [](const wchar_t* name, UINT fallback) {
             DWORD stored{};
             DWORD stored_size = sizeof(stored);
-            if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", name,
+            if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", name,
                     RRF_RT_REG_DWORD, nullptr, &stored, &stored_size) != ERROR_SUCCESS)
                 return fallback;
             const auto found = std::find(std::begin(menu_hotkey_options), std::end(menu_hotkey_options), stored);
@@ -1185,25 +1186,25 @@ private:
         };
         value = 0;
         size = sizeof(value);
-        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"SuperJumpHeight",
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"SuperJumpHeight",
                 RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value >= 2 && value <= 50)
             super_jump_height_ = static_cast<float>(value);
         super_jump::set_height(super_jump_height_);
         value = 0;
         size = sizeof(value);
-        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"NoclipSpeed",
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"NoclipSpeed",
                 RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value >= 1 && value <= 100)
             noclip_speed_ = static_cast<float>(value) / 10.0f;
         noclip::set_speed(noclip_speed_);
         value = 0;
         size = sizeof(value);
-        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"NoclipTransparency",
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"NoclipTransparency",
                 RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value <= 100)
             noclip_transparency_ = static_cast<int>(value);
         noclip::set_transparency(noclip_transparency_);
         const auto load_percent = [](const wchar_t* name, float& amount) {
             DWORD percent{}, bytes = sizeof(percent);
-            if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", name, RRF_RT_REG_DWORD, nullptr,
+            if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", name, RRF_RT_REG_DWORD, nullptr,
                     &percent, &bytes) == ERROR_SUCCESS && percent >= 10 && percent <= 100)
                 amount = static_cast<float>(percent);
         };
@@ -1211,7 +1212,7 @@ private:
         for (int character = 0; character < body_shape::character_count; ++character) {
             const auto load_shape = [](const wchar_t* name, int& percent) {
                 DWORD stored{}, bytes = sizeof(stored);
-                if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", name, RRF_RT_REG_DWORD, nullptr,
+                if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", name, RRF_RT_REG_DWORD, nullptr,
                         &stored, &bytes) == ERROR_SUCCESS && stored <= 200)
                     percent = static_cast<int>(stored) - 100;
             };
@@ -1226,19 +1227,19 @@ private:
         snow::set_ground(snow_ground_ / 100.0f);
         value = 0;
         size = sizeof(value);
-        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"ExplosiveAmmoType",
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"ExplosiveAmmoType",
                 RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value <= 80)
             explosive_ammo_type_ = static_cast<int>(value);
         game_features::set_explosive_ammo_type(explosive_ammo_type_);
         value = 0;
         size = sizeof(value);
-        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"ExplosiveAmmoSize",
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"ExplosiveAmmoSize",
                 RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value >= 1 && value <= 100)
             explosive_ammo_size_ = static_cast<float>(value) / 10.0f;
         game_features::set_explosive_ammo_size(explosive_ammo_size_);
         value = 0;
         size = sizeof(value);
-        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"RemoveTrackerSpawned",
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"RemoveTrackerSpawned",
                 RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS)
             spawn_remove_tracker_ = value != 0;
         trainer_features::set_remove_tracker_on_spawn(spawn_remove_tracker_);
@@ -1265,16 +1266,16 @@ private:
 
     void save_preference(const wchar_t* name, DWORD value) {
         HKEY key{};
-        if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\gta6master", 0, nullptr, 0,
+        if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\gta6trainer", 0, nullptr, 0,
                 KEY_SET_VALUE, nullptr, &key, nullptr) != ERROR_SUCCESS) {
-            gta6master_log::write("Could not save preference " + utf8(name) + ".");
+            gta6trainer_log::write("Could not save preference " + utf8(name) + ".");
             return;
         }
         const auto result = RegSetValueExW(key, name, 0, REG_DWORD,
             reinterpret_cast<const BYTE*>(&value), sizeof(value));
         RegCloseKey(key);
         if (result != ERROR_SUCCESS)
-            gta6master_log::write("Could not save preference " + utf8(name) + ".");
+            gta6trainer_log::write("Could not save preference " + utf8(name) + ".");
     }
 
     // Stored as a percentage (10-200) so the registry value is easy to read.
@@ -1291,23 +1292,23 @@ private:
     void load_favorites() {
         favorites_.clear();
         DWORD size{};
-        const auto status = RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"Favorites",
+        const auto status = RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"Favorites",
             RRF_RT_REG_SZ, nullptr, nullptr, &size);
         if (status == ERROR_FILE_NOT_FOUND) {
             for (const auto* id : default_favorites) {
                 const auto option = option_from_id(id);
                 if (!option) {
-                    gta6master_log::write(std::string("Default favorite ") + id + " is not a known option.");
+                    gta6trainer_log::write(std::string("Default favorite ") + id + " is not a known option.");
                 } else if (!is_favorite(*option)) {
                     favorites_.push_back(*option);
                 }
             }
             save_favorites();
-            gta6master_log::write("Favorites: new installation, added " + std::to_string(favorites_.size()) +
+            gta6trainer_log::write("Favorites: new installation, added " + std::to_string(favorites_.size()) +
                 " default favorite(s).");
         } else if (status == ERROR_SUCCESS && size > sizeof(wchar_t)) {
             std::wstring stored(size / sizeof(wchar_t), L'\0');
-            if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"Favorites",
+            if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"Favorites",
                     RRF_RT_REG_SZ, nullptr, stored.data(), &size) == ERROR_SUCCESS) {
                 stored.resize(wcsnlen(stored.c_str(), stored.size()));
                 const auto ids = utf8(stored);
@@ -1323,7 +1324,7 @@ private:
         }
         DWORD value{};
         size = sizeof(value);
-        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"FavoritesAutostart",
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"FavoritesAutostart",
                 RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS)
             favorites_autostart_ = value != 0;
         if (favorites_autostart_) {
@@ -1331,7 +1332,7 @@ private:
             for (const auto option : favorites_)
                 if (option != Option::Noclip) autostart_pending_.push_back({option});
             if (!autostart_pending_.empty())
-                gta6master_log::write("Favorites auto-start: " + std::to_string(autostart_pending_.size()) +
+                gta6trainer_log::write("Favorites auto-start: " + std::to_string(autostart_pending_.size()) +
                     " option(s) will be turned on when the game is ready.");
         }
     }
@@ -1343,20 +1344,20 @@ private:
             for (const char* c = option_spec(option).id; *c; ++c) ids += static_cast<wchar_t>(*c);
         }
         const auto bytes = static_cast<DWORD>((ids.size() + 1) * sizeof(wchar_t));
-        if (RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"Favorites", REG_SZ,
+        if (RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"Favorites", REG_SZ,
                 ids.c_str(), bytes) != ERROR_SUCCESS)
-            gta6master_log::write("Could not save preference Favorites.");
+            gta6trainer_log::write("Could not save preference Favorites.");
     }
 
     // REG_MULTI_SZ, most recent first.
     void load_recent_searches() {
         recent_searches_.clear();
         DWORD size{};
-        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"RecentSearches",
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"RecentSearches",
                 RRF_RT_REG_MULTI_SZ, nullptr, nullptr, &size) != ERROR_SUCCESS || size <= sizeof(wchar_t))
             return;
         std::wstring stored(size / sizeof(wchar_t), L'\0');
-        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"RecentSearches",
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"RecentSearches",
                 RRF_RT_REG_MULTI_SZ, nullptr, stored.data(), &size) != ERROR_SUCCESS)
             return;
         stored.resize(size / sizeof(wchar_t));
@@ -1376,9 +1377,9 @@ private:
         }
         data += L'\0';
         const auto bytes = static_cast<DWORD>(data.size() * sizeof(wchar_t));
-        if (RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"RecentSearches", REG_MULTI_SZ,
+        if (RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"RecentSearches", REG_MULTI_SZ,
                 data.c_str(), bytes) != ERROR_SUCCESS)
-            gta6master_log::write("Could not save preference RecentSearches.");
+            gta6trainer_log::write("Could not save preference RecentSearches.");
     }
 
     bool is_favorite(Option option) const {
@@ -1463,11 +1464,11 @@ private:
     void load_option_hotkeys() {
         option_hotkeys_.clear();
         DWORD size{};
-        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"OptionHotkeys", RRF_RT_REG_SZ,
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"OptionHotkeys", RRF_RT_REG_SZ,
                 nullptr, nullptr, &size) != ERROR_SUCCESS || size <= sizeof(wchar_t))
             return;
         std::wstring stored(size / sizeof(wchar_t), L'\0');
-        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"OptionHotkeys", RRF_RT_REG_SZ,
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"OptionHotkeys", RRF_RT_REG_SZ,
                 nullptr, stored.data(), &size) != ERROR_SUCCESS)
             return;
         stored.resize(wcsnlen(stored.c_str(), stored.size()));
@@ -1489,7 +1490,7 @@ private:
             option_hotkeys_.push_back({*target, key, modifiers});
         }
         if (!option_hotkeys_.empty())
-            gta6master_log::write("Option hotkeys: " + std::to_string(option_hotkeys_.size()) + " loaded.");
+            gta6trainer_log::write("Option hotkeys: " + std::to_string(option_hotkeys_.size()) + " loaded.");
     }
 
     void save_option_hotkeys() {
@@ -1503,9 +1504,9 @@ private:
             data += code;
         }
         const auto bytes = static_cast<DWORD>((data.size() + 1) * sizeof(wchar_t));
-        if (RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"OptionHotkeys", REG_SZ,
+        if (RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"OptionHotkeys", REG_SZ,
                 data.c_str(), bytes) != ERROR_SUCCESS)
-            gta6master_log::write("Could not save preference OptionHotkeys.");
+            gta6trainer_log::write("Could not save preference OptionHotkeys.");
     }
 
     // One hotkey per option or action, one per key: the new one replaces both.
@@ -1516,7 +1517,7 @@ private:
         option_hotkeys_.push_back({target, key, modifiers});
         option_hotkey_down_.clear();
         save_option_hotkeys();
-        gta6master_log::write("Option hotkey " + hotkey_name(key, modifiers) +
+        gta6trainer_log::write("Option hotkey " + hotkey_name(key, modifiers) +
             (std::holds_alternative<Action>(target) ? " now runs " : " now switches ") +
             hotkey_target_id(target) + ".");
     }
@@ -1526,7 +1527,7 @@ private:
             return;
         option_hotkey_down_.clear();
         save_option_hotkeys();
-        gta6master_log::write(std::string("Option hotkey removed from ") + hotkey_target_id(target) + ".");
+        gta6trainer_log::write(std::string("Option hotkey removed from ") + hotkey_target_id(target) + ".");
     }
 
     void begin_hotkey_capture(HotkeyTarget target) {
@@ -1621,14 +1622,14 @@ private:
             const auto label = visible_label(text(spec.label));
             if (!spec.available()) {
                 snprintf(message, sizeof(message), text(Text::OptionHotkeyUnavailable), label.c_str());
-                gta6master_log::write("Option hotkey " + key + ": " + spec.id + " is not available.");
+                gta6trainer_log::write("Option hotkey " + key + ": " + spec.id + " is not available.");
             } else if (spec.run()) {
                 ok = true;
                 snprintf(message, sizeof(message), "%s", label.c_str());
-                gta6master_log::write("Option hotkey " + key + " ran " + spec.id + ".");
+                gta6trainer_log::write("Option hotkey " + key + " ran " + spec.id + ".");
             } else {
                 snprintf(message, sizeof(message), text(Text::ActionHotkeyFailed), label.c_str());
-                gta6master_log::write("Option hotkey " + key + ": " + spec.id + " could not start.");
+                gta6trainer_log::write("Option hotkey " + key + ": " + spec.id + " could not start.");
             }
             show_toast(game, message, ok);
             return;
@@ -1637,16 +1638,16 @@ private:
         const auto label = visible_label(text(spec.label));
         if (!spec.available()) {
             snprintf(message, sizeof(message), text(Text::OptionHotkeyUnavailable), label.c_str());
-            gta6master_log::write("Option hotkey " + key + ": " + spec.id + " is not available.");
+            gta6trainer_log::write("Option hotkey " + key + ": " + spec.id + " is not available.");
         } else {
             const bool wanted = !spec.enabled();
             if (spec.set(wanted)) {
                 ok = true;
                 snprintf(message, sizeof(message), "%s: %s", label.c_str(), text(wanted ? Text::On : Text::Off));
-                gta6master_log::write("Option hotkey " + key + " switched " + spec.id + (wanted ? " on." : " off."));
+                gta6trainer_log::write("Option hotkey " + key + " switched " + spec.id + (wanted ? " on." : " off."));
             } else {
                 snprintf(message, sizeof(message), text(Text::OptionHotkeyFailed), label.c_str());
-                gta6master_log::write("Option hotkey " + key + ": " + spec.id + " could not be switched.");
+                gta6trainer_log::write("Option hotkey " + key + ": " + spec.id + " could not be switched.");
             }
         }
         show_toast(game, message, ok);
@@ -1665,7 +1666,7 @@ private:
     void hide_overlay() {
         overlay_active_ = false;
         overlay_layout_ = {};
-        RemovePropW(window_, L"gta6master.speedometer.overlay");
+        RemovePropW(window_, L"gta6trainer.speedometer.overlay");
         ShowWindow(window_, SW_HIDE);
     }
 
@@ -1689,7 +1690,7 @@ private:
         next_autostart_ = now + 250;
         if (now - autostart_ready_since_ > 180000) {
             for (const auto& entry : autostart_pending_)
-                gta6master_log::write(std::string("Favorites auto-start gave up on ") +
+                gta6trainer_log::write(std::string("Favorites auto-start gave up on ") +
                     option_spec(entry.option).id + ": the option did not become available.");
             autostart_pending_.clear();
             return;
@@ -1698,12 +1699,12 @@ private:
         for (auto entry = autostart_pending_.begin(); entry != autostart_pending_.end();) {
             const auto& spec = option_spec(entry->option);
             if (spec.enabled()) {
-                gta6master_log::write(std::string("Favorites auto-start turned on ") + spec.id + ".");
+                gta6trainer_log::write(std::string("Favorites auto-start turned on ") + spec.id + ".");
                 entry = autostart_pending_.erase(entry);
                 continue;
             }
             if (entry->attempts >= 5) {
-                gta6master_log::write(std::string("Favorites auto-start could not turn on ") + spec.id +
+                gta6trainer_log::write(std::string("Favorites auto-start could not turn on ") + spec.id +
                     " after 5 attempts.");
                 entry = autostart_pending_.erase(entry);
                 continue;
@@ -1731,7 +1732,7 @@ private:
         close_requested_ = false;
         const bool was_open = IsWindowVisible(window_) && !overlay_active_;
         overlay_active_ = false;
-        RemovePropW(window_, L"gta6master.speedometer.overlay");
+        RemovePropW(window_, L"gta6trainer.speedometer.overlay");
         set_window_interactive(true);
         set_gamepad_navigation(controller_shortcut_);
         if (!resize_window(width_, height_)) return;
@@ -1780,7 +1781,7 @@ private:
         if (was_open) resume_game_after_menu(game);
     }
 
-    // Menu and overlay opacity (Settings tab, HKCU\Software\gta6master\MenuOpacity, percent).
+    // Menu and overlay opacity (Settings tab, HKCU\Software\gta6trainer\MenuOpacity, percent).
     static constexpr int kMinOpacity = 40;
     void apply_opacity() {
         const int percent = std::clamp(menu_opacity_, kMinOpacity, 100);
@@ -1968,7 +1969,7 @@ private:
             (layout.noclip ? kNoclipBarHeight : 0.0f)) * dpi_scale_);
         if (!resize_window(overlay_width, overlay_height)) return;
         overlay_active_ = true;
-        SetPropW(window_, L"gta6master.speedometer.overlay", reinterpret_cast<HANDLE>(1));
+        SetPropW(window_, L"gta6trainer.speedometer.overlay", reinterpret_cast<HANDLE>(1));
         set_window_interactive(false);
         const int x = bounds.left + (bounds.right - bounds.left - overlay_width) / 2;
         const int y = bounds.bottom - overlay_height - static_cast<int>(36 * dpi_scale_);
@@ -2864,17 +2865,17 @@ private:
             if (favorite_paints_.erase(model)) favorite_paints_dirty_ = true;
         }
         save_model_list(L"VehicleFavorites", vehicle_favorites_);
-        gta6master_log::write(std::string(add ? "Vehicle favorite added: " : "Vehicle favorite removed: ") +
+        gta6trainer_log::write(std::string(add ? "Vehicle favorite added: " : "Vehicle favorite removed: ") +
             vehicle_name(model, vehicle_spawn::find_preset(model)));
     }
 
     static std::wstring load_string(const wchar_t* name) {
         DWORD size{};
-        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", name, RRF_RT_REG_SZ, nullptr, nullptr,
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", name, RRF_RT_REG_SZ, nullptr, nullptr,
                 &size) != ERROR_SUCCESS || size <= sizeof(wchar_t))
             return {};
         std::wstring stored(size / sizeof(wchar_t), L'\0');
-        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", name, RRF_RT_REG_SZ, nullptr,
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", name, RRF_RT_REG_SZ, nullptr,
                 stored.data(), &size) != ERROR_SUCCESS)
             return {};
         stored.resize(wcsnlen(stored.c_str(), stored.size()));
@@ -2883,9 +2884,9 @@ private:
 
     static void save_string(const wchar_t* name, const std::wstring& data) {
         const auto bytes = static_cast<DWORD>((data.size() + 1) * sizeof(wchar_t));
-        if (RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\gta6master", name, REG_SZ, data.c_str(), bytes) !=
+        if (RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", name, REG_SZ, data.c_str(), bytes) !=
                 ERROR_SUCCESS)
-            gta6master_log::write("Could not save preference " + utf8(name) + ".");
+            gta6trainer_log::write("Could not save preference " + utf8(name) + ".");
     }
 
     // REG_SZ of comma-separated hex model keys.
@@ -2955,7 +2956,7 @@ private:
             }
         }
         save_string(L"VehicleFavoriteColors", data);
-        gta6master_log::write("Favorite vehicle colours saved (" + std::to_string(favorite_paints_.size()) + ").");
+        gta6trainer_log::write("Favorite vehicle colours saved (" + std::to_string(favorite_paints_.size()) + ").");
     }
 
     void load_vehicle_lists() {
@@ -3000,7 +3001,7 @@ private:
         const auto load = [](const wchar_t* name) -> std::optional<DWORD> {
             DWORD value{};
             DWORD size = sizeof(value);
-            if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", name, RRF_RT_REG_DWORD, nullptr, &value,
+            if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", name, RRF_RT_REG_DWORD, nullptr, &value,
                     &size) != ERROR_SUCCESS)
                 return std::nullopt;
             return value;
@@ -3595,7 +3596,7 @@ private:
         ImGui::Spacing();
         ImGui::TextUnformatted(text(Text::QqGroup));
         ImGui::Text("Runner PID  %lu", GetCurrentProcessId());
-        const auto path = gta6master_log::file_path();
+        const auto path = gta6trainer_log::file_path();
         if (!path.empty()) {
             ImGui::Spacing();
             ImGui::TextUnformatted(text(Text::LogFile));
@@ -3606,7 +3607,7 @@ private:
 
     void draw_logs_tab() {
         const auto text = [this](Text key) { return i18n::utf8(language_, key); };
-        const auto lines = gta6master_log::recent();
+        const auto lines = gta6trainer_log::recent();
         ImGui::BeginChild("Log output", ImVec2(0, 0), ImGuiChildFlags_Borders);
         for (const auto& line : lines) {
             ImGui::TextWrapped("%s", line.c_str());
@@ -3907,7 +3908,7 @@ private:
         }
         if (search_index_.size() != search_index_logged_) {
             search_index_logged_ = search_index_.size();
-            gta6master_log::write("Menu search indexed " + std::to_string(search_index_.size()) + " controls.");
+            gta6trainer_log::write("Menu search indexed " + std::to_string(search_index_.size()) + " controls.");
         }
     }
 
@@ -3998,7 +3999,7 @@ private:
             save_recent_searches();
             search_cursor_ = -1;
             search_focus_request_ = true;
-            gta6master_log::write("Menu search: recent searches cleared.");
+            gta6trainer_log::write("Menu search: recent searches cleared.");
             return;
         }
         ImGui::Separator();
@@ -4060,7 +4061,7 @@ private:
                 }
                 if (toggled) {
                     remember_search();
-                    gta6master_log::write(std::string("Menu search: switched ") + spec.id +
+                    gta6trainer_log::write(std::string("Menu search: switched ") + spec.id +
                         (was_enabled ? " off." : " on."));
                 }
             } else {
@@ -4086,7 +4087,7 @@ private:
         select_tab_ = entry.tab;
         search_query_[0] = '\0';
         search_clear_request_ = true;
-        gta6master_log::write("Menu search: opened \"" + entry.label + "\".");
+        gta6trainer_log::write("Menu search: opened \"" + entry.label + "\".");
     }
 
     HRESULT draw() {
@@ -4108,7 +4109,7 @@ private:
             ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize);
             constexpr auto overlay_flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                 ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoInputs;
-            ImGui::Begin("gta6master-speedometer", nullptr, overlay_flags);
+            ImGui::Begin("gta6trainer-speedometer", nullptr, overlay_flags);
             if (overlay_layout_.toast) {
                 ImGui::TextColored(toast_ok_ ? ImVec4(0.43f, 0.85f, 0.87f, 1.0f) : ImVec4(0.95f, 0.55f, 0.30f, 1.0f),
                     "%s", toast_text_.c_str());
@@ -4141,7 +4142,7 @@ private:
         constexpr auto flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
             ImGuiWindowFlags_NoSavedSettings;
         if (search_index_dirty_) rebuild_search_index();
-        ImGui::Begin("gta6master", nullptr, flags);
+        ImGui::Begin("gta6trainer", nullptr, flags);
         if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_F)) search_focus_request_ = true;
         const auto& style = ImGui::GetStyle();
         ImGui::AlignTextToFramePadding();
@@ -4417,22 +4418,25 @@ private:
 };
 
 DWORD run_session(HINSTANCE instance) {
-    gta6master_log::initialize();
-    gta6master_log::write("gta6master session started in runner PID " +
+    // Usually the loader has done this; the CLI can inject without it.
+    const bool migrated = legacy_name::migrate_user_data();
+    gta6trainer_log::initialize();
+    if (migrated) gta6trainer_log::write("Copied the settings and scripts of gta6master, the trainer's old name.");
+    gta6trainer_log::write("gta6trainer session started in runner PID " +
         std::to_string(GetCurrentProcessId()) + ".");
     const auto pid = GetCurrentProcessId();
     Handle map(OpenFileMappingW(FILE_MAP_WRITE, FALSE, ipc_name(pid, L".state").c_str()));
     Handle ready(OpenEventW(EVENT_MODIFY_STATE, FALSE, ipc_name(pid, L".ready").c_str()));
     Handle stop(OpenEventW(SYNCHRONIZE, FALSE, ipc_name(pid, L".stop").c_str()));
     if (!map || !ready || !stop) {
-        gta6master_log::write("Startup failed: loader IPC objects could not be opened.");
-        gta6master_log::shutdown();
+        gta6trainer_log::write("Startup failed: loader IPC objects could not be opened.");
+        gta6trainer_log::shutdown();
         return 1;
     }
     SessionView session(map.value, FILE_MAP_WRITE);
     if (!session.data) {
-        gta6master_log::write("Startup failed: loader IPC memory could not be mapped.");
-        gta6master_log::shutdown();
+        gta6trainer_log::write("Startup failed: loader IPC memory could not be mapped.");
+        gta6trainer_log::shutdown();
         return 1;
     }
 
@@ -4444,30 +4448,30 @@ DWORD run_session(HINSTANCE instance) {
     DWORD owner{};
     GetWindowThreadProcessId(game, &owner);
     if (owner != pid) {
-        gta6master_log::write("Startup failed: game window owner does not match the runner PID.");
+        gta6trainer_log::write("Startup failed: game window owner does not match the runner PID.");
         report(Startup::InvalidWindow);
-        gta6master_log::shutdown();
+        gta6trainer_log::shutdown();
         return 1;
     }
     Menu menu(instance);
     if (!menu.initialize(game)) {
-        gta6master_log::write("Startup failed: menu renderer initialization failed.");
+        gta6trainer_log::write("Startup failed: menu renderer initialization failed.");
         report(Startup::GraphicsError);
-        gta6master_log::shutdown();
+        gta6trainer_log::shutdown();
         return 1;
     }
-    gta6master_log::write("gta6master menu initialized.");
-    gta6master_log::install_exception_reporter();
+    gta6trainer_log::write("gta6trainer menu initialized.");
+    gta6trainer_log::install_exception_reporter();
     lua_scripts::initialize();
     if (!host_input::install(menu.window()))
-        gta6master_log::write("Host foreground filter unavailable; the runner may keep reading input while the menu is focused.");
+        gta6trainer_log::write("Host foreground filter unavailable; the runner may keep reading input while the menu is focused.");
     report(Startup::Ready);
     // The loader can auto-inject before the game image is ready, so keep retrying for a while.
     std::atomic<bool> runtime_stop{};
     std::thread runtime_thread([&runtime_stop] {
         for (int attempt = 1; !native_invoker::initialize(); ++attempt) {
             if (attempt >= 60) {
-                gta6master_log::write("Native runtime initialization gave up after 60 attempts.");
+                gta6trainer_log::write("Native runtime initialization gave up after 60 attempts.");
                 return;
             }
             for (int slice = 0; slice < 30; ++slice) {
@@ -4482,15 +4486,15 @@ DWORD run_session(HINSTANCE instance) {
     const bool pad_filter_restored = pad_filter::uninstall();
     lua_scripts::shutdown();
     if (runtime_thread.joinable()) runtime_thread.join();
-    if (!game_features::shutdown()) gta6master_log::write("Timed out restoring temporary trainer settings before unload.");
-    gta6master_log::write("gta6master menu session is stopping.");
+    if (!game_features::shutdown()) gta6trainer_log::write("Timed out restoring temporary trainer settings before unload.");
+    gta6trainer_log::write("gta6trainer menu session is stopping.");
     const bool snow_removed = snow::shutdown();
-    if (!snow_removed) gta6master_log::write("The snow hooks could not be removed.");
+    if (!snow_removed) gta6trainer_log::write("The snow hooks could not be removed.");
     const bool stopped = snow_removed && native_invoker::shutdown() && host_input_restored && pad_filter_restored;
-    if (!stopped) gta6master_log::write("Hook shutdown failed; the DLL remains pinned.");
-    gta6master_log::set_game_image(0, 0);
-    gta6master_log::remove_exception_reporter();
-    gta6master_log::shutdown();
+    if (!stopped) gta6trainer_log::write("Hook shutdown failed; the DLL remains pinned.");
+    gta6trainer_log::set_game_image(0, 0);
+    gta6trainer_log::remove_exception_reporter();
+    gta6trainer_log::shutdown();
     return stopped ? 0 : 2;
 }
 

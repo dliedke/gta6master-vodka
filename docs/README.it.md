@@ -1,4 +1,4 @@
-# GTAVI Master per vodka
+# GTA6 Trainer
 
 [English](../README.md) | [简体中文](README.zh-CN.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Español](README.es.md) | **Italiano** | [Português (Brasil)](README.pt-BR.md) | [Nederlands](README.nl.md) | [日本語](README.ja.md) | [العربية](README.ar.md)
 
@@ -27,10 +27,10 @@ Un trainer per la modalità giocatore singolo di GTA VI su Windows x64, che funz
 ## Avvio rapido
 
 1. Avvia `vodka.exe` o `tequila.exe` e carica la modalità Storia.
-2. Esegui `gta6master.exe`. Tieni `gta6master.dll` e `gta6master-cli.exe` nella stessa cartella.
+2. Esegui `gta6trainer.exe`. Tieni `gta6trainer.dll` e `gta6trainer-cli.exe` nella stessa cartella.
 3. Il trainer si inietta automaticamente nel gioco. Per scegliere tu una finestra, disattiva **Opzioni > Inietta automaticamente in vodka.exe o tequila.exe**, seleziona la finestra e fai clic su **Inietta DLL**.
 4. Nel gioco, premi **Ins** (Insert) o **Home** per aprire il menu. Premi **Esc** o fai clic su **X** per chiuderlo.
-5. Per rimuovere il trainer senza chiudere il gioco, fai clic su **Scarica DLL** o chiudi semplicemente `gta6master.exe`. Chiudendo il loader, il trainer viene scaricato da tutti i giochi in cui era stato iniettato.
+5. Per rimuovere il trainer senza chiudere il gioco, fai clic su **Scarica DLL** o chiudi semplicemente `gta6trainer.exe`. Chiudendo il loader, il trainer viene scaricato da tutti i giochi in cui era stato iniettato.
 
 Inietta in `vodka.exe` o `tequila.exe`, non in `vodka-launcher.exe` o `tequila-launcher.exe`. Mentre il menu è aperto, il gioco non legge tastiera e mouse.
 
@@ -62,7 +62,7 @@ Inietta in `vodka.exe` o `tequila.exe`, non in `vodka-launcher.exe` o `tequila-l
 
 - **Più lingue.** Inglese, cinese semplificato, tedesco, francese, spagnolo, italiano, portoghese brasiliano, olandese, giapponese e arabo.
 
-- **Scaricamento alla chiusura.** Chiudere `gta6master.exe` scarica il trainer dai giochi in cui era stato iniettato.
+- **Scaricamento alla chiusura.** Chiudere `gta6trainer.exe` scarica il trainer dai giochi in cui era stato iniettato.
 
 - **Icona del trainer.** I programmi usano l'icona di GTA VI con un badge «T» rosso.
 
@@ -87,19 +87,20 @@ L'interfaccia è disponibile in inglese, cinese semplificato, tedesco, francese,
 
 ## Script Lua
 
-Metti i file `.lua` in `%LOCALAPPDATA%\gta6master\scripts` e fai clic su **Ricarica script** nella scheda **Script**. Gli script possono aggiungere schede, attivare opzioni del trainer, chiamare le Native del gioco e leggere la memoria. Vedi il [riferimento Lua](lua-scripting.md) (in inglese) e gli [esempi](../examples/).
+Metti i file `.lua` in `%LOCALAPPDATA%\gta6trainer\scripts` e fai clic su **Ricarica script** nella scheda **Script**. Gli script possono aggiungere schede, attivare opzioni del trainer, chiamare le Native del gioco e leggere la memoria. Vedi il [riferimento Lua](lua-scripting.md) (in inglese) e gli [esempi](../examples/).
 
 ## Riga di comando
 
 ```powershell
-.\gta6master-cli.exe list
-.\gta6master-cli.exe attach <PID>
-.\gta6master-cli.exe detach <PID>
+.\gta6trainer-cli.exe list
+.\gta6trainer-cli.exe attach <PID>
+.\gta6trainer-cli.exe detach <PID>
 ```
 
 ## Risoluzione dei problemi
 
-- I log si trovano in `%LOCALAPPDATA%\gta6master\logs\gta6master-<PID>.log`. La scheda **Log** mostra gli ultimi messaggi.
+- I log si trovano in `%LOCALAPPDATA%\gta6trainer\logs\gta6trainer-<PID>.log`. La scheda **Log** mostra gli ultimi messaggi.
+- Prima il trainer si chiamava gta6master. Al primo avvio, gta6trainer copia impostazioni, preferiti, script e posizioni salvate. I collegamenti a `gta6master.exe` continuano a funzionare dopo un aggiornamento automatico.
 - Se le opzioni restano in grigio, il gioco sta ancora caricando. Attendi un momento. Il trainer continua a riprovare per qualche minuto dopo l'iniezione.
 - Molte funzionalità non sono state testate a fondo nel gioco. Segnala qualsiasi cosa non funzioni bene.
 

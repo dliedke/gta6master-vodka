@@ -1,4 +1,4 @@
-local memory = gta6master.memory
+local memory = gta6trainer.memory
 local function success(ok, value)
     assert(ok, value)
     return value
@@ -40,6 +40,6 @@ success(memory.find_pattern("self", ".data",
         end))
         success(memory.write(address, "uint32", 0x44332211, function(write_ok, write_error)
             success(write_ok, write_error)
-            gta6master.log("Memory API smoke passed")
+            gta6trainer.log("Memory API smoke passed")
         end))
     end))

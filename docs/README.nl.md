@@ -1,4 +1,4 @@
-# GTAVI Master voor vodka
+# GTA6 Trainer
 
 [English](../README.md) | [简体中文](README.zh-CN.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português (Brasil)](README.pt-BR.md) | **Nederlands** | [日本語](README.ja.md) | [العربية](README.ar.md)
 
@@ -27,10 +27,10 @@ Een singleplayer-trainer voor GTA VI op Windows x64 die werkt met de runners [vo
 ## Snel aan de slag
 
 1. Start `vodka.exe` of `tequila.exe` en laad de verhaalmodus.
-2. Start `gta6master.exe`. Houd `gta6master.dll` en `gta6master-cli.exe` in dezelfde map.
+2. Start `gta6trainer.exe`. Houd `gta6trainer.dll` en `gta6trainer-cli.exe` in dezelfde map.
 3. De trainer injecteert zichzelf automatisch in het spel. Wil je zelf een venster kiezen, zet dan **Opties > Automatisch injecteren in vodka.exe of tequila.exe** uit, selecteer het venster en klik op **DLL injecteren**.
 4. Druk in het spel op **Insert** of **Home** om het menu te openen. Druk op **Esc** of klik op **X** om het te sluiten.
-5. Om de trainer te verwijderen zonder het spel te sluiten, klik je op **DLL ontladen** of sluit je gewoon `gta6master.exe`. Bij het sluiten ontlaadt de loader de trainer uit alle spellen waarin hij is geïnjecteerd.
+5. Om de trainer te verwijderen zonder het spel te sluiten, klik je op **DLL ontladen** of sluit je gewoon `gta6trainer.exe`. Bij het sluiten ontlaadt de loader de trainer uit alle spellen waarin hij is geïnjecteerd.
 
 Injecteer in `vodka.exe` of `tequila.exe`, niet in `vodka-launcher.exe` of `tequila-launcher.exe`. Zolang het menu open is, leest het spel je toetsenbord en muis niet.
 
@@ -62,7 +62,7 @@ Injecteer in `vodka.exe` of `tequila.exe`, niet in `vodka-launcher.exe` of `tequ
 
 - **Meer talen.** Engels, vereenvoudigd Chinees, Duits, Frans, Spaans, Italiaans, Braziliaans Portugees, Nederlands, Japans en Arabisch.
 
-- **Ontladen bij sluiten.** Als je `gta6master.exe` sluit, wordt de trainer ontladen uit de spellen waarin hij is geïnjecteerd.
+- **Ontladen bij sluiten.** Als je `gta6trainer.exe` sluit, wordt de trainer ontladen uit de spellen waarin hij is geïnjecteerd.
 
 - **Trainerpictogram.** De programma's gebruiken het GTA VI-pictogram met een rode „T”.
 
@@ -87,19 +87,20 @@ De interface is beschikbaar in het Engels, vereenvoudigd Chinees, Duits, Frans, 
 
 ## Lua-scripts
 
-Zet `.lua`-bestanden in `%LOCALAPPDATA%\gta6master\scripts` en klik op **Scripts opnieuw laden** op het tabblad **Scripts**. Scripts kunnen tabbladen toevoegen, traineropties schakelen, Natives van het spel aanroepen en geheugen lezen. Zie de [Lua-referentie](lua-scripting.md) (in het Engels) en de [voorbeelden](../examples/).
+Zet `.lua`-bestanden in `%LOCALAPPDATA%\gta6trainer\scripts` en klik op **Scripts opnieuw laden** op het tabblad **Scripts**. Scripts kunnen tabbladen toevoegen, traineropties schakelen, Natives van het spel aanroepen en geheugen lezen. Zie de [Lua-referentie](lua-scripting.md) (in het Engels) en de [voorbeelden](../examples/).
 
 ## Opdrachtregel
 
 ```powershell
-.\gta6master-cli.exe list
-.\gta6master-cli.exe attach <PID>
-.\gta6master-cli.exe detach <PID>
+.\gta6trainer-cli.exe list
+.\gta6trainer-cli.exe attach <PID>
+.\gta6trainer-cli.exe detach <PID>
 ```
 
 ## Problemen oplossen
 
-- De logs staan in `%LOCALAPPDATA%\gta6master\logs\gta6master-<PID>.log`. Het tabblad **Logboeken** toont de nieuwste berichten.
+- De logs staan in `%LOCALAPPDATA%\gta6trainer\logs\gta6trainer-<PID>.log`. Het tabblad **Logboeken** toont de nieuwste berichten.
+- De trainer heette eerder gta6master. Bij de eerste start neemt gta6trainer je instellingen, favorieten, scripts en opgeslagen locaties over. Snelkoppelingen naar `gta6master.exe` blijven werken na een automatische update.
 - Als opties grijs blijven, is het spel nog aan het laden. Wacht even. De trainer blijft na het injecteren nog een paar minuten opnieuw proberen.
 - Veel functies zijn nog niet volledig in het spel getest. Meld alles wat niet goed werkt.
 

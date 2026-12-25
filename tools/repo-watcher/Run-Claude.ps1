@@ -12,7 +12,7 @@ param(
     [switch]$ShutdownNotice   # the watcher shuts Windows down after this run if nothing else waits
 )
 
-$Host.UI.RawUI.WindowTitle = "Claude repo watcher (gta6master-vodka) - $Title - do not shut down"
+$Host.UI.RawUI.WindowTitle = "Claude repo watcher (gta6trainer) - $Title - do not shut down"
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 # The prompt is piped to claude: Windows PowerShell would encode it as ASCII and turn non-ASCII
 # text (issue titles are often Chinese) into '?'.

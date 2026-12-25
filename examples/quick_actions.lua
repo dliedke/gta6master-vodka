@@ -4,7 +4,7 @@ local menu_state = "closed"
 local native_status = "Ready"
 
 local function invoke(hash, signature, args, on_success)
-    local queued, request_or_error = gta6master.native.invoke(
+    local queued, request_or_error = gta6trainer.native.invoke(
         hash, signature, args, function(ok, result)
             if ok then
                 on_success(result)
@@ -29,19 +29,19 @@ local function player_action(hash, argument_type, argument)
         end)
 end
 
-gta6master.on_tick(1000, function()
+gta6trainer.on_tick(1000, function()
     timer_ticks = timer_ticks + 1
 end)
 
-gta6master.on_event("menu.open", function()
+gta6trainer.on_event("menu.open", function()
     menu_state = "open"
 end)
 
-gta6master.on_event("menu.close", function()
+gta6trainer.on_event("menu.close", function()
     menu_state = "closed"
 end)
 
-gta6master.register_tab("Quick actions", function(ui)
+gta6trainer.register_tab("Quick actions", function(ui)
     ui.text("Lua script menu")
     ui.text("Timer ticks: " .. timer_ticks)
     ui.text("Menu event: " .. menu_state)

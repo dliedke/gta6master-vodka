@@ -6,7 +6,7 @@
 #include <string_view>
 #include <vector>
 
-namespace gta6master_log {
+namespace gta6trainer_log {
 
 bool initialize();
 void shutdown();
@@ -23,4 +23,4 @@ void set_game_image(std::uintptr_t base, std::size_t size) noexcept;
 void install_exception_reporter() noexcept;
 void remove_exception_reporter() noexcept;
 
-} // namespace gta6master_log
+} // namespace gta6trainer_log

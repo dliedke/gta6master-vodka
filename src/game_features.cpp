@@ -375,7 +375,7 @@ float waypoint_approach_distance(float z) {
         const bool on_icon = waypoint_height_looks_like_icon(z);
         std::snprintf(details, sizeof(details),
             "Waypoint state unreadable; height %.2f %s like a map icon.", z, on_icon ? "looks" : "does not look");
-        gta6master_log::write(details);
+        gta6trainer_log::write(details);
         return on_icon ? kActivityApproachDistance : 0.0f;
     }
     if (!icon.hash) return 0.0f;
@@ -389,7 +389,7 @@ float waypoint_approach_distance(float z) {
         "mission category); %s.", icon.hash, icon.sprite, categories.blips, categories.first,
         categories.missions, mission ? "treating it as a mission and landing short so the game keeps it"
                                      : "not a mission, landing at the icon");
-    gta6master_log::write(details);
+    gta6trainer_log::write(details);
     return mission ? kActivityApproachDistance : 0.0f;
 }
 // Exact landing spots for places players often go to, where the street search lands inside the
@@ -603,7 +603,7 @@ bool remove_loose_explosive(native_invoker::Ped ped, const Explosive& explosive)
     const auto before = explosive_ammo(ped, explosive);
     native_invoker::invoke<void>(kSetPedAmmoByType, ped, explosive.ammo, std::int32_t{0}, kReasonUsed);
     const auto after = explosive_ammo(ped, explosive);
-    gta6master_log::write("Loose explosives: " + std::string(explosive.name) +
+    gta6trainer_log::write("Loose explosives: " + std::string(explosive.name) +
         " had ammo but no weapon, amount " + std::to_string(before) + " -> " + std::to_string(after) + ".");
     return after <= 0;
 }
@@ -719,7 +719,7 @@ void tick_weapon_acquisition() {
     } else {
         return;
     }
-    gta6master_log::write("Weapon inventory request finished. weapon=" + std::to_string(pending.weapon) +
+    gta6trainer_log::write("Weapon inventory request finished. weapon=" + std::to_string(pending.weapon) +
         ", ammo requested=" + std::to_string(pending.ammo_quantity) +
         ", already owned=" + (pending.already_owned ? "yes" : "no") +
         ", status=" + i18n::utf8(i18n::Language::English, result));
@@ -735,7 +735,7 @@ void tick_weapon_collection_scan() {
     if (now < scan.next) return;
     const auto ped = native_invoker::invoke<native_invoker::Ped>(kGetPlayerPed, std::int32_t{0});
     if (!ped.IsValid() || !(ped == scan.ped) || !native_invoker::invoke<bool>(kDoesEntityExist, ped)) {
-        gta6master_log::write("Weapon collection scan stopped because the player entity changed or became invalid.");
+        gta6trainer_log::write("Weapon collection scan stopped because the player entity changed or became invalid.");
         scan = {};
         g_weapon_collection_scan_pending.store(false, std::memory_order_release);
         return;
@@ -745,7 +745,7 @@ void tick_weapon_collection_scan() {
         std::int32_t count{};
         for (const auto weapon : kReferenceWeaponHashes)
             if (native_invoker::invoke<bool>(kHasPedGotWeapon, ped, weapon, std::int32_t{0}, false)) ++count;
-        gta6master_log::write("Weapon collection scan observed " +
+        gta6trainer_log::write("Weapon collection scan observed " +
             std::string(kWeaponCollections[scan.index].name) + " with " + std::to_string(count) + " listed weapons.");
         if (count > scan.best_count) {
             scan.best_count = count;
@@ -766,7 +766,7 @@ void tick_weapon_collection_scan() {
     if (scan.best >= 0) {
         native_invoker::invoke<void>(kGiveWeaponCollection, ped,
             kWeaponCollections[scan.best].hash, std::uint32_t{0x066532DD});
-        gta6master_log::write("Largest weapon collection applied: " +
+        gta6trainer_log::write("Largest weapon collection applied: " +
             std::string(kWeaponCollections[scan.best].name) + " with " + std::to_string(scan.best_count) +
             " listed weapons.");
     }
@@ -852,7 +852,7 @@ bool queue_player_action(const char* name, Text queued_status,
         const auto ped = native_invoker::invoke<native_invoker::Ped>(
             kGetPlayerPed, std::int32_t{0});
         if (!ped.IsValid()) {
-            gta6master_log::write(std::string(name) + " failed: GET_PLAYER_PED(0) returned an invalid GUID.");
+            gta6trainer_log::write(std::string(name) + " failed: GET_PLAYER_PED(0) returned an invalid GUID.");
             return Text::LocalPlayerNotReady;
         }
 
@@ -861,7 +861,7 @@ bool queue_player_action(const char* name, Text queued_status,
         sprintf_s(message, "%s finished on the game script thread for player 0, Ped GUID.high=0x%016llX GUID.low=0x%016llX",
             name, static_cast<unsigned long long>(ped.High),
             static_cast<unsigned long long>(ped.Low));
-        gta6master_log::write(message);
+        gta6trainer_log::write(message);
         return result;
     });
 }
@@ -955,7 +955,7 @@ void tick_shooting_modifiers() noexcept {
             hit->entity.IsValid() ? "hit something" : "hit the map", distance, hit->position.x,
             hit->position.y, hit->position.z, type, size, blast ? "" : "; too close, no blast");
         else sprintf_s(message, "Explosive ammo: the shot hit nothing within 1000 m.");
-        gta6master_log::write(message);
+        gta6trainer_log::write(message);
     }
     if (!hit) return;
     if (one_shot && hit->entity.IsValid() && !(hit->entity == ped) && !(hit->entity == self) &&
@@ -1046,7 +1046,7 @@ bool queue_action(Text queued_status, std::function<Text()> action) {
         try {
             const auto result = action();
             g_status.store(result, std::memory_order_release);
-            gta6master_log::write(i18n::utf8(i18n::Language::English, result));
+            gta6trainer_log::write(i18n::utf8(i18n::Language::English, result));
         } catch (...) {
             g_status.store(Text::ActionFailed, std::memory_order_release);
         }
@@ -1086,7 +1086,7 @@ void tick_auto_waypoint() {
                 "Auto waypoint: giving up on the marker at (%.2f, %.2f) after %u attempts (last: %s).",
                 attempt.target.x, attempt.target.y, attempt.attempts,
                 started ? i18n::utf8(i18n::Language::English, result) : "teleport did not start");
-            gta6master_log::write(details);
+            gta6trainer_log::write(details);
             g_auto_waypoint_last_target = attempt.target;
             g_auto_waypoint_attempt.reset();
         } else {
@@ -1096,7 +1096,7 @@ void tick_auto_waypoint() {
                 attempt.target.x, attempt.target.y,
                 started ? i18n::utf8(i18n::Language::English, result) : "teleport did not start",
                 attempt.attempts + 1, kAutoWaypointAttempts);
-            gta6master_log::write(details);
+            gta6trainer_log::write(details);
         }
     }
 
@@ -1139,7 +1139,7 @@ void tick_auto_waypoint() {
             g_auto_waypoint_last_target ? g_auto_waypoint_last_target->x : 0.0f,
             g_auto_waypoint_last_target ? g_auto_waypoint_last_target->y : 0.0f, distance,
             arrived ? "player is already there, not teleporting" : "teleporting");
-        gta6master_log::write(details);
+        gta6trainer_log::write(details);
     }
     if (arrived) {
         g_auto_waypoint_last_target = target;
@@ -1296,7 +1296,7 @@ void tick() {
             if (!(ped == g_invincibility_ped) || now - g_invincibility_last_apply >= 1000) {
                 const bool new_ped = !(ped == g_invincibility_ped);
                 if (apply_invincibility(ped) && new_ped)
-                    gta6master_log::write("Invincibility applied to the current player entity.");
+                    gta6trainer_log::write("Invincibility applied to the current player entity.");
             }
             // The invincibility flags do not cover every kind of damage, so health
             // is also refilled each frame while invincibility is on.
@@ -1555,7 +1555,7 @@ bool shutdown() {
         if (g_never_wanted_enabled.exchange(false, std::memory_order_acq_rel) &&
             native_invoker::find_handler(kSetMaxWantedLevel)) {
             native_invoker::invoke<void>(kSetMaxWantedLevel, std::int32_t{5});
-            gta6master_log::write("Never-wanted cleanup restored max wanted level to 5.");
+            gta6trainer_log::write("Never-wanted cleanup restored max wanted level to 5.");
         }
         noclip::shutdown();
         super_jump::shutdown();
@@ -1832,12 +1832,12 @@ bool toggle_vehicle_extra(int extra_id) {
         native_invoker::invoke<void>(kSetVehicleExtra, vehicle, extra_id, was_enabled);
         const bool is_enabled = native_invoker::invoke<bool>(kIsVehicleExtraTurnedOn, vehicle, extra_id);
         if (is_enabled == was_enabled) {
-            gta6master_log::write("Vehicle extra toggle was not confirmed. extra_id=" +
+            gta6trainer_log::write("Vehicle extra toggle was not confirmed. extra_id=" +
                 std::to_string(extra_id) + ", before=" + (was_enabled ? "on" : "off") +
                 ", after=" + (is_enabled ? "on" : "off"));
             return Text::VehicleExtraUnconfirmed;
         }
-        gta6master_log::write("Vehicle extra toggled and read back. extra_id=" +
+        gta6trainer_log::write("Vehicle extra toggled and read back. extra_id=" +
             std::to_string(extra_id) + ", enabled=" + (is_enabled ? "yes" : "no"));
         return is_enabled ? Text::VehicleExtraEnabled : Text::VehicleExtraDisabled;
     });
@@ -1937,7 +1937,7 @@ bool teleport_to_contact(ContactPlace place) {
             std::snprintf(details, sizeof(details),
                 "Contact teleport to %s; landing at its recorded spot (%.2f, %.2f, %.2f).",
                 icon.name, landing->x, landing->y, landing->z);
-            gta6master_log::write(details);
+            gta6trainer_log::write(details);
             const float lift = vehicle.IsValid() ? 0.5f : 0.0f;
             return trainer_features::begin_teleport(ped, entity,
                 {landing->x, landing->y, landing->z + lift}, landing->heading, false);
@@ -1945,7 +1945,7 @@ bool teleport_to_contact(ContactPlace place) {
         std::snprintf(details, sizeof(details),
             "Contact teleport to %s; landing on the street next to its map icon (%.2f, %.2f).",
             icon.name, icon.x, icon.y);
-        gta6master_log::write(details);
+        gta6trainer_log::write(details);
         return trainer_features::begin_teleport(ped, entity, {icon.x, icon.y, icon.z},
             native_invoker::invoke<float>(kGetEntityHeading, entity), true);
     });
@@ -2140,7 +2140,7 @@ bool explosive_ammo_enabled() noexcept {
 bool set_explosive_ammo_enabled(bool enabled) noexcept {
     if (enabled && !explosive_ammo_available()) return false;
     if (g_explosive_ammo_enabled.exchange(enabled, std::memory_order_acq_rel) != enabled)
-        gta6master_log::write(enabled ? "Explosive ammo enabled." : "Explosive ammo disabled.");
+        gta6trainer_log::write(enabled ? "Explosive ammo enabled." : "Explosive ammo disabled.");
     return true;
 }
 
@@ -2209,7 +2209,7 @@ bool restore_health() {
         const auto maximum = native_invoker::invoke<std::int32_t>(kGetEntityMaxHealth, ped, false);
         if (maximum <= 0) {
             update_health(std::nullopt);
-            gta6master_log::write("Restore health failed: the player's maximum health is unavailable.");
+            gta6trainer_log::write("Restore health failed: the player's maximum health is unavailable.");
             return Text::HealthFailed;
         }
         const auto before = native_invoker::invoke<std::int32_t>(kGetEntityHealth, ped);
@@ -2217,7 +2217,7 @@ bool restore_health() {
             native_invoker::Entity{}, false, std::int32_t{0});
         const auto after = native_invoker::invoke<std::int32_t>(kGetEntityHealth, ped);
         update_health(PlayerHealth{after, maximum});
-        gta6master_log::write("Restore health readback. before=" + std::to_string(before) +
+        gta6trainer_log::write("Restore health readback. before=" + std::to_string(before) +
             ", maximum=" + std::to_string(maximum) + ", after=" + std::to_string(after));
         return after >= maximum ? Text::HealthRestored : Text::HealthFailed;
     });
@@ -2376,7 +2376,7 @@ bool repair_nearby_vehicles(float radius) {
             native_invoker::invoke<void>(kSetVehicleFixed, vehicle);
             ++repaired;
         }
-        gta6master_log::write("Reference nearby-vehicle repair requested for " + std::to_string(repaired) +
+        gta6trainer_log::write("Reference nearby-vehicle repair requested for " + std::to_string(repaired) +
             " vehicles.");
         return Text::ActionSent;
     });
@@ -2399,7 +2399,7 @@ bool launch_nearby_vehicles(float radius) {
                 NativeVector3{0.0f, 0.0f, 25.0f, 0.0f});
             ++launched;
         }
-        gta6master_log::write("Reference nearby-vehicle launch requested for " + std::to_string(launched) +
+        gta6trainer_log::write("Reference nearby-vehicle launch requested for " + std::to_string(launched) +
             " vehicles.");
         return Text::ActionSent;
     });
@@ -2421,7 +2421,7 @@ bool explode_nearby_vehicles(float radius) {
             native_invoker::invoke<void>(kExplodeVehicle, vehicle, true, false, native_invoker::Entity{});
             ++exploded;
         }
-        gta6master_log::write("Reference nearby-vehicle explosion requested for " + std::to_string(exploded) +
+        gta6trainer_log::write("Reference nearby-vehicle explosion requested for " + std::to_string(exploded) +
             " vehicles.");
         return Text::ActionSent;
     });
@@ -2638,7 +2638,7 @@ bool launch_upward() {
     return queue_player_action("Launch upward", Text::LaunchUpwardQueued, [](native_invoker::Ped ped) {
         if (!native_invoker::invoke<bool>(kDoesEntityExist, ped)) return Text::LocalPlayerNotReady;
         native_invoker::invoke<void>(kSetEntityVelocity, ped, NativeVector3{0.0f, 0.0f, 18.0f, 0.0f});
-        gta6master_log::write("Upward launch requested for the current Ped with vertical velocity=18 m/s.");
+        gta6trainer_log::write("Upward launch requested for the current Ped with vertical velocity=18 m/s.");
         return Text::LaunchUpwardSent;
     });
 }
@@ -2654,7 +2654,7 @@ bool clean_player() {
         if (!native_invoker::invoke<bool>(kDoesEntityExist, ped)) return Text::LocalPlayerNotReady;
         native_invoker::invoke<void>(kClearPedBloodDamage, ped);
         native_invoker::invoke<void>(kClearPedWetness, ped);
-        gta6master_log::write("Requested removal of player blood damage and wetness.");
+        gta6trainer_log::write("Requested removal of player blood damage and wetness.");
         return Text::PlayerCleanSent;
     });
 }
@@ -2973,7 +2973,7 @@ bool repair_current_vehicle() {
         const auto vehicle = native_invoker::invoke<native_invoker::Entity>(
             kGetVehiclePedIsIn, ped, /*includeLast=*/false);
         if (!vehicle.IsValid()) {
-            gta6master_log::write("Repair vehicle skipped: the player has no current vehicle.");
+            gta6trainer_log::write("Repair vehicle skipped: the player has no current vehicle.");
             return Text::VehicleRequired;
         }
         native_invoker::invoke<void>(kSetVehicleFixed, vehicle);
@@ -2989,7 +2989,7 @@ bool repair_current_vehicle() {
             if (native_invoker::invoke<bool>(kIsVehicleTyreBurst, vehicle, tyre, false)) ++remaining;
             else ++repaired;
         }
-        gta6master_log::write("Vehicle repair submitted. burst tyres=" + std::to_string(burst) +
+        gta6trainer_log::write("Vehicle repair submitted. burst tyres=" + std::to_string(burst) +
             ", repaired=" + std::to_string(repaired) + ", still burst=" + std::to_string(remaining) +
             ", tyre repair result checked.");
         return remaining ? Text::VehicleRepairTyresUnconfirmed : Text::VehicleRepairSent;
@@ -3051,9 +3051,9 @@ bool equip_weapon(std::uint32_t weapon) {
             select_weapon(ped, previous_weapon);
             std::uint32_t restored_weapon{};
             if (!read_current_weapon(ped, restored_weapon) || restored_weapon != previous_weapon)
-                gta6master_log::write("Weapon equip failed and the previous weapon could not be restored.");
+                gta6trainer_log::write("Weapon equip failed and the previous weapon could not be restored.");
         }
-        gta6master_log::write("Weapon equip was not confirmed by current-weapon readback.");
+        gta6trainer_log::write("Weapon equip was not confirmed by current-weapon readback.");
         return Text::WeaponEquipUnconfirmed;
     });
 }
@@ -3071,7 +3071,7 @@ bool refill_current_weapon() {
     }
     return queue_player_action("Refill current weapon", Text::AmmoRefillQueued, [](native_invoker::Ped ped) {
         const bool refilled = native_invoker::invoke<bool>(kRefillAmmoInCurrentPedWeapon, ped);
-        gta6master_log::write(refilled ? "Weapon ammo refill returned success."
+        gta6trainer_log::write(refilled ? "Weapon ammo refill returned success."
                                      : "Weapon ammo refill returned false. Check the equipped weapon.");
         return refilled ? Text::AmmoRefilled : Text::AmmoRefillFailed;
     });
@@ -3224,7 +3224,7 @@ bool give_largest_weapon_collection() {
             return;
         }
         g_weapon_collection_scan = {ped, -1, -1, -1, GetTickCount64(), true};
-        gta6master_log::write("Started scanning reference weapon collections at five-second intervals.");
+        gta6trainer_log::write("Started scanning reference weapon collections at five-second intervals.");
         report_status(Text::WeaponCollectionScanning);
     })) {
         g_weapon_collection_scan_pending.store(false, std::memory_order_release);
@@ -3270,7 +3270,7 @@ bool set_all_weapons_ammo_enabled(bool enabled) {
         g_all_ammo_last_refill = 0;
         g_all_ammo_last_reserve = 0;
         if (enabled) tick();
-        gta6master_log::write(enabled ? "Infinite ammo for all weapons enabled." :
+        gta6trainer_log::write(enabled ? "Infinite ammo for all weapons enabled." :
             "Infinite ammo for all weapons disabled.");
         return Text::ModifiersApplied;
     });
@@ -3307,7 +3307,7 @@ bool invincibility_enabled() noexcept {
 bool toggle_invincibility() {
     if (!invincibility_handlers_available()) {
         g_status.store(Text::InvincibilityHandlersUnavailable, std::memory_order_release);
-        gta6master_log::write("Invincibility rejected: one or more Native handlers are unavailable.");
+        gta6trainer_log::write("Invincibility rejected: one or more Native handlers are unavailable.");
         return false;
     }
 
@@ -3330,7 +3330,7 @@ bool toggle_invincibility() {
                 g_status.store(Text::InvincibilityDisabled, std::memory_order_release);
                 return;
             }
-            gta6master_log::write("Invincibility failed: GET_PLAYER_PED(0) returned an invalid GUID.");
+            gta6trainer_log::write("Invincibility failed: GET_PLAYER_PED(0) returned an invalid GUID.");
             g_status.store(Text::InvincibilityPlayerNotReady, std::memory_order_release);
             g_invincibility_request_pending.store(false, std::memory_order_release);
             return;
@@ -3359,11 +3359,11 @@ bool toggle_invincibility() {
             static_cast<unsigned long long>(ped.High),
             static_cast<unsigned long long>(ped.Low),
             static_cast<unsigned long long>(kSetEntityInvincible));
-        gta6master_log::write(message);
+        gta6trainer_log::write(message);
     })) {
         g_invincibility_request_pending.store(false, std::memory_order_release);
         g_status.store(Text::InvincibilityQueueFailed, std::memory_order_release);
-        gta6master_log::write("Invincibility request rejected: the script-thread queue is unavailable.");
+        gta6trainer_log::write("Invincibility request rejected: the script-thread queue is unavailable.");
         return false;
     }
 
@@ -3399,7 +3399,7 @@ bool set_infinite_stamina(bool enabled) {
             g_infinite_stamina_enabled.store(enabled, std::memory_order_release);
             g_infinite_stamina_ped = {};
             g_infinite_stamina_last_apply = 0;
-            gta6master_log::write(enabled ?
+            gta6trainer_log::write(enabled ?
                 "Unlimited stamina enabled. Maximum stamina will be restored every 750 ms." :
                 "Unlimited stamina disabled. Periodic stamina refills stopped.");
             return enabled ? Text::InfiniteStaminaEnabled : Text::InfiniteStaminaDisabled;
@@ -3477,7 +3477,7 @@ bool set_wanted_level(int level) {
     return queue_player_action("Set wanted level", Text::WantedSetQueued,
         [clamped](native_invoker::Ped ped) {
             native_invoker::invoke<void>(kSetPlayerWantedLevel, ped, clamped);
-            gta6master_log::write("Player wanted level requested: " + std::to_string(clamped) + ".");
+            gta6trainer_log::write("Player wanted level requested: " + std::to_string(clamped) + ".");
             return Text::WantedSetSent;
         });
 }
@@ -3500,7 +3500,7 @@ bool get_unstuck() {
             return Text::GetUnstuckOnFootOnly;
 
         native_invoker::invoke<void>(kClearPedTasksImmediately, ped);
-        gta6master_log::write("Get unstuck clear-tasks request sent for the on-foot player. No completion readback is available.");
+        gta6trainer_log::write("Get unstuck clear-tasks request sent for the on-foot player. No completion readback is available.");
         return Text::GetUnstuckSent;
     });
 }
@@ -3513,7 +3513,7 @@ bool set_max_wanted_level(int level) {
     const int clamped = (std::clamp)(level, 0, 6);
     if (!native_invoker::queue([clamped] {
         native_invoker::invoke<void>(kSetMaxWantedLevel, static_cast<std::int32_t>(clamped));
-        gta6master_log::write("Maximum wanted level set to " + std::to_string(clamped) + ".");
+        gta6trainer_log::write("Maximum wanted level set to " + std::to_string(clamped) + ".");
         g_status.store(Text::MaxWantedUpdated, std::memory_order_release);
     })) {
         g_status.store(Text::ActionQueueUnavailable, std::memory_order_release);
@@ -3599,7 +3599,7 @@ bool teleport_to_waypoint() {
             std::snprintf(details, sizeof(details),
                 "Waypoint is at a known place (%s); landing at its recorded spot (%.2f, %.2f, %.2f).",
                 landing->name, landing->x, landing->y, landing->z);
-            gta6master_log::write(details);
+            gta6trainer_log::write(details);
             const float lift = vehicle.IsValid() ? 0.5f : 0.0f;
             return trainer_features::begin_teleport(ped, entity,
                 {landing->x, landing->y, landing->z + lift}, landing->heading, false);
@@ -3761,7 +3761,7 @@ i18n::Text status() noexcept {
 
 void report_status(Text value) {
     g_status.store(value, std::memory_order_release);
-    gta6master_log::write(i18n::utf8(i18n::Language::English, value));
+    gta6trainer_log::write(i18n::utf8(i18n::Language::English, value));
 }
 
 } // namespace game_features

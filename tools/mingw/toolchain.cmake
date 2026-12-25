@@ -1,4 +1,4 @@
-# Cross-compile gta6master on Linux with MinGW-w64. See tools/mingw-check.sh.
+# Cross-compile gta6trainer on Linux with MinGW-w64. See tools/mingw-check.sh.
 # GCC has no __try/__except; src/fault_guard.cpp provides the same SEH handling for GCC.
 set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_PROCESSOR x86_64)

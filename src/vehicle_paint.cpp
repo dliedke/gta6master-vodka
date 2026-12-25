@@ -135,7 +135,7 @@ bool collect_candidates() {
         shape_ok = true;
     });
     candidates.resize(completed && shape_ok ? found : 0);
-    gta6master_log::write("Paint catalog walk: " + std::to_string(total) + " catalog entries, " +
+    gta6trainer_log::write("Paint catalog walk: " + std::to_string(total) + " catalog entries, " +
         std::to_string(found) + " paint candidates" + (completed ? "" : " (faulted)") +
         (completed && !shape_ok ? " (unexpected layout)" : "") + ".");
     return !candidates.empty();
@@ -150,7 +150,7 @@ void start_catalog() {
     next_candidate = 0;
     if (!collect_candidates()) {
         state.store(CatalogState::Failed, std::memory_order_release);
-        gta6master_log::write("Paint catalog could not be read (try " + std::to_string(catalog_tries) + " of " +
+        gta6trainer_log::write("Paint catalog could not be read (try " + std::to_string(catalog_tries) + " of " +
             std::to_string(max_catalog_tries) + ").");
         return;
     }
@@ -175,7 +175,7 @@ void tick_catalog() {
     for (const auto& paint : paints)
         for (std::size_t i = 0; i < paint_slots.size(); ++i)
             if (paint.slot == paint_slots[i]) ++per_slot[i];
-    gta6master_log::write("Paint catalog: " + std::to_string(candidates.size()) + " candidates, " +
+    gta6trainer_log::write("Paint catalog: " + std::to_string(candidates.size()) + " candidates, " +
         std::to_string(paints.size()) + " paints (primary " + std::to_string(per_slot[0]) + ", secondary " +
         std::to_string(per_slot[1]) + ", third " + std::to_string(per_slot[2]) + ", secondary alt " +
         std::to_string(per_slot[3]) + ").");
@@ -243,7 +243,7 @@ void fit_job() {
         if (!secondary) secondary = nearest(slot_secondary_alt, job.secondary);
     }
     if (!primary && !secondary) {
-        gta6master_log::write("Paint: no paint in the catalog for the requested slots.");
+        gta6trainer_log::write("Paint: no paint in the catalog for the requested slots.");
         finish(Text::PaintNoMatch);
         return;
     }
@@ -258,7 +258,7 @@ void fit_job() {
         job.secondary_slot = secondary->slot;
     }
     if (!job.attempts)
-        gta6master_log::write("Paint: primary " + rgb_text(job.primary) + " -> " +
+        gta6trainer_log::write("Paint: primary " + rgb_text(job.primary) + " -> " +
             (primary ? hex(primary->item) + " (" + rgb_text(primary->color) + ")" : std::string("none")) +
             (job.paint_secondary ? ", secondary " + rgb_text(job.secondary) + " -> " +
                 (secondary ? hex(secondary->item) + " (" + rgb_text(secondary->color) + ")" : std::string("none")) :
@@ -278,7 +278,7 @@ bool taken(std::uint32_t slot, std::uint32_t item) {
 void tick_job() {
     if (!job.active) return;
     if (!vehicle_alive(job.vehicle)) {
-        gta6master_log::write("Paint: the vehicle disappeared before it was painted.");
+        gta6trainer_log::write("Paint: the vehicle disappeared before it was painted.");
         finish(Text::PaintVehicleGone);
         return;
     }
@@ -296,12 +296,12 @@ void tick_job() {
     }
     if (GetTickCount64() < job.check_at) return;
     if (taken(slot_primary, job.primary_item) && taken(job.secondary_slot, job.secondary_item)) {
-        gta6master_log::write("Paint confirmed after " + std::to_string(job.attempts) + " attempt(s).");
+        gta6trainer_log::write("Paint confirmed after " + std::to_string(job.attempts) + " attempt(s).");
         finish(Text::PaintApplied);
         return;
     }
     if (job.attempts >= max_fit_attempts) {
-        gta6master_log::write("Paint: the game did not take the paint (primary slot holds " +
+        gta6trainer_log::write("Paint: the game did not take the paint (primary slot holds " +
             hex(static_cast<std::uint32_t>(read_slot(job.vehicle, slot_primary))) +
             "). The vehicle may have no mod component.");
         finish(Text::PaintNotTaken);
@@ -369,7 +369,7 @@ bool restore_current() {
             if (current > 0) invoke<void>(remove_item, vehicle, static_cast<std::uint64_t>(current));
             if (original.items[i]) invoke<void>(fit_item, vehicle, std::uint64_t{original.items[i]}, std::uint64_t{0});
         }
-        gta6master_log::write("Paint: original paint restored.");
+        gta6trainer_log::write("Paint: original paint restored.");
         return Text::PaintRestored;
     });
 }

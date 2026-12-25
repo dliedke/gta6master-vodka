@@ -16,13 +16,18 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr wchar_t user_agent[] = L"gta6master-vodka-updater";
-constexpr wchar_t latest_release_url[] = L"https://api.github.com/repos/dliedke/gta6master-vodka/releases/latest";
+constexpr wchar_t user_agent[] = L"gta6trainer-updater";
+constexpr wchar_t latest_release_url[] = L"https://api.github.com/repos/dliedke/gta6trainer/releases/latest";
+// The mirror keeps the repository's old name, because loaders up to 2026-12-24 only take a package from
+// there (see CLAUDE.md -> The old name).
 constexpr wchar_t mirror_release_url[] =
     L"https://git.gtahub.st/api/v1/repos/dliedke/gta6master-vodka/releases/latest";
-// Only packages attached to this repository's releases, or to the mirror's, are accepted.
-constexpr std::wstring_view download_prefix = L"https://github.com/dliedke/gta6master-vodka/releases/download/";
-constexpr std::wstring_view mirror_prefix = L"https://git.gtahub.st/dliedke/gta6master-vodka/releases/download/";
+// Only packages attached to this repository's releases, or to the mirror's, are accepted. The mirror
+// may be renamed too one day: it then redirects the old name but lists its files under the new one.
+constexpr std::wstring_view download_prefix = L"https://github.com/dliedke/gta6trainer/releases/download/";
+constexpr std::wstring_view mirror_prefixes[]{
+    L"https://git.gtahub.st/dliedke/gta6master-vodka/releases/download/",
+    L"https://git.gtahub.st/dliedke/gta6trainer/releases/download/"};
 // Public half (X, Y) of the ECDSA P-256 key that signs the releases; tools/sign-package.ps1 has the
 // private one and reads this. A package that only the mirror vouches for must carry its signature.
 constexpr char release_public_key[] =
@@ -36,7 +41,18 @@ constexpr std::uint64_t max_package_bytes = 64u << 20;
 constexpr std::wstring_view backup_marker = L".gta6update-";
 constexpr std::wstring_view backup_extension = L".old";
 // Files every package must contain before anything is replaced.
-constexpr const wchar_t* required_files[]{L"gta6master.exe", L"gta6master-cli.exe", L"gta6master.dll"};
+constexpr const wchar_t* required_files[]{L"gta6trainer.exe", L"gta6trainer-cli.exe", L"gta6trainer.dll"};
+
+// What follows the prefix in a release download URL of `source`, or empty when it is none.
+std::wstring_view release_path(std::wstring_view url, Source source) {
+    if (source == Source::GitHub) {
+        if (url.starts_with(download_prefix)) return url.substr(download_prefix.size());
+        return {};
+    }
+    for (const auto prefix : mirror_prefixes)
+        if (url.starts_with(prefix)) return url.substr(prefix.size());
+    return {};
+}
 
 std::wstring widen(std::string_view text) {
     if (text.empty()) return {};
@@ -360,8 +376,9 @@ bool is_newer(std::wstring_view candidate, std::wstring_view installed) noexcept
 }
 
 std::wstring mirror_url(std::wstring_view github_url) {
-    if (!github_url.starts_with(download_prefix)) return {};
-    return std::wstring(mirror_prefix) + std::wstring(github_url.substr(download_prefix.size()));
+    const auto path = release_path(github_url, Source::GitHub);
+    if (path.empty()) return {};
+    return std::wstring(mirror_prefixes[0]) + std::wstring(path);
 }
 
 bool signature_valid(std::wstring_view tag, std::string_view sha256_hex, std::string_view signature) {
@@ -369,7 +386,7 @@ bool signature_valid(std::wstring_view tag, std::string_view sha256_hex, std::st
     while (!signature.empty() && (signature.back() == '\n' || signature.back() == '\r')) signature.remove_suffix(1);
     auto signed_bytes = read_hex64(signature);
     const auto point = read_hex64(release_public_key);
-    // The same text as in tools/sign-package.ps1.
+    // The same text as in tools/sign-package.ps1. It keeps the old name: installed loaders check it.
     std::string message = "gta6master-vodka release\n";
     for (const wchar_t c : tag) message += static_cast<char>(c);
     message += '\n';
@@ -419,8 +436,7 @@ std::optional<Release> parse_release(std::string_view json, Source source) {
         const auto url = url_at == std::string_view::npos ? std::nullopt : read_string(json, url_at);
         if (!url) return std::nullopt;
         release.download_url = widen(*url);
-        if (!release.download_url.starts_with(source == Source::GitHub ? download_prefix : mirror_prefix))
-            return std::nullopt;
+        if (release_path(release.download_url, source).empty()) return std::nullopt;
 
         const auto size_at = find_value(json, "size", name_end, url_at);
         if (size_at != std::string_view::npos) {
@@ -558,7 +574,7 @@ std::optional<Release> fetch_latest(std::wstring& error) {
         error.clear();
     }
     auto release = parse_release(*body, source);
-    if (!release) error = L"The latest release has no usable gta6master-vodka-x64.zip package.";
+    if (!release) error = L"The latest release has no usable gta6trainer-x64.zip package.";
     return release;
 }
 
@@ -566,18 +582,19 @@ fs::path work_directory() {
     std::wstring temp(MAX_PATH + 1, L'\0');
     const DWORD length = GetTempPathW(static_cast<DWORD>(temp.size()), temp.data());
     temp.resize(length > 0 && length < temp.size() ? length : 0);
-    return fs::path(temp) / L"gta6master-update";
+    return fs::path(temp) / L"gta6trainer-update";
 }
 
 std::optional<fs::path> download(const Release& release, std::wstring& error) {
-    if (!release.download_url.starts_with(download_prefix) && !release.download_url.starts_with(mirror_prefix)) {
+    const bool from_github = !release_path(release.download_url, Source::GitHub).empty();
+    if (!from_github && release_path(release.download_url, Source::Mirror).empty()) {
         error = L"Refusing to download from " + release.download_url;
         return std::nullopt;
     }
     // GitHub's own digest covers a package from either host. Without one, the mirror's word is not
     // enough: whoever gets into its account could offer any file, so the signature decides.
     std::wstring source = release.download_url;
-    const bool digest_from_github = source.starts_with(download_prefix) && !release.sha256.empty();
+    const bool digest_from_github = from_github && !release.sha256.empty();
     auto body = http_get(source, max_package_bytes, L"application/octet-stream", error);
     if (!body) {
         const auto mirror = mirror_url(release.download_url);
@@ -601,7 +618,7 @@ std::optional<fs::path> download(const Release& release, std::wstring& error) {
         error = L"The download does not match the SHA-256 digest of the release.";
         return std::nullopt;
     }
-    if (source.starts_with(mirror_prefix) && !digest_from_github) {
+    if (!release_path(source, Source::Mirror).empty() && !digest_from_github) {
         const auto signature = http_get(source + signature_extension, max_signature_bytes,
             L"application/octet-stream", error);
         if (!signature) {

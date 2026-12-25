@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;
-public static class Gta6masterSmoke {
+public static class Gta6trainerSmoke {
     private delegate bool EnumWindowsCallback(IntPtr hwnd, IntPtr parameter);
     [StructLayout(LayoutKind.Sequential)]
     public struct WindowRect { public int Left, Top, Right, Bottom; }
@@ -23,7 +23,7 @@ public static class Gta6masterSmoke {
         EnumWindowsCallback callback = delegate(IntPtr hwnd, IntPtr parameter) {
             var cls = new System.Text.StringBuilder(256);
             GetClassName(hwnd, cls, cls.Capacity);
-            if (cls.ToString() != "gta6master.Menu") return true;
+            if (cls.ToString() != "gta6trainer.Menu") return true;
             uint owner;
             GetWindowThreadProcessId(hwnd, out owner);
             if (owner == wantedPid) { result = hwnd; return false; }
@@ -42,7 +42,7 @@ public static class Gta6masterSmoke {
 '@
 
 function Find-TestMenu {
-    return [Gta6masterSmoke]::FindMenu([uint32]$hostProcess.Id)
+    return [Gta6trainerSmoke]::FindMenu([uint32]$hostProcess.Id)
 }
 
 function Wait-Until {
@@ -57,19 +57,19 @@ function Wait-Until {
 
 function Toggle-TestMenu {
     $menu = Find-TestMenu
-    if ($menu -eq [IntPtr]::Zero -or -not [Gta6masterSmoke]::PostMessage($menu, 0x8001, [IntPtr]::Zero, [IntPtr]::Zero)) {
+    if ($menu -eq [IntPtr]::Zero -or -not [Gta6trainerSmoke]::PostMessage($menu, 0x8001, [IntPtr]::Zero, [IntPtr]::Zero)) {
         throw 'Could not send the test menu toggle.'
     }
 }
 
 function Run-Loader {
     & $Loader @args
-    if ($LASTEXITCODE -ne 0) { throw "gta6master-cli $args exited $LASTEXITCODE" }
+    if ($LASTEXITCODE -ne 0) { throw "gta6trainer-cli $args exited $LASTEXITCODE" }
 }
 
 $originalLocalAppData = $env:LOCALAPPDATA
-$testData = Join-Path ([IO.Path]::GetTempPath()) ('gta6master-smoke-' + [guid]::NewGuid())
-$scripts = Join-Path $testData 'gta6master\scripts'
+$testData = Join-Path ([IO.Path]::GetTempPath()) ('gta6trainer-smoke-' + [guid]::NewGuid())
+$scripts = Join-Path $testData 'gta6trainer\scripts'
 New-Item -ItemType Directory -Path $scripts | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'memory.lua') -Destination $scripts
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'trainer.lua') -Destination $scripts
@@ -84,12 +84,12 @@ try {
     } 'The test host did not create its window.'
     Run-Loader attach $hostProcess.Id
     Wait-Until { (Find-TestMenu) -ne [IntPtr]::Zero } 'The DLL did not create its menu.'
-    if ([Gta6masterSmoke]::IsWindowVisible((Find-TestMenu))) { throw 'Menu should start hidden.' }
-    $logFile = Join-Path $env:LOCALAPPDATA "gta6master\logs\gta6master-$($hostProcess.Id).log"
+    if ([Gta6trainerSmoke]::IsWindowVisible((Find-TestMenu))) { throw 'Menu should start hidden.' }
+    $logFile = Join-Path $env:LOCALAPPDATA "gta6trainer\logs\gta6trainer-$($hostProcess.Id).log"
     Wait-Until {
         (Test-Path -LiteralPath $logFile) -and
-        (Get-Content -LiteralPath $logFile -Raw).Contains('gta6master menu initialized.')
-    } 'gta6master did not write its startup log.'
+        (Get-Content -LiteralPath $logFile -Raw).Contains('gta6trainer menu initialized.')
+    } 'gta6trainer did not write its startup log.'
     Wait-Until {
         (Get-Content -LiteralPath $logFile -Raw).Contains('Memory API smoke passed')
     } 'Lua memory scan, read, or write did not complete in the test host.'
@@ -98,27 +98,27 @@ try {
     } 'The Lua trainer option API did not pass in the test host.'
 
     Toggle-TestMenu
-    Wait-Until { [Gta6masterSmoke]::IsWindowVisible((Find-TestMenu)) } 'The menu did not open.'
+    Wait-Until { [Gta6trainerSmoke]::IsWindowVisible((Find-TestMenu)) } 'The menu did not open.'
     $menu = Find-TestMenu
-    $bounds = [Gta6masterSmoke+WindowRect]::new()
-    if (-not [Gta6masterSmoke]::GetWindowRect($menu,[ref]$bounds)) { throw 'Could not inspect the menu window.' }
-    if ([Gta6masterSmoke]::HitTest($menu,$bounds.Left+80,$bounds.Top+20) -ne 2) {
+    $bounds = [Gta6trainerSmoke+WindowRect]::new()
+    if (-not [Gta6trainerSmoke]::GetWindowRect($menu,[ref]$bounds)) { throw 'Could not inspect the menu window.' }
+    if ([Gta6trainerSmoke]::HitTest($menu,$bounds.Left+80,$bounds.Top+20) -ne 2) {
         throw 'The title area did not enable window dragging.'
     }
-    if ([Gta6masterSmoke]::HitTest($menu,$bounds.Left+80,$bounds.Top+100) -ne 1) {
+    if ([Gta6trainerSmoke]::HitTest($menu,$bounds.Left+80,$bounds.Top+100) -ne 1) {
         throw 'The menu body should remain available to mouse controls.'
     }
     Toggle-TestMenu
-    Wait-Until { -not [Gta6masterSmoke]::IsWindowVisible((Find-TestMenu)) } 'The menu did not close.'
+    Wait-Until { -not [Gta6trainerSmoke]::IsWindowVisible((Find-TestMenu)) } 'The menu did not close.'
     Toggle-TestMenu
-    Wait-Until { [Gta6masterSmoke]::IsWindowVisible((Find-TestMenu)) } 'The menu did not reopen.'
+    Wait-Until { [Gta6trainerSmoke]::IsWindowVisible((Find-TestMenu)) } 'The menu did not reopen.'
     Toggle-TestMenu
-    Wait-Until { -not [Gta6masterSmoke]::IsWindowVisible((Find-TestMenu)) } 'The menu did not close after reopening.'
+    Wait-Until { -not [Gta6trainerSmoke]::IsWindowVisible((Find-TestMenu)) } 'The menu did not close after reopening.'
     Run-Loader detach $hostProcess.Id
     Wait-Until { (Find-TestMenu) -eq [IntPtr]::Zero } 'Detach did not destroy the menu.'
     Wait-Until {
         (Get-Content -LiteralPath $logFile -Raw).Contains('Native runtime stopped.')
-    } 'gta6master did not flush its shutdown log.'
+    } 'gta6trainer did not flush its shutdown log.'
 
     Run-Loader attach $hostProcess.Id
     Run-Loader detach $hostProcess.Id

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cross-compile gta6master with MinGW-w64 on Linux and optionally run the Lua smoke tests
+# Cross-compile gta6trainer with MinGW-w64 on Linux and optionally run the Lua smoke tests
 # under Wine.
 #
 #   tools/mingw-check.sh            configure and build into build-mingw/
@@ -7,13 +7,13 @@
 #
 # GCC has no __try/__except. src/fault_guard.cpp gives MinGW builds the same SEH fault handling
 # as MSVC builds (an assembly trampoline handled by __C_specific_handler), and
-# gta6master_fault_guard_test checks it. Wine is not Windows: confirm on Windows before play.
+# gta6trainer_fault_guard_test checks it. Wine is not Windows: confirm on Windows before play.
 #
 # Needs: cmake, x86_64-w64-mingw32-gcc/g++, and for --smoke: wine and a display.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-build="${GTA6MASTER_MINGW_BUILD:-$root/build-mingw}"
+build="${GTA6TRAINER_MINGW_BUILD:-$root/build-mingw}"
 smoke=0
 for argument in "$@"; do
     case "$argument" in
@@ -55,29 +55,29 @@ trap cleanup EXIT
 rm -rf "$WINEPREFIX"
 wineboot -i >/dev/null 2>&1
 
-for test in gta6master_native_context_test gta6master_focus_lock_test gta6master_game_speed_hook_test gta6master_fault_guard_test; do
+for test in gta6trainer_native_context_test gta6trainer_focus_lock_test gta6trainer_game_speed_hook_test gta6trainer_fault_guard_test; do
     if wine "$bin/$test.exe" >/dev/null 2>&1; then echo "PASS: $test"
     else fail "$test (exit $?)"; fi
 done
 
 # Wine sets its own LOCALAPPDATA and ignores the Linux environment variable.
 local_app_data="$(winepath -u "$(wine cmd /c 'echo %LOCALAPPDATA%' 2>/dev/null | tr -d '\r')")"
-scripts="$local_app_data/gta6master/scripts"
+scripts="$local_app_data/gta6trainer/scripts"
 mkdir -p "$scripts"
 cp "$root"/tests/*.lua "$root"/examples/*.lua "$scripts/"
 
-(cd "$bin" && exec wine victory-gta6master-test-host.exe >/dev/null 2>&1) &
+(cd "$bin" && exec wine victory-gta6trainer-test-host.exe >/dev/null 2>&1) &
 pid=""
 for _ in $(seq 1 30); do
-    pid="$(cd "$bin" && wine gta6master-cli.exe list 2>/dev/null |
-        awk '/victory-gta6master-test-host\.exe/ { print $1; exit }')" || true
+    pid="$(cd "$bin" && wine gta6trainer-cli.exe list 2>/dev/null |
+        awk '/victory-gta6trainer-test-host\.exe/ { print $1; exit }')" || true
     [[ -n "$pid" ]] && break
     sleep 1
 done
 [[ -n "$pid" ]] || { fail "the test host window did not appear"; exit 1; }
 
-(cd "$bin" && wine gta6master-cli.exe attach "$pid")
-log="$local_app_data/gta6master/logs/gta6master-$pid.log"
+(cd "$bin" && wine gta6trainer-cli.exe attach "$pid")
+log="$local_app_data/gta6trainer/logs/gta6trainer-$pid.log"
 expected=("Memory API smoke passed")
 [[ -f "$root/tests/trainer.lua" ]] && expected+=("Trainer API smoke passed")
 for _ in $(seq 1 30); do
@@ -95,7 +95,7 @@ for script in "$root"/tests/*.lua "$root"/examples/*.lua; do
     else fail "$name did not load"; fi
 done
 
-(cd "$bin" && wine gta6master-cli.exe detach "$pid")
+(cd "$bin" && wine gta6trainer-cli.exe detach "$pid")
 for _ in $(seq 1 10); do grep -qF "Native runtime stopped." "$log" && break; sleep 1; done
 grep -qF "Native runtime stopped." "$log" || fail "the DLL did not shut down after detach"
 

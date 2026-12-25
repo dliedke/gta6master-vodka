@@ -243,7 +243,7 @@ bool run_protected(Script& script, int argument_count, int result_count) {
     if (result == 0) return true;
     const char* message = lua_tostring(script.state, -1);
     script.error = message ? message : "unknown Lua error";
-    gta6master_log::write("Lua " + script.name + " failed: " + script.error);
+    gta6trainer_log::write("Lua " + script.name + " failed: " + script.error);
     lua_pop(script.state, 1);
     script.enabled = false;
     return false;
@@ -262,7 +262,7 @@ int api_log(lua_State* state) {
     auto* script = script_from_upvalue(state);
     std::size_t length{};
     const char* message = luaL_checklstring(state, 1, &length);
-    gta6master_log::write("Lua " + script->name + ": " + std::string(message, length));
+    gta6trainer_log::write("Lua " + script->name + ": " + std::string(message, length));
     return 0;
 }
 
@@ -550,7 +550,7 @@ void start_memory_workers() {
         g_transfer_worker = std::thread(memory_worker, std::ref(g_transfer_queue));
     } catch (const std::system_error&) {
         stop_memory_workers();
-        gta6master_log::write("Lua memory workers could not be started.");
+        gta6trainer_log::write("Lua memory workers could not be started.");
     }
 }
 
@@ -1851,7 +1851,10 @@ void register_api(Script& script) {
     add_api_function(state, script, "catalog", api_trainer_catalog);
     lua_setfield(state, -2, "trainer");
 
+    // The API was called gta6master until 2026-12-24, and scripts people wrote or found use that name.
+    lua_pushvalue(state, -1);
     lua_setglobal(state, "gta6master");
+    lua_setglobal(state, "gta6trainer");
 }
 
 void register_ui_api(lua_State* state) {
@@ -1924,7 +1927,7 @@ bool load_script(std::unique_ptr<Script>& script) {
         return false;
     }
     script->loading = false;
-    gta6master_log::write("Loaded Lua script " + script->name + " (" +
+    gta6trainer_log::write("Loaded Lua script " + script->name + " (" +
         std::to_string(script->tabs.size()) + " tab(s), " +
         std::to_string(script->ticks.size()) + " timer(s), " +
         std::to_string(script->events.size()) + " event(s)).");
@@ -1938,7 +1941,7 @@ void load_all_scripts() {
     std::error_code error;
     std::filesystem::directory_iterator entry(g_script_directory, error);
     if (error) {
-        gta6master_log::write("Lua scripts directory could not be read.");
+        gta6trainer_log::write("Lua scripts directory could not be read.");
         return;
     }
     for (const auto& file : entry) {
@@ -1949,7 +1952,7 @@ void load_all_scripts() {
         script->name = path_utf8(file.path().filename());
         load_script(script);
         if (!script->error.empty()) {
-            gta6master_log::write("Lua " + script->name + " failed to load: " + script->error);
+            gta6trainer_log::write("Lua " + script->name + " failed to load: " + script->error);
         }
         g_scripts.push_back(std::move(script));
     }
@@ -2175,11 +2178,11 @@ bool initialize() {
     size = GetEnvironmentVariableW(L"LOCALAPPDATA", local.data(), size);
     if (!size) return false;
     local.resize(size);
-    g_script_directory = std::filesystem::path(local) / L"gta6master" / L"scripts";
+    g_script_directory = std::filesystem::path(local) / L"gta6trainer" / L"scripts";
     std::error_code error;
     std::filesystem::create_directories(g_script_directory, error);
     if (error) {
-        gta6master_log::write("Lua scripts directory could not be created.");
+        gta6trainer_log::write("Lua scripts directory could not be created.");
         return false;
     }
     start_memory_workers();
@@ -2187,7 +2190,7 @@ bool initialize() {
     g_initialized = true;
     g_scheduler_stop.store(false, std::memory_order_release);
     g_scheduler = std::thread(scheduler_loop);
-    gta6master_log::write("Lua scripts directory: " + path_utf8(g_script_directory));
+    gta6trainer_log::write("Lua scripts directory: " + path_utf8(g_script_directory));
     return true;
 }
 

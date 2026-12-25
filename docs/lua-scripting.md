@@ -2,24 +2,26 @@
 
 English | [简体中文](lua-scripting.zh-CN.md)
 
-Reference for the `gta6master` Lua API. Back to the [README](../README.md).
+Reference for the `gta6trainer` Lua API. Back to the [README](../README.md).
 
-Place Lua 5.4 source files in `%LOCALAPPDATA%\gta6master\scripts`, then select **Reload scripts** on the **Scripts** tab. Each `.lua` file can register one or more tabs. Script errors appear in the log and disable the affected script.
+Place Lua 5.4 source files in `%LOCALAPPDATA%\gta6trainer\scripts`, then select **Reload scripts** on the **Scripts** tab. Each `.lua` file can register one or more tabs. Script errors appear in the log and disable the affected script.
+
+The API was called `gta6master` before. That name still works as an alias, so older scripts run unchanged.
 
 ```lua
-gta6master.register_tab("My menu", function(ui)
+gta6trainer.register_tab("My menu", function(ui)
     ui.text("Single-player script example")
     if ui.button("Write to log") then
-        gta6master.log("Menu button clicked")
+        gta6trainer.log("Menu button clicked")
     end
 end)
 ```
 
-Available controls are `ui.text`, `ui.button`, `ui.checkbox`, `ui.slider_int`, and `ui.separator`. Use `gta6master.on_tick(interval_ms, callback)` for tasks that run every 16 to 60,000 milliseconds, including while the menu is hidden. Use `gta6master.on_event(name, callback)` for `menu.open` and `menu.close`. The event callback receives the event name.
+Available controls are `ui.text`, `ui.button`, `ui.checkbox`, `ui.slider_int`, and `ui.separator`. Use `gta6trainer.on_tick(interval_ms, callback)` for tasks that run every 16 to 60,000 milliseconds, including while the menu is hidden. Use `gta6trainer.on_event(name, callback)` for `menu.open` and `menu.close`. The event callback receives the event name.
 
 ### Native calls
 
-`gta6master.native.invoke(hash, signature, args, callback)` accepts a 64-bit hash as a Lua integer, a decimal string, or a hexadecimal string with a `0x` prefix. The script provides the signature. For example, `{ args = { "ped", "bool" }, returns = "void" }` describes arguments of the form `{ ped, true }`.
+`gta6trainer.native.invoke(hash, signature, args, callback)` accepts a 64-bit hash as a Lua integer, a decimal string, or a hexadecimal string with a `0x` prefix. The script provides the signature. For example, `{ args = { "ped", "bool" }, returns = "void" }` describes arguments of the form `{ ped, true }`.
 
 Supported types are `bool`, `int8/uint8`, `int16/uint16`, `int32/uint32`, `int64/uint64`, `float`, `double`, `pointer`, `string`, `guid`, `ped`, `entity`, and `vector3`. Pass pointer addresses as Lua integers or hexadecimal strings. The host passes string arguments as pointers to NUL-terminated buffers and returns `string` results as integer addresses. GUID, Ped, and Entity values use the array `{ low, high }` in both arguments and results. Indices `1` and `2` contain the low and high 64-bit Lua integers. Vector3 values use a three-number array. Each call can use up to 32 Native argument slots.
 
@@ -29,7 +31,7 @@ Queueing returns `true, request_id` on success or `nil, error` on failure. After
 
 ### Trainer options API
 
-`gta6master.trainer` switches the menu's built-in on/off options and runs its one-off actions (the buttons) by name. It works from tab callbacks, timers, and events.
+`gta6trainer.trainer` switches the menu's built-in on/off options and runs its one-off actions (the buttons) by name. It works from tab callbacks, timers, and events.
 
 | Function | Result |
 | --- | --- |
@@ -45,8 +47,8 @@ Queueing returns `true, request_id` on success or `nil, error` on failure. After
 | `remove_tracker()`, `tracker_pending()` | The Remove tracker button (also the `remove_tracker` action), and whether a removal is in progress |
 
 ```lua
-local trainer = gta6master.trainer
-gta6master.on_tick(1000, function()
+local trainer = gta6trainer.trainer
+gta6trainer.on_tick(1000, function()
     if trainer.available("never_wanted") then trainer.set("never_wanted", true) end
 end)
 trainer.set("hold_clock", true, 12, 0)                 -- hold noon
@@ -85,7 +87,7 @@ The progress locks put a character's criminal profile and score back within a se
 
 ### Memory API
 
-`gta6master.memory` provides asynchronous operations. Submission returns `true, request_id` or `nil, error`. An execution error reaches the callback as `false, error`.
+`gta6trainer.memory` provides asynchronous operations. Submission returns `true, request_id` or `nil, error`. An execution error reaches the callback as `false, error`.
 
 | Function | Success callback |
 | --- | --- |

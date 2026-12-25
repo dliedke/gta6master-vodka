@@ -1,4 +1,4 @@
-# GTAVI Master für vodka
+# GTA6 Trainer
 
 [English](../README.md) | [简体中文](README.zh-CN.md) | **Deutsch** | [Français](README.fr.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português (Brasil)](README.pt-BR.md) | [Nederlands](README.nl.md) | [日本語](README.ja.md) | [العربية](README.ar.md)
 
@@ -27,10 +27,10 @@ Ein Einzelspieler-Trainer für GTA VI unter Windows x64, der mit den Runnern [vo
 ## Schnellstart
 
 1. Starte `vodka.exe` oder `tequila.exe` und lade den Story-Modus.
-2. Starte `gta6master.exe`. Lass `gta6master.dll` und `gta6master-cli.exe` im selben Ordner.
+2. Starte `gta6trainer.exe`. Lass `gta6trainer.dll` und `gta6trainer-cli.exe` im selben Ordner.
 3. Der Trainer injiziert sich automatisch in das Spiel. Um selbst ein Fenster zu wählen, schalte **Optionen > Automatisch in vodka.exe oder tequila.exe injizieren** aus, wähle das Fenster und klicke auf **DLL injizieren**.
 4. Drücke im Spiel **Einfg** (Insert) oder **Pos1** (Home), um das Menü zu öffnen. Mit **Esc** oder einem Klick auf **X** schließt du es.
-5. Um den Trainer zu entfernen, ohne das Spiel zu beenden, klicke auf **DLL entladen** oder schließe einfach `gta6master.exe`. Beim Schließen entlädt der Loader den Trainer aus allen Spielen, in die er injiziert hat.
+5. Um den Trainer zu entfernen, ohne das Spiel zu beenden, klicke auf **DLL entladen** oder schließe einfach `gta6trainer.exe`. Beim Schließen entlädt der Loader den Trainer aus allen Spielen, in die er injiziert hat.
 
 Injiziere in `vodka.exe` oder `tequila.exe`, nicht in `vodka-launcher.exe` oder `tequila-launcher.exe`. Solange das Menü geöffnet ist, liest das Spiel weder Tastatur noch Maus.
 
@@ -62,7 +62,7 @@ Injiziere in `vodka.exe` oder `tequila.exe`, nicht in `vodka-launcher.exe` oder 
 
 - **Mehr Sprachen.** Englisch, vereinfachtes Chinesisch, Deutsch, Französisch, Spanisch, Italienisch, brasilianisches Portugiesisch, Niederländisch, Japanisch und Arabisch.
 
-- **Entladen beim Schließen.** Das Schließen von `gta6master.exe` entlädt den Trainer aus den Spielen, in die er injiziert hat.
+- **Entladen beim Schließen.** Das Schließen von `gta6trainer.exe` entlädt den Trainer aus den Spielen, in die er injiziert hat.
 
 - **Trainer-Symbol.** Die Programme verwenden das GTA-VI-Symbol mit einem roten „T“.
 
@@ -87,19 +87,20 @@ Die Oberfläche gibt es auf Englisch, vereinfachtem Chinesisch, Deutsch, Franzö
 
 ## Lua-Skripte
 
-Lege `.lua`-Dateien in `%LOCALAPPDATA%\gta6master\scripts` ab und klicke im Tab **Skripte** auf **Skripte neu laden**. Skripte können Tabs hinzufügen, Trainer-Optionen schalten, Natives des Spiels aufrufen und Speicher lesen. Siehe die [Lua-Referenz](lua-scripting.md) (auf Englisch) und die [Beispiele](../examples/).
+Lege `.lua`-Dateien in `%LOCALAPPDATA%\gta6trainer\scripts` ab und klicke im Tab **Skripte** auf **Skripte neu laden**. Skripte können Tabs hinzufügen, Trainer-Optionen schalten, Natives des Spiels aufrufen und Speicher lesen. Siehe die [Lua-Referenz](lua-scripting.md) (auf Englisch) und die [Beispiele](../examples/).
 
 ## Kommandozeile
 
 ```powershell
-.\gta6master-cli.exe list
-.\gta6master-cli.exe attach <PID>
-.\gta6master-cli.exe detach <PID>
+.\gta6trainer-cli.exe list
+.\gta6trainer-cli.exe attach <PID>
+.\gta6trainer-cli.exe detach <PID>
 ```
 
 ## Fehlerbehebung
 
-- Die Logs liegen in `%LOCALAPPDATA%\gta6master\logs\gta6master-<PID>.log`. Der Tab **Logs** zeigt die neuesten Meldungen.
+- Die Logs liegen in `%LOCALAPPDATA%\gta6trainer\logs\gta6trainer-<PID>.log`. Der Tab **Logs** zeigt die neuesten Meldungen.
+- Der Trainer hieß früher gta6master. Beim ersten Start übernimmt gta6trainer deine Einstellungen, Favoriten, Skripte und gespeicherten Orte. Verknüpfungen zu `gta6master.exe` funktionieren nach einem automatischen Update weiter.
 - Wenn Optionen ausgegraut bleiben, lädt das Spiel noch. Warte einen Moment. Der Trainer versucht es nach dem Injizieren noch einige Minuten lang weiter.
 - Viele Funktionen wurden im Spiel noch nicht vollständig getestet. Bitte melde alles, was nicht richtig funktioniert.
 

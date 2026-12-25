@@ -1,4 +1,4 @@
-GTAVI Master 使用说明
+GTA6 Trainer 使用说明
 
 适用环境
 Windows x64，vodka（vodka.exe）、Tequila（tequila.exe）或 VIctory 运行的 GTA VI Scarlett 1.0.2.1 单机剧情。
@@ -6,7 +6,7 @@ Windows x64，vodka（vodka.exe）、Tequila（tequila.exe）或 VIctory 运行�
 首次运行
 1. 将 ZIP 完整解压到一个文件夹。
 2. 启动 vodka、Tequila 或 VIctory 并进入单机剧情。
-3. 运行 gta6master.exe，保持 gta6master.dll 和 gta6master-cli.exe 与其同目录。
+3. 运行 gta6trainer.exe，保持 gta6trainer.dll 和 gta6trainer-cli.exe 与其同目录。
 4. 在列表中选中对应的游戏窗口，点击「注入 DLL」。多个窗口可根据标题和 PID 区分。使用 vodka 时选择 vodka.exe，不要选 vodka-launcher.exe；使用 Tequila 时选择 tequila.exe，不要选 tequila-launcher.exe。
 5. 返回游戏，默认按 Insert（Ins）或 Home 打开菜单（避开 vodka 的 F5–F10 快捷键）。拖动顶部标题区域可移动菜单。
 6. 菜单的「设置」页可更改两个菜单开关键和标点传送键，按 Esc 关闭菜单。按住快捷键只触发一次，松开后可再次切换。玩家页内容较长时可用鼠标滚轮向下查看。
@@ -121,7 +121,7 @@ Windows x64，vodka（vodka.exe）、Tequila（tequila.exe）或 VIctory 运行�
 地图功能
 在「地图」页输入地点名称，点击「保存当前位置」，保存当前玩家或当前载具的位置及朝向。
 同名地点会被更新。选中收藏地点后，点击「传送到所选地点」或「删除所选地点」。
-收藏保存在 %LOCALAPPDATA%\gta6master\locations.txt，重启修改器后可继续使用。
+收藏保存在 %LOCALAPPDATA%\gta6trainer\locations.txt，重启修改器后可继续使用。
 传送时自动选择当前载具或步行玩家。标点传送也可在此页面使用。
 
 世界功能
@@ -142,7 +142,7 @@ Windows x64，vodka（vodka.exe）、Tequila（tequila.exe）或 VIctory 运行�
 
 Lua 脚本
 将 examples 文件夹中需要使用的 .lua 文件复制到
-%LOCALAPPDATA%\gta6master\scripts
+%LOCALAPPDATA%\gta6trainer\scripts
 然后在「脚本」页点击「重新加载脚本」。内置玩家功能可以直接使用。
 
 卸载与更新
@@ -154,7 +154,8 @@ Lua 脚本
 按钮为灰色时，相关游戏接口尚未就绪或当前构建不受支持，可查看「日志」页。
 执行失败时查看当前功能页面的状态和「日志」页。
 「会话」页显示本次运行的日志文件路径，日志目录为
-%LOCALAPPDATA%\gta6master\logs
+%LOCALAPPDATA%\gta6trainer\logs
+本修改器原名 gta6master。首次启动时会自动复制原有的设置、收藏、脚本和已保存的位置。
 
 当前验证情况
 2026-11-30 用户实机反馈：生命、刷车正常，当前功能均没有问题。

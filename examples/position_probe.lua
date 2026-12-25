@@ -2,11 +2,11 @@ local status = "Press Read player position to query the current Ped."
 
 local function log_error(message)
     status = tostring(message)
-    gta6master.log("Position probe: " .. status)
+    gta6trainer.log("Position probe: " .. status)
 end
 
 local function read_position()
-    local queued, request_or_error = gta6master.native.invoke(
+    local queued, request_or_error = gta6trainer.native.invoke(
         "0x2DFE46C8D8A0DAA1",
         { args = { "int32" }, returns = "ped" },
         { 0 },
@@ -21,7 +21,7 @@ local function read_position()
                 return
             end
 
-            local coords_queued, coords_request_or_error = gta6master.native.invoke(
+            local coords_queued, coords_request_or_error = gta6trainer.native.invoke(
                 "0x6C660BB25792A0F9",
                 { args = { "entity", "bool" }, returns = "vector3" },
                 { ped_or_error, true },
@@ -34,7 +34,7 @@ local function read_position()
                     status = string.format(
                         "Position: X %.3f, Y %.3f, Z %.3f",
                         coords_or_error[1], coords_or_error[2], coords_or_error[3])
-                    gta6master.log("Position probe: " .. status)
+                    gta6trainer.log("Position probe: " .. status)
                 end)
 
             if not coords_queued then
@@ -51,7 +51,7 @@ local function read_position()
     end
 end
 
-gta6master.register_tab("Position probe", function(ui)
+gta6trainer.register_tab("Position probe", function(ui)
     ui.text(status)
     if ui.button("Read player position") then
         read_position()

@@ -2,22 +2,24 @@
 
 [English](lua-scripting.md) | 简体中文
 
-`gta6master` Lua 接口参考。返回 [README](README.zh-CN.md)。
+`gta6trainer` Lua 接口参考。返回 [README](README.zh-CN.md)。
 
-Lua 脚本放在 `%LOCALAPPDATA%\gta6master\scripts`，每个 `.lua` 文件可注册一个或多个页签。保存脚本后，在 **脚本**页面点 **重新加载脚本**。
+Lua 脚本放在 `%LOCALAPPDATA%\gta6trainer\scripts`，每个 `.lua` 文件可注册一个或多个页签。保存脚本后，在 **脚本**页面点 **重新加载脚本**。
+
+该接口原名 `gta6master`。旧名称仍可作为别名使用，旧脚本无需修改。
 
 ```lua
-gta6master.register_tab("我的菜单", function(ui)
+gta6trainer.register_tab("我的菜单", function(ui)
     ui.text("单机脚本示例")
     if ui.button("写入日志") then
-        gta6master.log("菜单按钮已点击")
+        gta6trainer.log("菜单按钮已点击")
     end
 end)
 ```
 
-目前脚本控件 API 包含 `ui.text`、`ui.button`、`ui.checkbox`、`ui.slider_int` 和 `ui.separator`。周期任务通过 `gta6master.on_tick(interval_ms, callback)` 注册，间隔范围为 16 到 60000 毫秒，即使菜单隐藏也会运行。`gta6master.on_event(name, callback)` 支持 `menu.open` 和 `menu.close`，回调收到事件名参数。
+目前脚本控件 API 包含 `ui.text`、`ui.button`、`ui.checkbox`、`ui.slider_int` 和 `ui.separator`。周期任务通过 `gta6trainer.on_tick(interval_ms, callback)` 注册，间隔范围为 16 到 60000 毫秒，即使菜单隐藏也会运行。`gta6trainer.on_event(name, callback)` 支持 `menu.open` 和 `menu.close`，回调收到事件名参数。
 
-`gta6master.native.invoke(hash, signature, args, callback)` 接受 Lua 整数、十进制字符串或 `0x` 十六进制字符串作为 64 位 Native hash。签名由脚本指定，例如 `{ args = { "ped", "bool" }, returns = "void" }` 对应 `{ ped, true }`。支持 `bool`、`int8/uint8`、`int16/uint16`、`int32/uint32`、`int64/uint64`、`float`、`double`、`pointer`、`string`、`guid`、`ped`、`entity` 和 `vector3`。整数指针地址可用 Lua 整数或十六进制字符串传入。字符串参数按 NUL 结尾缓冲区地址传递，字符串返回签名按指针地址整数返回。GUID、Ped 和 Entity 的参数与回调结果均使用 `{ low, high }` 数组，下标 `1` 和 `2` 分别存放低位和高位的 64 位 Lua 整数。Vector3 使用含三个数字的数组表。每个调用最多占用 32 个 Native 参数槽。
+`gta6trainer.native.invoke(hash, signature, args, callback)` 接受 Lua 整数、十进制字符串或 `0x` 十六进制字符串作为 64 位 Native hash。签名由脚本指定，例如 `{ args = { "ped", "bool" }, returns = "void" }` 对应 `{ ped, true }`。支持 `bool`、`int8/uint8`、`int16/uint16`、`int32/uint32`、`int64/uint64`、`float`、`double`、`pointer`、`string`、`guid`、`ped`、`entity` 和 `vector3`。整数指针地址可用 Lua 整数或十六进制字符串传入。字符串参数按 NUL 结尾缓冲区地址传递，字符串返回签名按指针地址整数返回。GUID、Ped 和 Entity 的参数与回调结果均使用 `{ low, high }` 数组，下标 `1` 和 `2` 分别存放低位和高位的 64 位 Lua 整数。Vector3 使用含三个数字的数组表。每个调用最多占用 32 个 Native 参数槽。
 
 角度单位：在此版本中，`GET_ENTITY_HEADING`（`0x91D0AAF83DCF226A`）和 `GET_GAMEPLAY_CAM_ROT`（`0xA7D6A859FDAD2D4A`）返回弧度，`_CAM_SET_GAMEPLAY_WORLD_HEADING`（`0x224E1DBA852E7778`）也接受弧度，而修改器的 `set_heading` 操作使用角度。
 
@@ -25,7 +27,7 @@ end)
 
 ### Lua 开关接口
 
-`gta6master.trainer` 按名称开关菜单内置的开关选项，并执行菜单中的一次性操作（按钮），可在页面回调、周期任务和事件中使用。
+`gta6trainer.trainer` 按名称开关菜单内置的开关选项，并执行菜单中的一次性操作（按钮），可在页面回调、周期任务和事件中使用。
 
 | 接口 | 结果 |
 | --- | --- |
@@ -41,8 +43,8 @@ end)
 | `remove_tracker()`、`tracker_pending()` | “移除追踪器”按钮（也可用 `remove_tracker` 操作），以及移除是否仍在进行 |
 
 ```lua
-local trainer = gta6master.trainer
-gta6master.on_tick(1000, function()
+local trainer = gta6trainer.trainer
+gta6trainer.on_tick(1000, function()
     if trainer.available("never_wanted") then trainer.set("never_wanted", true) end
 end)
 trainer.set("hold_clock", true, 12, 0)                 -- 锁定在正午
@@ -81,7 +83,7 @@ trainer.run("acquire_weapon", trainer.catalog("weapons")[1], 100)
 
 ### Lua 内存接口
 
-`gta6master.memory` 提供以下异步接口。提交成功返回 `true, request_id`，提交失败返回 `nil, error`。执行失败时回调收到 `false, error`。
+`gta6trainer.memory` 提供以下异步接口。提交成功返回 `true, request_id`，提交失败返回 `nil, error`。执行失败时回调收到 `false, error`。
 
 | 接口 | 成功回调 |
 | --- | --- |

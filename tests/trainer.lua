@@ -1,4 +1,5 @@
-local trainer = gta6master.trainer
+assert(gta6master == gta6trainer, "scripts written for the old name gta6master must keep working")
+local trainer = gta6trainer.trainer
 
 local names = trainer.list()
 assert(type(names) == "table" and #names > 0, "trainer.list returned no options")
@@ -78,4 +79,4 @@ end
 ok, err = trainer.catalog("cars")
 assert(ok == nil and err:find("catalog expects"))
 
-gta6master.log("Trainer API smoke passed")
+gta6trainer.log("Trainer API smoke passed")

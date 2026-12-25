@@ -1,7 +1,7 @@
 # Signs a release package, so that the loader can trust an update it found on the mirror
 # (see CLAUDE.md -> Signed releases). release.ps1 and sync-gtahub.ps1 call it.
 #
-#   .\tools\sign-package.ps1 -Tag 2026-12-23 -Package build\gta6master-vodka-x64.zip   # writes <package>.sig
+#   .\tools\sign-package.ps1 -Tag 2026-12-23 -Package build\gta6trainer-x64.zip   # writes <package>.sig
 #   .\tools\sign-package.ps1 -Tag 2026-12-23 -Package some.zip -Verify                 # needs no private key
 #   .\tools\sign-package.ps1 -Check                                                    # is the key here, and the right one?
 #   .\tools\sign-package.ps1 -CreateKey                                                # new key; prints its public half
@@ -73,7 +73,8 @@ if ($Check) {
 if ($Tag -notmatch '^\d{4}-\d{2}-\d{2}(\.\d+)?$') { throw "'$Tag' is not a date tag." }
 $Package = (Resolve-Path -LiteralPath $Package).Path
 $hash = (Get-FileHash -LiteralPath $Package -Algorithm SHA256).Hash.ToLowerInvariant()
-# The same text as signature_valid() in src\updater.cpp.
+# The same text as signature_valid() in src\updater.cpp. The old name stays, here and in $KeyName:
+# loaders that are already installed check this text, and the key cannot be renamed.
 $message = [Text.Encoding]::ASCII.GetBytes("gta6master-vodka release`n$Tag`n$hash`n")
 
 if (-not $Verify) {

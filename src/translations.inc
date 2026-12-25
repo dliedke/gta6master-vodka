@@ -1,5 +1,5 @@
 // Keep both languages in each entry. The ### suffix fixes the ImGui widget ID.
-MESSAGE(AppTitle, "GTAVI Master", "GTAVI Master")
+MESSAGE(AppTitle, "GTA6 Trainer", "GTA6 Trainer")
 MESSAGE(MenuHotkeys, "Hotkeys in Settings | Esc: close", "热键见设置 | Esc：关闭")
 MESSAGE(LanguageMenu, "&Language", "语言(&L)")
 MESSAGE(FollowSystem, "System default", "跟随系统")
@@ -673,7 +673,7 @@ MESSAGE(UpdateDownloading, "Downloading version {}…", "正在下载版本 {}�
 MESSAGE(UpdateInstalling, "Installing version {}…", "正在安装版本 {}…")
 MESSAGE(UpdateFailed, "The update could not be installed. Nothing was changed.", "无法安装更新，未做任何更改。")
 MESSAGE(UpdateInstalled, "Updated to version {}.", "已更新到版本 {}。")
-MESSAGE(UpdateRestartFailed, "Version {} is installed, but the loader could not restart. Start gta6master.exe again.", "版本 {} 已安装，但加载器无法重新启动。请重新运行 gta6master.exe。")
+MESSAGE(UpdateRestartFailed, "Version {} is installed, but the loader could not restart. Start gta6trainer.exe again.", "版本 {} 已安装，但加载器无法重新启动。请重新运行 gta6trainer.exe。")
 MESSAGE(GameSpeedEnabled, "Change game speed", "更改游戏速度")
 MESSAGE(GameSpeedMultiplier, "Game speed###game_speed_multiplier", "游戏速度###game_speed_multiplier")
 MESSAGE(GameSpeedNormal, "Normal###game_speed_normal", "正常###game_speed_normal")

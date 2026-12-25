@@ -16,7 +16,9 @@
 param(
     [string]$Tag,
     [switch]$NoRelease,
-    [string]$Repo = 'dliedke/gta6master-vodka'
+    [string]$Repo = 'dliedke/gta6trainer',
+    # The copy keeps the old name: loaders up to 2026-12-24 only know that address.
+    [string]$MirrorRepo = 'dliedke/gta6master-vodka'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -25,7 +27,7 @@ $ProgressPreference = 'SilentlyContinue'
 $Utf8 = New-Object Text.UTF8Encoding $false
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $HostName = 'git.gtahub.st'
-$Api = "https://$HostName/api/v1/repos/$Repo"
+$Api = "https://$HostName/api/v1/repos/$MirrorRepo"
 
 function Invoke-Git([string[]]$arguments) {
     $previous = $ErrorActionPreference
@@ -36,7 +38,7 @@ function Invoke-Git([string[]]$arguments) {
 }
 
 if (@(Invoke-Git @('remote')) -notcontains 'gtahub') {
-    Invoke-Git @('remote', 'add', 'gtahub', "https://$HostName/$Repo.git") | Out-Null
+    Invoke-Git @('remote', 'add', 'gtahub', "https://$HostName/$MirrorRepo.git") | Out-Null
 }
 Invoke-Git @('fetch', '--tags', 'origin') | Out-Null
 Invoke-Git @('push', 'gtahub', 'origin/main:refs/heads/main') | Out-Null
@@ -74,7 +76,8 @@ if (-not $target) {
     Write-Host "Created release $($release.tagName)."
 }
 
-$packageName = 'gta6master-vodka-x64.zip'
+# The second one is for loaders up to 2026-12-24 (see CLAUDE.md -> The old name).
+$packageNames = 'gta6trainer-x64.zip', 'gta6master-vodka-x64.zip'
 $work = Join-Path ([IO.Path]::GetTempPath()) ("gtahub-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $work | Out-Null
 try {
@@ -93,14 +96,16 @@ try {
         # Without the login, as a visitor gets it.
         $check = "$file.check"
         Invoke-WebRequest -UseBasicParsing -OutFile $check `
-            -Uri "https://$HostName/$Repo/releases/download/$($release.tagName)/$($asset.name)"
+            -Uri "https://$HostName/$MirrorRepo/releases/download/$($release.tagName)/$($asset.name)"
         if ((Get-FileHash $check -Algorithm SHA256).Hash -ne $hash) { throw "$($asset.name) differs on $HostName." }
         Write-Host "$($asset.name): the same on both (SHA-256 $hash)."
     }
-    if (Test-Path (Join-Path $work "$packageName.sig")) {
-        & (Join-Path $PSScriptRoot 'sign-package.ps1') -Verify -Tag $release.tagName -Package (Join-Path $work $packageName)
-    } else {
-        Write-Warning "$($release.tagName) has no $packageName.sig: the loader will not install it from $HostName."
+    foreach ($packageName in $packageNames) {
+        if (Test-Path (Join-Path $work "$packageName.sig")) {
+            & (Join-Path $PSScriptRoot 'sign-package.ps1') -Verify -Tag $release.tagName -Package (Join-Path $work $packageName)
+        } else {
+            Write-Warning "$($release.tagName) has no $packageName.sig: the loaders that use it will not install it from $HostName."
+        }
     }
 } finally { Remove-Item -Recurse -Force $work }
-Write-Host "https://$HostName/$Repo/releases/tag/$($release.tagName)"
+Write-Host "https://$HostName/$MirrorRepo/releases/tag/$($release.tagName)"

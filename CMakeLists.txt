@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(gta6master LANGUAGES C CXX)
+project(gta6trainer LANGUAGES C CXX)
 
 include(CTest)
 
@@ -68,15 +68,15 @@ set_property(TARGET minhook PROPERTY MSVC_RUNTIME_LIBRARY "${CMAKE_MSVC_RUNTIME_
 add_compile_definitions(UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 add_compile_options($<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 
-add_library(gta6master_i18n STATIC src/i18n.cpp)
-target_link_libraries(gta6master_i18n PRIVATE advapi32)
+add_library(gta6trainer_i18n STATIC src/i18n.cpp)
+target_link_libraries(gta6trainer_i18n PRIVATE advapi32)
 
-add_executable(gta6master_app WIN32 src/loader_gui.cpp src/updater.cpp src/app_icon.rc)
-set_target_properties(gta6master_app PROPERTIES OUTPUT_NAME gta6master)
-target_link_libraries(gta6master_app PRIVATE comctl32 shell32 winhttp bcrypt gta6master_i18n)
-add_executable(gta6master_cli src/loader.cpp src/app_icon.rc)
-set_target_properties(gta6master_cli PROPERTIES OUTPUT_NAME gta6master-cli)
-add_library(gta6master_module SHARED src/app.cpp src/native_invoker.cpp src/game_features.cpp src/logger.cpp src/lua_scripts.cpp
+add_executable(gta6trainer_app WIN32 src/loader_gui.cpp src/legacy_name.cpp src/updater.cpp src/app_icon.rc)
+set_target_properties(gta6trainer_app PROPERTIES OUTPUT_NAME gta6trainer)
+target_link_libraries(gta6trainer_app PRIVATE comctl32 shell32 winhttp bcrypt gta6trainer_i18n)
+add_executable(gta6trainer_cli src/loader.cpp src/app_icon.rc)
+set_target_properties(gta6trainer_cli PROPERTIES OUTPUT_NAME gta6trainer-cli)
+add_library(gta6trainer_module SHARED src/app.cpp src/legacy_name.cpp src/native_invoker.cpp src/game_features.cpp src/logger.cpp src/lua_scripts.cpp
     src/process_memory.cpp src/saved_locations.cpp src/world_features.cpp src/trainer_features.cpp src/player_progress.cpp
     src/vehicle_spawn.cpp src/vehicle_paint.cpp src/super_jump.cpp src/body_controls.cpp src/body_shape.cpp src/noclip.cpp src/script_hook.cpp src/code_patch.cpp src/focus_lock.cpp src/game_speed_hook.cpp src/fault_guard.cpp src/host_input.cpp src/pad_filter.cpp
     src/snow.cpp src/snow_contacts.cpp src/snow_rain.cpp src/snow_render.cpp src/snow_tracks.cpp src/menu_search.cpp src/pad_navigation.cpp
@@ -87,21 +87,21 @@ add_library(gta6master_module SHARED src/app.cpp src/native_invoker.cpp src/game
     "${imgui_SOURCE_DIR}/backends/imgui_impl_win32.cpp"
     "${imgui_SOURCE_DIR}/backends/imgui_impl_dx11.cpp"
 )
-set_target_properties(gta6master_module PROPERTIES OUTPUT_NAME gta6master)
-target_include_directories(gta6master_module PRIVATE "${imgui_SOURCE_DIR}")
+set_target_properties(gta6trainer_module PROPERTIES OUTPUT_NAME gta6trainer)
+target_include_directories(gta6trainer_module PRIVATE "${imgui_SOURCE_DIR}")
 # The ImGui item hooks drive the menu search (src/menu_search.cpp).
-target_compile_definitions(gta6master_module PRIVATE IMGUI_ENABLE_TEST_ENGINE
+target_compile_definitions(gta6trainer_module PRIVATE IMGUI_ENABLE_TEST_ENGINE
     # The menu feeds ImGui its own merged pad (XInput plus the game's GameInput pad, src/app.cpp).
     IMGUI_IMPL_WIN32_DISABLE_GAMEPAD)
-target_link_libraries(gta6master_module PRIVATE d3d11 d3dcompiler dxguid dxgi dwmapi minhook lua54 gta6master_i18n)
-add_dependencies(gta6master_app gta6master_module)
-add_dependencies(gta6master_cli gta6master_module)
+target_link_libraries(gta6trainer_module PRIVATE d3d11 d3dcompiler dxguid dxgi dwmapi minhook lua54 gta6trainer_i18n)
+add_dependencies(gta6trainer_app gta6trainer_module)
+add_dependencies(gta6trainer_cli gta6trainer_module)
 
 if(BUILD_TESTING)
-    target_compile_definitions(gta6master_module PRIVATE GTA6MASTER_TESTING=1)
+    target_compile_definitions(gta6trainer_module PRIVATE GTA6TRAINER_TESTING=1)
 endif()
 
-install(TARGETS gta6master_app gta6master_cli gta6master_module RUNTIME DESTINATION .)
+install(TARGETS gta6trainer_app gta6trainer_cli gta6trainer_module RUNTIME DESTINATION .)
 install(FILES README.md 使用说明.txt LICENSE DESTINATION .)
 install(FILES docs/README.zh-CN.md docs/README.de.md docs/README.fr.md docs/README.es.md
     docs/README.it.md docs/README.pt-BR.md docs/README.nl.md docs/README.ja.md docs/README.ar.md
@@ -123,65 +123,69 @@ install(FILES "${minhook_SOURCE_DIR}/LICENSE.txt" DESTINATION . RENAME LICENSE-M
 install(FILES LICENSE-Lua-5.4.txt LICENSE-Kerosene.txt DESTINATION .)
 
 if(BUILD_TESTING)
-    add_executable(victory-gta6master-test-host WIN32 tests/host.cpp)
-    add_executable(gta6master_native_context_test tests/native_context.cpp)
-    target_include_directories(gta6master_native_context_test PRIVATE src)
-    add_test(NAME native_call_context_limits COMMAND gta6master_native_context_test)
-    add_executable(gta6master_focus_lock_test tests/focus_lock.cpp src/focus_lock.cpp)
-    target_include_directories(gta6master_focus_lock_test PRIVATE src)
-    target_link_libraries(gta6master_focus_lock_test PRIVATE minhook)
-    add_test(NAME focus_lock_filters_only_focus_drain COMMAND gta6master_focus_lock_test)
-    add_executable(gta6master_game_speed_hook_test tests/game_speed_hook.cpp src/game_speed_hook.cpp src/code_patch.cpp)
-    target_include_directories(gta6master_game_speed_hook_test PRIVATE src)
-    add_test(NAME game_speed_hook_scales_only_game_timers COMMAND gta6master_game_speed_hook_test)
-    add_executable(gta6master_script_hook_test tests/script_hook.cpp src/script_hook.cpp src/code_patch.cpp)
-    target_include_directories(gta6master_script_hook_test PRIVATE src)
-    add_test(NAME script_hook_runs_once_inside_scripts COMMAND gta6master_script_hook_test)
-    add_executable(gta6master_body_controls_test tests/body_controls.cpp src/body_controls.cpp)
-    target_include_directories(gta6master_body_controls_test PRIVATE src)
-    add_test(NAME body_controls_hold_and_restore COMMAND gta6master_body_controls_test)
-    add_executable(gta6master_fault_guard_test tests/fault_guard.cpp src/fault_guard.cpp)
-    target_include_directories(gta6master_fault_guard_test PRIVATE src)
-    add_test(NAME fault_guard_unwinds_before_returning_fault COMMAND gta6master_fault_guard_test)
-    add_executable(gta6master_menu_search_test tests/menu_search.cpp src/menu_search.cpp src/pad_navigation.cpp
+    add_executable(victory-gta6trainer-test-host WIN32 tests/host.cpp)
+    add_executable(gta6trainer_native_context_test tests/native_context.cpp)
+    target_include_directories(gta6trainer_native_context_test PRIVATE src)
+    add_test(NAME native_call_context_limits COMMAND gta6trainer_native_context_test)
+    add_executable(gta6trainer_focus_lock_test tests/focus_lock.cpp src/focus_lock.cpp)
+    target_include_directories(gta6trainer_focus_lock_test PRIVATE src)
+    target_link_libraries(gta6trainer_focus_lock_test PRIVATE minhook)
+    add_test(NAME focus_lock_filters_only_focus_drain COMMAND gta6trainer_focus_lock_test)
+    add_executable(gta6trainer_game_speed_hook_test tests/game_speed_hook.cpp src/game_speed_hook.cpp src/code_patch.cpp)
+    target_include_directories(gta6trainer_game_speed_hook_test PRIVATE src)
+    add_test(NAME game_speed_hook_scales_only_game_timers COMMAND gta6trainer_game_speed_hook_test)
+    add_executable(gta6trainer_script_hook_test tests/script_hook.cpp src/script_hook.cpp src/code_patch.cpp)
+    target_include_directories(gta6trainer_script_hook_test PRIVATE src)
+    add_test(NAME script_hook_runs_once_inside_scripts COMMAND gta6trainer_script_hook_test)
+    add_executable(gta6trainer_body_controls_test tests/body_controls.cpp src/body_controls.cpp)
+    target_include_directories(gta6trainer_body_controls_test PRIVATE src)
+    add_test(NAME body_controls_hold_and_restore COMMAND gta6trainer_body_controls_test)
+    add_executable(gta6trainer_fault_guard_test tests/fault_guard.cpp src/fault_guard.cpp)
+    target_include_directories(gta6trainer_fault_guard_test PRIVATE src)
+    add_test(NAME fault_guard_unwinds_before_returning_fault COMMAND gta6trainer_fault_guard_test)
+    add_executable(gta6trainer_menu_search_test tests/menu_search.cpp src/menu_search.cpp src/pad_navigation.cpp
         "${imgui_SOURCE_DIR}/imgui.cpp"
         "${imgui_SOURCE_DIR}/imgui_draw.cpp"
         "${imgui_SOURCE_DIR}/imgui_tables.cpp"
         "${imgui_SOURCE_DIR}/imgui_widgets.cpp")
-    target_include_directories(gta6master_menu_search_test PRIVATE src "${imgui_SOURCE_DIR}")
-    target_compile_definitions(gta6master_menu_search_test PRIVATE IMGUI_ENABLE_TEST_ENGINE)
-    add_test(NAME menu_search_indexes_and_finds_widgets COMMAND gta6master_menu_search_test)
-    add_executable(gta6master_pad_navigation_test tests/pad_navigation.cpp src/pad_navigation.cpp
+    target_include_directories(gta6trainer_menu_search_test PRIVATE src "${imgui_SOURCE_DIR}")
+    target_compile_definitions(gta6trainer_menu_search_test PRIVATE IMGUI_ENABLE_TEST_ENGINE)
+    add_test(NAME menu_search_indexes_and_finds_widgets COMMAND gta6trainer_menu_search_test)
+    add_executable(gta6trainer_pad_navigation_test tests/pad_navigation.cpp src/pad_navigation.cpp
         "${imgui_SOURCE_DIR}/imgui.cpp"
         "${imgui_SOURCE_DIR}/imgui_draw.cpp"
         "${imgui_SOURCE_DIR}/imgui_tables.cpp"
         "${imgui_SOURCE_DIR}/imgui_widgets.cpp")
-    target_include_directories(gta6master_pad_navigation_test PRIVATE src "${imgui_SOURCE_DIR}")
-    add_test(NAME pad_navigation_paces_and_glides COMMAND gta6master_pad_navigation_test)
-    add_executable(gta6master_updater_test tests/updater.cpp src/updater.cpp)
-    target_include_directories(gta6master_updater_test PRIVATE src)
-    target_link_libraries(gta6master_updater_test PRIVATE winhttp bcrypt)
-    add_test(NAME updater_parses_releases_and_installs COMMAND gta6master_updater_test)
-    add_executable(gta6master_snow_tracks_test tests/snow_tracks.cpp src/snow_tracks.cpp)
-    target_include_directories(gta6master_snow_tracks_test PRIVATE src)
-    add_test(NAME snow_tracks_follow_feet_and_wheels COMMAND gta6master_snow_tracks_test)
-    add_executable(gta6master_snow_rain_test tests/snow_rain.cpp src/snow_rain.cpp)
-    target_include_directories(gta6master_snow_rain_test PRIVATE src)
-    target_link_libraries(gta6master_snow_rain_test PRIVATE minhook)
-    add_test(NAME snow_rain_only_hides_the_rain COMMAND gta6master_snow_rain_test)
-    add_executable(gta6master_snow_test tests/snow.cpp src/snow_render.cpp src/snow_tracks.cpp)
-    target_link_libraries(gta6master_snow_test PRIVATE minhook d3d12 d3dcompiler dxguid)
-    add_test(NAME snow_draws_and_leaves_nothing_behind COMMAND gta6master_snow_test)
+    target_include_directories(gta6trainer_pad_navigation_test PRIVATE src "${imgui_SOURCE_DIR}")
+    add_test(NAME pad_navigation_paces_and_glides COMMAND gta6trainer_pad_navigation_test)
+    add_executable(gta6trainer_updater_test tests/updater.cpp src/updater.cpp)
+    target_include_directories(gta6trainer_updater_test PRIVATE src)
+    target_link_libraries(gta6trainer_updater_test PRIVATE winhttp bcrypt)
+    add_test(NAME updater_parses_releases_and_installs COMMAND gta6trainer_updater_test)
+    add_executable(gta6trainer_legacy_name_test tests/legacy_name.cpp src/legacy_name.cpp)
+    target_include_directories(gta6trainer_legacy_name_test PRIVATE src)
+    target_link_libraries(gta6trainer_legacy_name_test PRIVATE advapi32 shell32)
+    add_test(NAME legacy_name_keeps_user_data_and_hands_over COMMAND gta6trainer_legacy_name_test)
+    add_executable(gta6trainer_snow_tracks_test tests/snow_tracks.cpp src/snow_tracks.cpp)
+    target_include_directories(gta6trainer_snow_tracks_test PRIVATE src)
+    add_test(NAME snow_tracks_follow_feet_and_wheels COMMAND gta6trainer_snow_tracks_test)
+    add_executable(gta6trainer_snow_rain_test tests/snow_rain.cpp src/snow_rain.cpp)
+    target_include_directories(gta6trainer_snow_rain_test PRIVATE src)
+    target_link_libraries(gta6trainer_snow_rain_test PRIVATE minhook)
+    add_test(NAME snow_rain_only_hides_the_rain COMMAND gta6trainer_snow_rain_test)
+    add_executable(gta6trainer_snow_test tests/snow.cpp src/snow_render.cpp src/snow_tracks.cpp)
+    target_link_libraries(gta6trainer_snow_test PRIVATE minhook d3d12 d3dcompiler dxguid)
+    add_test(NAME snow_draws_and_leaves_nothing_behind COMMAND gta6trainer_snow_test)
     set_tests_properties(snow_draws_and_leaves_nothing_behind PROPERTIES TIMEOUT 120)
     add_test(NAME load_menu_and_unload
         COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke.ps1"
-            "$<TARGET_FILE:gta6master_cli>" "$<TARGET_FILE:victory-gta6master-test-host>")
+            "$<TARGET_FILE:gta6trainer_cli>" "$<TARGET_FILE:victory-gta6trainer-test-host>")
     set_tests_properties(load_menu_and_unload PROPERTIES TIMEOUT 80)
     add_test(NAME gui_loader_attach_and_detach
         COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_smoke.ps1"
-            "$<TARGET_FILE:gta6master_app>" "$<TARGET_FILE:gta6master_cli>"
-            "$<TARGET_FILE:victory-gta6master-test-host>")
+            "$<TARGET_FILE:gta6trainer_app>" "$<TARGET_FILE:gta6trainer_cli>"
+            "$<TARGET_FILE:victory-gta6trainer-test-host>")
     set_tests_properties(gui_loader_attach_and_detach PROPERTIES TIMEOUT 100)
 endif()

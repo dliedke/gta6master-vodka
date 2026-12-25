@@ -125,7 +125,7 @@ function Send-ButtonClick {
 }
 
 # The loader checks GitHub for updates at startup; an update prompt would block the test.
-$env:GTA6MASTER_NO_UPDATE_CHECK = '1'
+$env:GTA6TRAINER_NO_UPDATE_CHECK = '1'
 $hostProcess = Start-Process -FilePath $TestHost -PassThru
 $guiProcess = $null
 try {
@@ -167,16 +167,16 @@ try {
     Send-ButtonClick $guiWindow 102
     Wait-Until {
         $modules = Get-Process -Id $hostProcess.Id -Module -ErrorAction SilentlyContinue
-        $modules.ModuleName -contains 'gta6master.dll'
-    } 'gta6master was not loaded.'
+        $modules.ModuleName -contains 'gta6trainer.dll'
+    } 'gta6trainer was not loaded.'
     Wait-Until {
         [LoaderGuiSmoke]::IsWindowEnabled([LoaderGuiSmoke]::GetDlgItem($guiWindow,103))
     } 'The GUI loader did not enable the unload button after injection.'
     Send-ButtonClick $guiWindow 103
     Wait-Until {
         $modules = Get-Process -Id $hostProcess.Id -Module -ErrorAction SilentlyContinue
-        -not ($modules.ModuleName -contains 'gta6master.dll')
-    } 'The GUI loader did not unload gta6master.'
+        -not ($modules.ModuleName -contains 'gta6trainer.dll')
+    } 'The GUI loader did not unload gta6trainer.'
     Wait-Until {
         [LoaderGuiSmoke]::IsWindowEnabled([LoaderGuiSmoke]::GetDlgItem($guiWindow,102))
     } 'The GUI loader did not re-enable injection after unload.'
@@ -190,8 +190,8 @@ try {
     if(-not $guiProcess.WaitForExit(15000)) { throw 'The GUI loader did not exit after closing.' }
     Wait-Until {
         $modules = Get-Process -Id $hostProcess.Id -Module -ErrorAction SilentlyContinue
-        -not ($modules.ModuleName -contains 'gta6master.dll')
-    } 'Closing the GUI loader did not unload gta6master.'
+        -not ($modules.ModuleName -contains 'gta6trainer.dll')
+    } 'Closing the GUI loader did not unload gta6trainer.'
 } finally {
     if($guiProcess) {
         $guiProcess.Refresh()

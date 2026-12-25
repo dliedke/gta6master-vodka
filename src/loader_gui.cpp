@@ -1,4 +1,5 @@
 #include "i18n.hpp"
+#include "legacy_name.hpp"
 #include "process_windows.hpp"
 #include "updater.hpp"
 
@@ -128,7 +129,7 @@ const wchar_t* menu_hotkey_name() {
         {VK_F8, L"F8"}, {VK_F9, L"F9"}, {VK_F10, L"F10"}, {VK_END, L"End"}, {VK_DELETE, L"Delete"}};
     DWORD stored{};
     DWORD size = sizeof(stored);
-    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"MenuHotkeyPrimary",
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6trainer", L"MenuHotkeyPrimary",
             RRF_RT_REG_DWORD, nullptr, &stored, &size) == ERROR_SUCCESS) {
         for (const auto& [key, name] : names)
             if (key == stored) return name;
@@ -190,7 +191,7 @@ std::wstring module_path() {
     return path;
 }
 
-bool gta6master_loaded(DWORD pid) {
+bool gta6trainer_loaded(DWORD pid) {
     HANDLE snapshot = INVALID_HANDLE_VALUE;
     for (int attempt = 0; attempt < 8; ++attempt) {
         snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, pid);
@@ -203,7 +204,7 @@ bool gta6master_loaded(DWORD pid) {
     bool loaded = false;
     if (Module32FirstW(snapshot, &entry)) {
         do {
-            if (CompareStringOrdinal(entry.szModule, -1, L"gta6master.dll", -1, TRUE) == CSTR_EQUAL) {
+            if (CompareStringOrdinal(entry.szModule, -1, L"gta6trainer.dll", -1, TRUE) == CSTR_EQUAL) {
                 loaded = true;
                 break;
             }
@@ -247,7 +248,7 @@ bool run_helper(bool attach, DWORD pid, std::wstring& details, DWORD& exit_code)
         return false;
     }
 
-    const auto cli = std::filesystem::path(module_path()).parent_path() / L"gta6master-cli.exe";
+    const auto cli = std::filesystem::path(module_path()).parent_path() / L"gta6trainer-cli.exe";
     std::wstring command = L"\"" + cli.wstring() + L"\" " +
         (attach ? L"attach " : L"detach ") + std::to_wstring(pid);
     STARTUPINFOW startup{};
@@ -265,7 +266,7 @@ bool run_helper(bool attach, DWORD pid, std::wstring& details, DWORD& exit_code)
     if (!created) {
         const DWORD error = GetLastError();
         CloseHandle(read_pipe);
-        details = L"Cannot start gta6master-cli.exe. Win32 error " + std::to_wstring(error) + L'.';
+        details = L"Cannot start gta6trainer-cli.exe. Win32 error " + std::to_wstring(error) + L'.';
         return false;
     }
 
@@ -296,7 +297,7 @@ DWORD selected_pid() {
 
 void update_selection() {
     const DWORD pid = selected_pid();
-    const bool loaded = pid && gta6master_loaded(pid);
+    const bool loaded = pid && gta6trainer_loaded(pid);
     EnableWindow(attach_button, pid && !loaded && !locked());
     EnableWindow(detach_button, pid && loaded && !locked());
     if (locked()) return;
@@ -308,7 +309,7 @@ void update_selection() {
     }
 }
 
-constexpr wchar_t settings_key[] = L"Software\\gta6master";
+constexpr wchar_t settings_key[] = L"Software\\gta6trainer";
 constexpr wchar_t auto_attach_value[] = L"AutoAttachVodka";
 constexpr wchar_t auto_pause_value[] = L"AutoPauseGame";
 constexpr wchar_t auto_update_value[] = L"AutoUpdateCheck";
@@ -391,7 +392,7 @@ void refresh_targets() {
     const auto targets = process_windows::find_targets();
     std::vector<bool> loaded;
     loaded.reserve(targets.size());
-    for (const auto& target : targets) loaded.push_back(gta6master_loaded(target.pid));
+    for (const auto& target : targets) loaded.push_back(gta6trainer_loaded(target.pid));
     int row = 0;
     int restore_selection = -1;
     for (std::size_t index = 0; index < targets.size(); ++index) {
@@ -474,7 +475,7 @@ void track_operation(const OperationResult& result) {
 // Runs on close, after the window is hidden. Each unload waits for the DLL to confirm (about 5 s at most).
 void unload_injected() {
     for (const DWORD pid : injected_pids) {
-        if (!gta6master_loaded(pid)) continue;
+        if (!gta6trainer_loaded(pid)) continue;
         std::wstring details;
         DWORD exit_code{};
         run_helper(false, pid, details, exit_code);
@@ -849,7 +850,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
             if (notification->hwndFrom == target_list &&
                 (notification->code == LVN_ITEMCHANGED || notification->code == NM_DBLCLK)) {
                 if (notification->code == LVN_ITEMCHANGED) update_selection();
-                else if (selected_pid() && !gta6master_loaded(selected_pid())) begin_operation(true);
+                else if (selected_pid() && !gta6trainer_loaded(selected_pid())) begin_operation(true);
             }
             return 0;
         }
@@ -916,7 +917,9 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
 
 } // namespace
 
-int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR arguments_line, int show) {
+    if (legacy_name::hand_over(module_path(), arguments_line)) return 0;
+    legacy_name::migrate_user_data();
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_LISTVIEW_CLASSES};
     InitCommonControlsEx(&controls);
@@ -927,7 +930,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     window_class.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     window_class.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(1)); // src/app_icon.rc
     window_class.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
-    window_class.lpszClassName = L"gta6master.Loader";
+    window_class.lpszClassName = L"gta6trainer.Loader";
     if (!RegisterClassW(&window_class)) return 1;
 
     preference = i18n::load_preference();
@@ -935,7 +938,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     auto_attach_enabled = load_flag(auto_attach_value, true);
     auto_pause_enabled = load_flag(auto_pause_value, false);
     auto_update_enabled = load_flag(auto_update_value, true);
-    // Started by a finished update: gta6master.exe --updated <tag>
+    // Started by a finished update: gta6trainer.exe --updated <tag>
     std::wstring updated_to;
     int argument_count{};
     if (LPWSTR* arguments = CommandLineToArgvW(GetCommandLineW(), &argument_count)) {
@@ -990,7 +993,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         for (int attempt = 0; attempt < 30 && !updater::remove_leftovers(install_dir); ++attempt) Sleep(1000);
     }).detach();
     wchar_t no_check[2]{};
-    if (auto_update_enabled && !GetEnvironmentVariableW(L"GTA6MASTER_NO_UPDATE_CHECK", no_check, 2))
+    if (auto_update_enabled && !GetEnvironmentVariableW(L"GTA6TRAINER_NO_UPDATE_CHECK", no_check, 2))
         start_update_check(false);
     MSG message{};
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {

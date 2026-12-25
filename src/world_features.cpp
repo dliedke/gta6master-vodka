@@ -212,7 +212,7 @@ bool restore_time_scale_if_owned() noexcept {
     float current{};
     if (!read_time_scale(current)) return false;
     if (!time_scale_matches(current, applied)) {
-        gta6master_log::write("Game speed was changed by the game (" + format_scale(current) +
+        gta6trainer_log::write("Game speed was changed by the game (" + format_scale(current) +
             "); its value was kept instead of restoring " + format_scale(original) + ".");
         return true;
     }
@@ -231,7 +231,7 @@ void tick_time_scale() noexcept {
     if (!g_time_scale_requested.load(std::memory_order_acquire)) {
         if (!g_original_time_scale) return;
         const bool restored = restore_time_scale_if_owned();
-        gta6master_log::write(restored ? "Game speed turned off; the previous value was restored when still owned." :
+        gta6trainer_log::write(restored ? "Game speed turned off; the previous value was restored when still owned." :
             "Game speed turned off, but restoring the previous value could not be confirmed.");
         game_features::report_status(restored ? Text::GameSpeedRestored : Text::ActionFailed);
         return;
@@ -251,12 +251,12 @@ void tick_time_scale() noexcept {
         g_time_scale_report_after.reset();
         float effective{};
         const bool effective_read = read_effective_time_scale(effective);
-        gta6master_log::write("Game speed set to " + format_scale(requested) + "x (game time scale " +
+        gta6trainer_log::write("Game speed set to " + format_scale(requested) + "x (game time scale " +
             format_scale(target) + "x, original " + format_scale(g_original_time_scale.value_or(0.0f)) +
             "x; frame timer factor " + format_scale(std::max(requested, 1.0f)) + "x); effective time scale " +
             (effective_read ? format_scale(effective) + "x." : "could not be read."));
         if (effective_read && effective + 0.004f < target)
-            gta6master_log::write("Another game system holds a slower speed, so the game uses that one.");
+            gta6trainer_log::write("Another game system holds a slower speed, so the game uses that one.");
         game_features::report_status(requested > kMaxNativeTimeScale ? Text::GameSpeedFastApplied : Text::TimeScaleApplied);
     }
     if (!target_changed && g_world_tick < g_time_scale_next_tick) return;
@@ -264,7 +264,7 @@ void tick_time_scale() noexcept {
 
     const auto fail = [] {
         if (++g_time_scale_failures < 64) return;
-        gta6master_log::write("Game speed turned off after 64 consecutive readback failures.");
+        gta6trainer_log::write("Game speed turned off after 64 consecutive readback failures.");
         stop_time_scale(Text::ActionFailed);
     };
 
@@ -292,7 +292,7 @@ void tick_time_scale() noexcept {
             return;
         }
         // The game's worker clamps the request: it stored a different value than asked for.
-        gta6master_log::write("Game speed request was not accepted by the game: requested " + format_scale(target) +
+        gta6trainer_log::write("Game speed request was not accepted by the game: requested " + format_scale(target) +
             "x, stored " + format_scale(stored) + "x. Game speed turned off.");
         g_applied_time_scale = stored;
         stop_time_scale(Text::GameSpeedRejected);
@@ -304,7 +304,7 @@ void tick_time_scale() noexcept {
         return;
     }
     g_time_scale_next_tick = g_world_tick + 300;
-    gta6master_log::write("Game speed re-applied after the game changed its value to " + format_scale(current) + "x.");
+    gta6trainer_log::write("Game speed re-applied after the game changed its value to " + format_scale(current) + "x.");
 }
 
 // PAUSE_CLOCK (handler RVA 0x3CD53C0) takes a game lock, then its worker (RVA 0x29974E0) writes
@@ -327,13 +327,13 @@ bool clock_object_getter_matches() noexcept {
 bool pause_clock_native(bool paused) noexcept {
     native_invoker::ScriptThreadScope script;
     if (!script.active()) {
-        gta6master_log::write("PAUSE_CLOCK skipped: no game script thread is available to run it.");
+        gta6trainer_log::write("PAUSE_CLOCK skipped: no game script thread is available to run it.");
         return false;
     }
     std::uintptr_t object{};
     const auto getter = native_invoker::game_image_base() + kClockObjectGetterRva;
     if (!fault_guard::guarded([&] { object = reinterpret_cast<std::uintptr_t (*)()>(getter)(); }) || !object) {
-        gta6master_log::write("PAUSE_CLOCK skipped: script thread " + std::to_string(script.thread_id()) +
+        gta6trainer_log::write("PAUSE_CLOCK skipped: script thread " + std::to_string(script.thread_id()) +
             " has no clock object, so the game would fault.");
         return false;
     }
@@ -342,7 +342,7 @@ bool pause_clock_native(bool paused) noexcept {
         char details[96];
         std::snprintf(details, sizeof(details), "PAUSE_CLOCK faulted (0x%08X) as script thread %u.",
             static_cast<unsigned>(fault), static_cast<unsigned>(script.thread_id()));
-        gta6master_log::write(details);
+        gta6trainer_log::write(details);
         return false;
     }
     return true;
@@ -529,7 +529,7 @@ bool set_clock_hold(bool enabled, int hour, int minute) {
         if (actual_hour != hour || actual_minute != minute) {
             g_clock_hold_enabled.store(false, std::memory_order_release);
             g_clock_hold_requested.store(false, std::memory_order_release);
-            gta6master_log::write("Clock hold was not enabled because SET_CLOCK_TIME readback differed. requested=" +
+            gta6trainer_log::write("Clock hold was not enabled because SET_CLOCK_TIME readback differed. requested=" +
                 std::to_string(hour) + ":" + std::to_string(minute) + ", actual=" +
                 std::to_string(actual_hour) + ":" + std::to_string(actual_minute));
             return Text::ClockHoldFailed;
@@ -540,7 +540,7 @@ bool set_clock_hold(bool enabled, int hour, int minute) {
         g_clock_hold_failures = 0;
         g_clock_hold_next_check = GetTickCount64() + 750;
         g_clock_hold_enabled.store(true, std::memory_order_release);
-        gta6master_log::write("Clock hold enabled at " + std::to_string(hour) + ":" + std::to_string(minute) + ".");
+        gta6trainer_log::write("Clock hold enabled at " + std::to_string(hour) + ":" + std::to_string(minute) + ".");
         return Text::ClockHoldEnabled;
     });
     if (!queued) g_clock_hold_requested.store(g_clock_hold_enabled.load(std::memory_order_acquire),
@@ -565,20 +565,20 @@ bool set_clock_paused(bool paused) {
                 if (g_original_clock_pause) pause_clock_native(*g_original_clock_pause);
                 g_original_clock_pause.reset();
                 g_clock_pause_requested.store(false, std::memory_order_release);
-                gta6master_log::write("Clock pause request failed Native readback.");
+                gta6trainer_log::write("Clock pause request failed Native readback.");
                 return Text::ClockPauseFailed;
             }
-            gta6master_log::write("Clock pause enabled and Native readback confirmed.");
+            gta6trainer_log::write("Clock pause enabled and Native readback confirmed.");
             return Text::ClockPauseEnabled;
         }
 
         const bool restored = restore_clock_pause_if_owned();
         g_clock_pause_requested.store(false, std::memory_order_release);
         if (!restored) {
-            gta6master_log::write("Clock pause restoration could not be confirmed.");
+            gta6trainer_log::write("Clock pause restoration could not be confirmed.");
             return Text::ClockPauseFailed;
         }
-        gta6master_log::write("Clock pause disabled and previous state restored when still owned.");
+        gta6trainer_log::write("Clock pause disabled and previous state restored when still owned.");
         return Text::ClockPauseDisabled;
     });
     if (!queued) g_clock_pause_requested.store(previous_request, std::memory_order_release);
@@ -598,7 +598,7 @@ void tick() {
             g_weather_hold_next_apply.store(now + 750, std::memory_order_release);
         } else {
             set_weather_hold_enabled(false, 0);
-            gta6master_log::write("Weather hold stopped because its selected type or Native handler is unavailable.");
+            gta6trainer_log::write("Weather hold stopped because its selected type or Native handler is unavailable.");
         }
     }
     const auto next_sync = g_clock_sync_next_apply.load(std::memory_order_acquire);
@@ -612,14 +612,14 @@ void tick() {
         } else {
             g_clock_sync_enabled.store(false, std::memory_order_release);
             g_clock_sync_next_apply.store(0, std::memory_order_release);
-            gta6master_log::write("Clock synchronization stopped because a required clock Native handler became unavailable.");
+            gta6trainer_log::write("Clock synchronization stopped because a required clock Native handler became unavailable.");
         }
     }
     if (!g_clock_hold_enabled.load(std::memory_order_acquire)) return;
     if (!clock_available()) {
         g_clock_hold_enabled.store(false, std::memory_order_release);
         g_clock_hold_requested.store(false, std::memory_order_release);
-        gta6master_log::write("Clock hold stopped because a required clock Native handler became unavailable.");
+        gta6trainer_log::write("Clock hold stopped because a required clock Native handler became unavailable.");
         return;
     }
     if (now < g_clock_hold_next_check) return;
@@ -633,7 +633,7 @@ void tick() {
         if (++g_clock_hold_failures >= 64) {
             g_clock_hold_enabled.store(false, std::memory_order_release);
             g_clock_hold_requested.store(false, std::memory_order_release);
-            gta6master_log::write("Clock hold disabled after 64 invalid clock reads.");
+            gta6trainer_log::write("Clock hold disabled after 64 invalid clock reads.");
         }
         return;
     }
@@ -652,7 +652,7 @@ void tick() {
     if (++g_clock_hold_failures >= 64) {
         g_clock_hold_enabled.store(false, std::memory_order_release);
         g_clock_hold_requested.store(false, std::memory_order_release);
-        gta6master_log::write("Clock hold disabled after 64 failed Native readbacks.");
+        gta6trainer_log::write("Clock hold disabled after 64 failed Native readbacks.");
     }
 }
 
@@ -662,14 +662,14 @@ bool set_clock_speed(float multiplier) {
     return game_features::queue_action(Text::ActionQueued, [multiplier] {
         const auto current = native_invoker::invoke<std::int32_t>(kGetMillisecondsPerGameMinute);
         if (!valid_clock_interval(current)) {
-            gta6master_log::write("Clock speed request rejected an invalid current interval=" +
+            gta6trainer_log::write("Clock speed request rejected an invalid current interval=" +
                 std::to_string(current));
             return Text::ActionFailed;
         }
         if (g_applied_clock_interval && current != *g_applied_clock_interval) {
             g_original_clock_interval.reset();
             g_applied_clock_interval.reset();
-            gta6master_log::write("Clock speed ownership released because the game changed the interval to " +
+            gta6trainer_log::write("Clock speed ownership released because the game changed the interval to " +
                 std::to_string(current) + ".");
             return Text::ClockSpeedChangedByGame;
         }
@@ -682,12 +682,12 @@ bool set_clock_speed(float multiplier) {
         if (actual != requested) {
             g_original_clock_interval.reset();
             g_applied_clock_interval.reset();
-            gta6master_log::write("Clock speed Native readback did not match the requested interval. requested=" +
+            gta6trainer_log::write("Clock speed Native readback did not match the requested interval. requested=" +
                 std::to_string(requested) + ", actual=" + std::to_string(actual));
             return Text::ActionFailed;
         }
         g_applied_clock_interval = requested;
-        gta6master_log::write("Clock speed applied using SET_MILLISECONDS_PER_GAME_MINUTE. interval=" +
+        gta6trainer_log::write("Clock speed applied using SET_MILLISECONDS_PER_GAME_MINUTE. interval=" +
             std::to_string(actual) + " ms/game-minute, multiplier=" + std::to_string(multiplier));
         return Text::ClockSpeedApplied;
     });
@@ -710,7 +710,7 @@ bool set_time_scale_enabled(bool enabled) noexcept {
     if (enabled && !time_scale_available()) return false;
     const bool previous = g_time_scale_requested.exchange(enabled, std::memory_order_acq_rel);
     if (previous != enabled)
-        gta6master_log::write(std::string("Game speed ") + (enabled ? "requested at " +
+        gta6trainer_log::write(std::string("Game speed ") + (enabled ? "requested at " +
             format_scale(time_scale_target()) + "x." : "switch turned off."));
     return true;
 }
@@ -737,12 +737,12 @@ bool sync_time_scale_hook() noexcept {
     if (factor == previous) return true;
     if (game_speed_hook::set_factor(factor)) {
         if ((previous > 1.0f) != (factor > 1.0f))
-            gta6master_log::write(factor > 1.0f ? std::string("Frame timer hook active for game speeds above 1x.") :
+            gta6trainer_log::write(factor > 1.0f ? std::string("Frame timer hook active for game speeds above 1x.") :
                 "Frame timer hook back at 1x (buoyancy substeps raised " +
                     std::to_string(game_speed_hook::raised_substeps()) + " times so far).");
         return true;
     }
-    gta6master_log::write(std::string("The frame timer hook could not be installed (") + game_speed_hook::last_error() +
+    gta6trainer_log::write(std::string("The frame timer hook could not be installed (") + game_speed_hook::last_error() +
         "); game speed reset to 1x.");
     set_time_scale_target(1.0f);
     return false;

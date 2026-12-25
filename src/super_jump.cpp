@@ -188,7 +188,7 @@ void landing_blast(const Vec& at, float height) noexcept {
     }
     char message[128]{};
     sprintf_s(message, "Super jump: explosive landing, %d blast(s), size %.1f.", 1 + ring, scale);
-    gta6master_log::write(message);
+    gta6trainer_log::write(message);
 }
 
 void step(const Ped& ped, float height, float dt) noexcept {
@@ -315,7 +315,7 @@ bool enabled() noexcept { return g_enabled.load(std::memory_order_acquire); }
 bool set_enabled(bool enabled) noexcept {
     if (enabled && !available()) return false;
     if (g_enabled.exchange(enabled, std::memory_order_acq_rel) != enabled)
-        gta6master_log::write(enabled ? "Super jump enabled." : "Super jump disabled.");
+        gta6trainer_log::write(enabled ? "Super jump enabled." : "Super jump disabled.");
     return true;
 }
 
@@ -324,7 +324,7 @@ bool explosive_landing() noexcept { return g_explosive_landing.load(std::memory_
 bool set_explosive_landing(bool enabled) noexcept {
     if (enabled && (!available() || !native_invoker::find_handler(kAddExplosion))) return false;
     if (g_explosive_landing.exchange(enabled, std::memory_order_acq_rel) != enabled)
-        gta6master_log::write(enabled ? "Super jump explosive landing enabled." :
+        gta6trainer_log::write(enabled ? "Super jump explosive landing enabled." :
             "Super jump explosive landing disabled.");
     return true;
 }
