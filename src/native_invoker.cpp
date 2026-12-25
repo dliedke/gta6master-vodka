@@ -412,6 +412,21 @@ void hooked_update_all(void* thread_collection) {
     g_active_hook_calls.fetch_sub(1, std::memory_order_acq_rel);
 }
 
+// The game's "is it paused" function: cmp byte ptr [flags], 0; setne al; ret.
+constexpr std::uintptr_t kIsPaused = 0x4F7B6A0;
+constexpr std::uint8_t kIsPausedCode[]{0x80, 0x3D, 0xD1, 0xAB, 0x4C, 0x02, 0x00, 0x0F, 0x95, 0xC0, 0xC3};
+constexpr std::uintptr_t kPauseFlags = 0x7446278;
+std::atomic<const volatile std::uint8_t*> g_pause_flags{};
+
+void prepare_pause_flags(std::uintptr_t image_base) {
+    const auto code = image_base + kIsPaused;
+    const bool known = code >= g_runtime.text_start && code + sizeof(kIsPausedCode) <= g_runtime.text_end &&
+        std::memcmp(reinterpret_cast<const void*>(code), kIsPausedCode, sizeof(kIsPausedCode)) == 0;
+    g_pause_flags.store(known ? reinterpret_cast<const volatile std::uint8_t*>(image_base + kPauseFlags) : nullptr,
+        std::memory_order_release);
+    if (!known) gta6master_log::write("Pause check code did not match; the trainer cannot tell whether the game is paused.");
+}
+
 } // namespace
 
 bool initialize() {
@@ -449,6 +464,7 @@ bool initialize() {
     game_speed_hook::prepare(image_base, g_runtime.text_start, g_runtime.text_end);
     gta6master_log::write(game_speed_hook::available() ? "Frame timer code verified; game speeds above 1x are available." :
         "Frame timer code did not match; game speeds above 1x are unavailable.");
+    prepare_pause_flags(image_base);
     g_runtime.image_base = image_base;
     gta6master_log::set_game_image(image_base, kGameImageSize);
     g_ready.store(true, std::memory_order_release);
@@ -519,6 +535,12 @@ bool shutdown() {
     g_handler_count.store(0, std::memory_order_release);
     set_status(L"Native runtime stopped.");
     return true;
+}
+
+std::optional<bool> game_paused() noexcept {
+    const auto* const flags = g_pause_flags.load(std::memory_order_acquire);
+    if (!flags || !ready()) return std::nullopt;
+    return *flags != 0;
 }
 
 bool ready() noexcept {
@@ -651,6 +673,9 @@ std::uintptr_t* active_script_slot() noexcept {
 } // namespace
 
 namespace {
+// The TLS slot that holds the game's block on every thread; -1 until executing_script() found it.
+std::atomic<int> g_game_tls_slot{-1};
+
 std::uintptr_t script_in_block(std::uintptr_t block) noexcept {
     std::uintptr_t script{}, vtable{};
     void* value{};
@@ -665,11 +690,10 @@ std::uintptr_t script_in_block(std::uintptr_t block) noexcept {
 std::uintptr_t executing_script() noexcept {
     // The game's scripts run on worker threads where its TLS block is not in slot 0 (14 under larp,
     // 33 under VIctory, as Kerosene found): look once for the slot that holds a script.
-    static std::atomic<int> known{-1};
     static std::atomic<int> searches{};
     const auto* const slots = reinterpret_cast<const std::uintptr_t*>(__readgsqword(0x58));
     if (!slots || !g_runtime.image_base) return 0;
-    if (const int slot = known.load(std::memory_order_acquire); slot >= 0) {
+    if (const int slot = g_game_tls_slot.load(std::memory_order_acquire); slot >= 0) {
         // This slot is the game's on every thread; its block stays until the thread ends.
         const auto block = slots[slot];
         return block ? *reinterpret_cast<const std::uintptr_t*>(block + 0x1478) : 0;
@@ -679,12 +703,28 @@ std::uintptr_t executing_script() noexcept {
         void* block{};
         if (!read_pointer(reinterpret_cast<std::uintptr_t>(slots + slot), &block)) return 0;
         if (const auto script = script_in_block(reinterpret_cast<std::uintptr_t>(block))) {
-            if (known.exchange(slot, std::memory_order_acq_rel) < 0)
+            if (g_game_tls_slot.exchange(slot, std::memory_order_acq_rel) < 0)
                 gta6master_log::write("Scripts run with the game's TLS block in slot " + std::to_string(slot) + ".");
             return script;
         }
     }
     return 0;
+}
+
+OutsideScripts::OutsideScripts() noexcept {
+    const int slot = g_game_tls_slot.load(std::memory_order_acquire);
+    const auto* const slots = reinterpret_cast<const std::uintptr_t*>(__readgsqword(0x58));
+    const auto block = slot >= 0 && slots ? slots[slot] : 0;
+    if (!block) return;
+    auto* const script = reinterpret_cast<std::uintptr_t*>(block + 0x1478);
+    if (!*script) return;  // outside the scripts already
+    slot_ = script;
+    previous_ = *script;
+    *script = 0;
+}
+
+OutsideScripts::~OutsideScripts() {
+    if (slot_) *slot_ = previous_;
 }
 
 ScriptThreadScope::ScriptThreadScope() noexcept {

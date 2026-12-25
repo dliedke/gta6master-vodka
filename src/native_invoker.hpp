@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <optional>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -101,6 +102,22 @@ using Handler = void(*)(CallContext*);
 Handler find_handler(std::uint64_t hash) noexcept;
 // The game script that is executing on the calling thread; 0 when none is.
 [[nodiscard]] std::uintptr_t executing_script() noexcept;
+// The game keeps some states of a character as one request per script: frozen, no collision and
+// invincible hold while any script asks for them, and a script can only take back its own request
+// (worker RVA 0x3C32630 adds {script id, reason} to a set and removes it again). A callback of
+// script_hook can be in another script each time, so it makes such calls inside this scope: they
+// then belong to no script, like the ones from the UpdateAll hook, and any later call undoes them.
+class OutsideScripts {
+public:
+    OutsideScripts() noexcept;
+    ~OutsideScripts();
+    OutsideScripts(const OutsideScripts&) = delete;
+    OutsideScripts& operator=(const OutsideScripts&) = delete;
+
+private:
+    std::uintptr_t* slot_{};
+    std::uintptr_t previous_{};
+};
 // Runs a handler under fault_guard: a Native fed a stale or half-built entity (a pool slot being
 // created or freed) faults inside the game; this turns that into a failed call, not a crash.
 bool call_guarded(Handler handler, CallContext* context, std::uint64_t hash) noexcept;
@@ -131,6 +148,9 @@ private:
 bool initialize();
 bool shutdown();
 [[nodiscard]] bool ready() noexcept;
+// Whether the game's own pause (its pause menu) stops the world right now; empty when the running
+// code is not the expected one. Scripts go on while the game is paused. Any thread may ask.
+[[nodiscard]] std::optional<bool> game_paused() noexcept;
 [[nodiscard]] std::uintptr_t game_image_base();
 [[nodiscard]] std::size_t handler_count() noexcept;
 [[nodiscard]] std::wstring status();

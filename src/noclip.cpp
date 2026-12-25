@@ -4,6 +4,7 @@
 #include "key_state.hpp"
 #include "logger.hpp"
 #include "native_invoker.hpp"
+#include "noclip_keys.hpp"
 #include "pad_filter.hpp"
 #include "script_hook.hpp"
 #include "trainer_features.hpp"
@@ -42,6 +43,7 @@ constexpr std::uint64_t kSetEntityCoords = 0xF9F5FD94F97BC258;
 constexpr std::uint64_t kSetEntityHeading = 0xBA3B9AE430D463F9;  // radians
 constexpr std::uint64_t kSetEntityVelocity = 0x91692E90E3664484;
 constexpr std::uint64_t kFreezeEntityPosition = 0x294E68AB82610485;
+constexpr std::uint64_t kIsEntityFrozen = 0xA848BFF0F7C2B682;  // only for the log
 constexpr std::uint64_t kSetEntityCollision = 0xF6BAC47309907DF6;
 constexpr std::uint64_t kSetEntityInvincible = 0x3BD903475A3C78C9;
 constexpr std::uint64_t kSetEntityAlpha = 0xE2618458F20896D4;
@@ -72,6 +74,7 @@ std::atomic<bool> g_menu_open{};
 std::atomic<float> g_speed{10.0f};
 std::atomic<int> g_transparency{60};
 std::atomic<bool> g_refresh_alpha{};
+std::atomic<bool> g_ctrl_for_hotkey{};
 
 // The rest is guarded by g_lock: the callback runs on the thread of the script it is in, while the
 // trainer's tick and cleanup run on the thread of UpdateAll.
@@ -94,6 +97,8 @@ struct Landing {
 Landing g_landing;
 bool g_logged_move{};
 LARGE_INTEGER g_last_frame{};
+VerticalKeys g_keys;
+bool g_started{};  // the first frame after switching on is done
 std::atomic<ULONGLONG> g_last_script_tick{};
 // Only the trainer's tick.
 ULONGLONG g_waiting_since{};
@@ -115,6 +120,23 @@ bool finite(const Vec& v) noexcept { return std::isfinite(v.x) && std::isfinite(
 Vec coords(const Entity& entity) noexcept { return invoke<Vec>(kGetEntityCoords, entity, false); }
 void place(const Entity& entity, const Vec& at) noexcept {
     invoke<void>(kSetEntityCoords, entity, at, false, false, false, false, -1.0f);
+}
+
+// The game keeps these three per script, and noclip is not always in the same one: after a pause, for
+// example, another script takes over. Asked for in one script and given back in another, the
+// character stayed frozen in the air, without collision. Outside the scripts there is one request,
+// the one the trainer's own switches (Freeze position, No collision, God mode) use too.
+void freeze(const Entity& entity, bool on) noexcept {
+    const native_invoker::OutsideScripts scope;
+    invoke<void>(kFreezeEntityPosition, entity, on);
+}
+void collide(const Entity& entity, bool on, bool keep_physics) noexcept {
+    const native_invoker::OutsideScripts scope;
+    invoke<void>(kSetEntityCollision, entity, on, keep_physics, false);
+}
+void protect(const Entity& entity, bool on) noexcept {
+    const native_invoker::OutsideScripts scope;
+    invoke<void>(kSetEntityInvincible, entity, on);
 }
 
 bool surface_below(Vec from, float* z) noexcept {
@@ -184,10 +206,10 @@ void release(const Entity& entity, bool player) noexcept {
     if (!exists(entity)) return;
     solid(entity, player);
     if (player && trainer_features::enabled(Toggle::NoCollision))
-        invoke<void>(kSetEntityCollision, entity, false, true, false);
-    else invoke<void>(kSetEntityCollision, entity, true, true, false);
+        collide(entity, false, true);
+    else collide(entity, true, true);
     if (!player || !trainer_features::enabled(Toggle::FreezePosition))
-        invoke<void>(kFreezeEntityPosition, entity, false);
+        freeze(entity, false);
     invoke<void>(kSetEntityVelocity, entity, Vec{});
 }
 
@@ -196,12 +218,12 @@ void grab(const Entity& entity, const Ped& ped_inside) noexcept {
     g_flight.entity = entity;
     g_flight.ped = ped_inside;
     g_flight.wanted = g_flight.last = coords(entity);
-    invoke<void>(kSetEntityCollision, entity, false, false, false);
-    invoke<void>(kFreezeEntityPosition, entity, true);
-    invoke<void>(kSetEntityInvincible, entity, true);
+    collide(entity, false, false);
+    freeze(entity, true);
+    protect(entity, true);
     see_through(entity, !ped_inside.IsValid());
     if (ped_inside.IsValid()) {
-        invoke<void>(kSetEntityInvincible, ped_inside, true);
+        protect(ped_inside, true);
         see_through(ped_inside, true);
     }
     see_through_weapons(ped_inside.IsValid() ? ped_inside : entity, true);
@@ -219,9 +241,9 @@ void end_landing() noexcept {
     const bool god = game_features::invincibility_enabled();
     const bool keep = vehicle ? trainer_features::enabled(Toggle::VehicleInvincible) : god;
     if (!keep && !flying(g_landing.entity) && exists(g_landing.entity))
-        invoke<void>(kSetEntityInvincible, g_landing.entity, false);
+        protect(g_landing.entity, false);
     if (vehicle && !god && !flying(g_landing.ped) && exists(g_landing.ped))
-        invoke<void>(kSetEntityInvincible, g_landing.ped, false);
+        protect(g_landing.ped, false);
     g_landing = {};
 }
 
@@ -243,16 +265,37 @@ void stop(bool put_down) noexcept {
     if (!g_flight.on) return;
     if (exists(g_flight.entity)) find_footing(g_flight.entity, put_down);
     let_go();
+    g_started = false;
     pad_filter::hold_movement(false);
+}
+
+// Switched off with a hotkey that has Ctrl in it: back up to where that Ctrl found it.
+void undo_hotkey_descent() noexcept {
+    const float descent = g_keys.hotkey_descent();
+    if (!g_ctrl_for_hotkey.exchange(false, std::memory_order_acq_rel) || !g_flight.on || descent < 0.1f ||
+        !exists(g_flight.entity)) return;
+    const auto at = coords(g_flight.entity);
+    if (!finite(at)) return;
+    place(g_flight.entity, Vec{at.x, at.y, at.z + descent, 0.0f});
+    char line[128];
+    std::snprintf(line, sizeof(line), "Noclip: the hotkey's Ctrl took it down %.1f m from z=%.1f; undone.",
+        descent, at.z + descent);
+    gta6master_log::write(line);
 }
 
 struct Input {
     float forward{}, side{}, up{};
+    float keys_up{};  // the part of `up` that comes from the keyboard
     float factor{1.0f};
 };
 
+VerticalKeys::Down vertical_keys() noexcept {
+    return {key_down(VK_SPACE), key_down('E'), key_down(VK_CONTROL), key_down('Q')};
+}
+
 Input read_input() noexcept {
     Input input;
+    const float vertical = g_keys.read(vertical_keys());
     DWORD process{};
     GetWindowThreadProcessId(GetForegroundWindow(), &process);
     if (process != GetCurrentProcessId() || g_menu_open.load(std::memory_order_acquire) ||
@@ -260,7 +303,7 @@ Input read_input() noexcept {
     const auto key = [](int vk) { return key_down(vk) ? 1.0f : 0.0f; };
     input.forward = key('W') - key('S');
     input.side = key('D') - key('A');
-    input.up = std::max(key(VK_SPACE), key('E')) - std::max(key(VK_CONTROL), key('Q'));
+    input.up = input.keys_up = vertical;
     bool fast = key_down(VK_SHIFT);
     // The runner turns the keyboard into a pad too (WASD the left stick, Shift A), so this adds
     // the same direction again; the clamp takes care of it. Its mouse buttons become the triggers.
@@ -300,9 +343,10 @@ void fly(float dt) noexcept {
     f.wanted.x += (-std::sin(yaw) * std::cos(pitch) * input.forward + std::cos(yaw) * input.side) * step;
     f.wanted.y += (std::cos(yaw) * std::cos(pitch) * input.forward + std::sin(yaw) * input.side) * step;
     f.wanted.z += (std::sin(pitch) * input.forward + input.up) * step;
+    g_keys.moved(input.keys_up * step, dt);
 
-    invoke<void>(kFreezeEntityPosition, f.entity, true);
-    invoke<void>(kSetEntityCollision, f.entity, false, false, false);
+    freeze(f.entity, true);
+    collide(f.entity, false, false);
     place(f.entity, f.wanted);
     invoke<void>(kSetEntityHeading, f.entity, yaw);
     // Where the game says it is now, so a pivot offset isn't taken for a teleport.
@@ -323,10 +367,10 @@ void fly(float dt) noexcept {
     if (keep_up) {
         f.next_keep_up = now + kKeepUpMs;
         see_through(f.entity, !f.ped.IsValid());
-        invoke<void>(kSetEntityInvincible, f.entity, true);
+        protect(f.entity, true);
         if (f.ped.IsValid()) {
             see_through(f.ped, true);
-            invoke<void>(kSetEntityInvincible, f.ped, true);
+            protect(f.ped, true);
         }
     }
 }
@@ -335,7 +379,7 @@ void step() noexcept {
     LARGE_INTEGER now{}, frequency{};
     QueryPerformanceCounter(&now);
     QueryPerformanceFrequency(&frequency);
-    const float dt = g_last_frame.QuadPart ? std::clamp(static_cast<float>(now.QuadPart - g_last_frame.QuadPart) /
+    float dt = g_last_frame.QuadPart ? std::clamp(static_cast<float>(now.QuadPart - g_last_frame.QuadPart) /
         static_cast<float>(frequency.QuadPart), 0.0f, 0.1f) : 0.0f;
     g_last_frame = now;
 
@@ -346,11 +390,24 @@ void step() noexcept {
         gta6master_log::write("Noclip: landed after " +
             std::to_string(static_cast<double>(ticks + kFallStartsMs - g_landing.from) / 1000.0).substr(0, 4) +
             " s; damage is back to normal.");
+        // It should not be: something else froze it, or this is the "stuck in the air" bug again.
+        if (!unloading && native_invoker::find_handler(kIsEntityFrozen) && exists(g_landing.entity) &&
+            !trainer_features::enabled(Toggle::FreezePosition) && !trainer_features::teleport_busy() &&
+            invoke<bool>(kIsEntityFrozen, g_landing.entity))
+            gta6master_log::write("Noclip: what flew is still frozen, by something other than noclip.");
         end_landing();
     }
     if (unloading || !g_enabled.load(std::memory_order_acquire)) {
+        if (!unloading) undo_hotkey_descent();
         stop(unloading);
         if (unloading) end_landing();
+        return;
+    }
+    // Scripts go on while the game is paused, but the pause menu needs the whole pad and nobody sees
+    // the character move: wait. A key held in that menu must be let go before it flies.
+    if (native_invoker::game_paused().value_or(false)) {
+        pad_filter::hold_movement(false);
+        g_started = false;
         return;
     }
     const auto me = invoke<Ped>(kGetPlayerPed, std::int32_t{0});
@@ -367,6 +424,12 @@ void step() noexcept {
     const auto& want = driving ? vehicle : me;
     if (g_flight.on && (!(want == g_flight.entity) || !exists(g_flight.entity))) let_go();
     if (!g_flight.on) grab(want, driving ? me : Ped{});
+    if (!g_started) {
+        g_started = true;
+        g_ctrl_for_hotkey.store(false, std::memory_order_release);
+        g_keys.start(vertical_keys());
+        dt = 0.0f;  // the time since the last frame is the time noclip was off
+    }
     pad_filter::hold_movement(true);  // WASD and the left stick must not walk or drive
     fly(dt);
 }
@@ -415,6 +478,8 @@ void set_transparency(int percent) noexcept {
     g_transparency.store(std::clamp(percent, 0, 100), std::memory_order_release);
     g_refresh_alpha.store(true, std::memory_order_release);
 }
+
+void ctrl_was_for_hotkey() noexcept { g_ctrl_for_hotkey.store(true, std::memory_order_release); }
 
 void set_menu_open(bool open) noexcept { g_menu_open.store(open, std::memory_order_release); }
 

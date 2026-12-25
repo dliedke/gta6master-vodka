@@ -1057,6 +1057,7 @@ public:
                 GetForegroundWindow() == window_;
             pad_filter::set_blocked(menu_has_input);
             noclip::set_menu_open(menu_has_input);
+            check_resume(game, escape);
         }
         close(game, false);
         pad_filter::set_blocked(false);
@@ -1108,15 +1109,31 @@ private:
     // has run a few frames after the release. If the trainer took focus earlier, the runner
     // stopped passing input to the game before the pause menu opened. Returns true when Esc
     // was sent.
+    //
+    // Esc only toggles the pause menu, so nothing is sent while the game is paused already: that
+    // would let the world go on behind the menu.
     bool pause_game_before_menu(HWND game) {
+        // Opened again right after closing: the game needs up to a second to act on that Esc.
+        while (resume_sent_ && native_invoker::game_paused().value_or(false) &&
+               GetTickCount64() - resume_sent_ < kPauseSettleMs) Sleep(10);
+        const bool still_ours = paused_by_menu_ || resume_sent_ != 0;
+        resume_sent_ = 0;
         paused_by_menu_ = false;
         if (!auto_pause_enabled() || GetForegroundWindow() != game) return false;
+        if (native_invoker::game_paused().value_or(false)) {
+            paused_by_menu_ = still_ours;
+            gta6master_log::write(still_ours ?
+                "Auto-pause: the game is still paused from the last time the menu was open." :
+                "Auto-pause: the game is already paused, so it stays paused after the menu closes.");
+            return false;
+        }
         if (!send_escape()) {
             gta6master_log::write("Auto-pause: could not send Esc to the game.");
             return false;
         }
         wait_game_frames(6, 200, 800);
         paused_by_menu_ = true;
+        pause_sent_ = GetTickCount64();
         gta6master_log::write("Auto-pause: sent Esc to the game before showing the menu.");
         return true;
     }
@@ -1124,15 +1141,62 @@ private:
     // Undoes pause_game_before_menu when the menu closes: Esc again once the game has focus.
     void resume_game_after_menu(HWND game) {
         if (!paused_by_menu_) return;
-        paused_by_menu_ = false;
         if (!IsWindow(game) || IsIconic(game)) return;
+        // The Esc has to reach the game like one from the keyboard: as a pad button too.
+        pad_filter::set_blocked(false);
         Sleep(120); // Give the game a moment to take focus.
         if (GetForegroundWindow() != game) {
             gta6master_log::write("Auto-pause: the game is not in front after closing the menu, so it was not resumed.");
             return;
         }
-        if (send_escape()) gta6master_log::write("Auto-pause: sent Esc to resume the game after closing the menu.");
-        else gta6master_log::write("Auto-pause: could not send Esc to resume the game.");
+        paused_by_menu_ = false;
+        while (!native_invoker::game_paused().value_or(true) &&
+               GetTickCount64() - pause_sent_ < kPauseSettleMs) Sleep(10);
+        if (!native_invoker::game_paused().value_or(true)) {
+            gta6master_log::write("Auto-pause: the game is not paused any more, so no Esc was sent.");
+            return;
+        }
+        if (!send_escape()) {
+            gta6master_log::write("Auto-pause: could not send Esc to resume the game.");
+            return;
+        }
+        gta6master_log::write("Auto-pause: sent Esc to resume the game after closing the menu.");
+        resume_sent_ = GetTickCount64();
+        resume_retries_ = 0;
+    }
+
+    // Every pass of the loop: did the game really resume? An Esc can get lost, and the game then
+    // stands still until the menu is opened and closed again.
+    void check_resume(HWND game, bool escape) {
+        const auto paused = native_invoker::game_paused();
+        const bool menu_open = IsWindowVisible(window_) && !overlay_active_;
+        // The player left the pause menu without the trainer: a later pause is not the menu's.
+        if (!menu_open && paused == false) paused_by_menu_ = false;
+        if (!resume_sent_) return;
+        const auto now = GetTickCount64();
+        if (!paused) {
+            resume_sent_ = 0;
+        } else if (!*paused) {
+            gta6master_log::write("Auto-pause: the game resumed " + std::to_string(now - resume_sent_) +
+                " ms after Esc number " + std::to_string(resume_retries_ + 1) + ".");
+            resume_sent_ = 0;
+        } else if (menu_open || GetForegroundWindow() != game) {
+            resume_sent_ = 0;
+        } else {
+            // A press of the player's own is given the same time as ours.
+            XINPUT_GAMEPAD pad{};
+            if (escape || (pad_filter::latest(pad) && (pad.wButtons & (XINPUT_GAMEPAD_START | XINPUT_GAMEPAD_B))))
+                resume_sent_ = now;
+            if (now - resume_sent_ < kResumeRetryMs) return;
+            if (resume_retries_ >= 2 || !send_escape()) {
+                gta6master_log::write("Auto-pause: the game is still paused.");
+                resume_sent_ = 0;
+                return;
+            }
+            ++resume_retries_;
+            resume_sent_ = GetTickCount64();
+            gta6master_log::write("Auto-pause: the game was still paused, sent Esc again.");
+        }
     }
 
     // Falls back to English when the language's script has no loaded font. Latin languages also
@@ -1640,6 +1704,8 @@ private:
             gta6master_log::write("Option hotkey " + key + ": " + spec.id + " is not available.");
         } else {
             const bool wanted = !spec.enabled();
+            if (!wanted && std::get<Option>(hotkey.target) == Option::Noclip && (hotkey.modifiers & kHotkeyCtrl))
+                noclip::ctrl_was_for_hotkey();
             if (spec.set(wanted)) {
                 ok = true;
                 snprintf(message, sizeof(message), "%s: %s", label.c_str(), text(wanted ? Text::On : Text::Off));
@@ -4366,6 +4432,11 @@ private:
     UINT menu_hotkey_primary_{VK_INSERT};
     bool close_requested_{}; // Set by the X button in draw(), handled by run().
     bool paused_by_menu_{};  // The menu sent Esc to pause the game when it opened.
+    static constexpr ULONGLONG kPauseSettleMs = 1500;  // The game's pause follows Esc within this time.
+    static constexpr ULONGLONG kResumeRetryMs = 2000;
+    ULONGLONG pause_sent_{};
+    ULONGLONG resume_sent_{};  // Waiting for the game to resume since then; 0 when not.
+    int resume_retries_{};
     UINT menu_hotkey_secondary_{VK_HOME};
     UINT waypoint_hotkey_{VK_END};
     bool controller_shortcut_{true};

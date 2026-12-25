@@ -1038,6 +1038,7 @@ void hold_tick(Entity entity, ULONGLONG now) {
     const bool home = teleport.hold == Teleport::Hold::Origin;
     const auto spot = home ? teleport.origin : teleport.target;
     const auto elapsed = now - teleport.held;
+    invoke<void>(freeze, entity, true); // noclip uses the same request: switched off meanwhile, it took it back
     if (elapsed >= 100) {
         const auto at = invoke<Vector3>(coordinates, entity, true);
         const float drift = finite(at) ? std::hypot(at.x - spot.x, at.y - spot.y, at.z - spot.z) : 0.0f;

@@ -17,6 +17,10 @@ void set_speed(float factor) noexcept;
 [[nodiscard]] int transparency() noexcept;   // percent, 0-100
 void set_transparency(int percent) noexcept;
 
+// A hotkey pressed with Ctrl is about to switch noclip off. Ctrl also means down, so what it went
+// down since that key press is undone. Any thread.
+void ctrl_was_for_hotkey() noexcept;
+
 // The menu has the keyboard: hold still. Any thread.
 void set_menu_open(bool open) noexcept;
 
