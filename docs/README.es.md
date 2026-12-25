@@ -34,6 +34,27 @@ Un trainer para el modo de un jugador de GTA VI en Windows x64. Es un fork de [o
 
 Inyecta en el juego, no en su launcher. Mientras el menú está abierto, el juego deja de leer el teclado y el ratón.
 
+## Avisos del antivirus
+
+Es habitual que los antivirus marquen por error los trainers de juegos (falso positivo), y este no es una excepción. Windows Defender puede llamarlo `Wacatac`, `Bearfoos` o algo parecido. Ocurre porque un trainer inyecta una DLL en otro programa, como hace algún malware, y porque estos archivos no tienen certificado de firma de código. Todo el código fuente está en este repositorio, así que puedes leerlo o compilarlo tú mismo.
+
+1. Descarga el trainer solo desde la [página de versiones](https://github.com/dliedke/gta6trainer/releases) y compara el SHA-256 del ZIP con el de las notas de la versión. Si no coincide, borra el archivo.
+2. Crea una carpeta solo para el trainer y excluye únicamente esa carpeta. En PowerShell como administrador, con tu propia ruta:
+
+   ```powershell
+   Add-MpPreference -ExclusionPath 'C:\Games\gta6trainer'
+   ```
+
+3. Extrae el ZIP en esa carpeta. Si el antivirus ya eliminó algún archivo, extráelo de nuevo.
+
+Defender deja de analizar la carpeta excluida, así que no guardes nada más en ella y nunca desactives el antivirus por completo. Para deshacer la exclusión:
+
+```powershell
+Remove-MpPreference -ExclusionPath 'C:\Games\gta6trainer'
+```
+
+Si compilas el trainer tú mismo, excluye la carpeta `build` de la misma forma.
+
 ## Novedades de este fork
 
 - **Forma del cuerpo.** En la pestaña Atributos, activa **Cambiar la forma del cuerpo (experimental)** y mueve los controles de **grasa** y **músculo** para hacer a Lucia o a Jason más gordos, más delgados o más musculosos, cada uno por separado. Se ve al instante y nada se guarda en la partida: al desactivarlo vuelve su propio cuerpo. Portado de Kerosene, que se basa en el Modmee Character Editor y en la investigación de KLVS y Z-ROX.

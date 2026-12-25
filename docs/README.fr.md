@@ -34,6 +34,27 @@ Un trainer solo pour GTA VI sous Windows x64. C’est un fork de [oakboat/gta6ma
 
 Injectez dans le jeu lui-même, pas dans son launcher. Tant que le menu est ouvert, le jeu ne lit plus le clavier ni la souris.
 
+## Alertes de l'antivirus
+
+Les antivirus signalent souvent les trainers de jeux par erreur (faux positif), et celui-ci n'y échappe pas. Windows Defender peut l'appeler `Wacatac`, `Bearfoos` ou autre. La raison : un trainer injecte une DLL dans un autre programme, comme le font certains logiciels malveillants, et ces fichiers n'ont pas de certificat de signature de code. Tout le code source est dans ce dépôt : vous pouvez le lire ou le compiler vous-même.
+
+1. Téléchargez le trainer uniquement depuis la [page des versions](https://github.com/dliedke/gta6trainer/releases) et comparez le SHA-256 du ZIP avec celui des notes de version. S'il est différent, supprimez le fichier.
+2. Créez un dossier réservé au trainer et excluez uniquement ce dossier. Dans PowerShell en tant qu'administrateur, avec votre propre chemin :
+
+   ```powershell
+   Add-MpPreference -ExclusionPath 'C:\Games\gta6trainer'
+   ```
+
+3. Extrayez le ZIP dans ce dossier. Si l'antivirus a déjà supprimé un fichier, extrayez-le de nouveau.
+
+Defender n'analyse plus un dossier exclu : n'y mettez rien d'autre et ne désactivez jamais complètement l'antivirus. Pour annuler l'exclusion :
+
+```powershell
+Remove-MpPreference -ExclusionPath 'C:\Games\gta6trainer'
+```
+
+Si vous compilez le trainer vous-même, excluez le dossier `build` de la même façon.
+
 ## Nouveautés de ce fork
 
 - **Morphologie.** Dans l’onglet Attributs, activez **Modifier la morphologie (expérimental)** et déplacez les curseurs de **graisse** et de **muscles** pour rendre Lucia ou Jason plus gros, plus minces ou plus musclés, chacun séparément. L’effet est immédiat et rien n’est écrit dans la sauvegarde : une fois désactivé, leur propre corps revient. Porté depuis Kerosene, qui s’appuie sur le Modmee Character Editor et les recherches de KLVS et Z-ROX.

@@ -34,6 +34,27 @@ Een singleplayer-trainer voor GTA VI op Windows x64. Dit is een fork van [oakboa
 
 Injecteer in het spel zelf, niet in de launcher. Zolang het menu open is, leest het spel je toetsenbord en muis niet.
 
+## Waarschuwingen van de virusscanner
+
+Virusscanners merken gametrainers vaak ten onrechte aan als malware (vals alarm), en deze is geen uitzondering. Windows Defender kan hem `Wacatac`, `Bearfoos` of iets dergelijks noemen. Dat komt doordat een trainer een DLL in een ander programma injecteert, zoals sommige malware ook doet, en doordat deze bestanden geen certificaat voor codeondertekening hebben. Alle broncode staat in deze repository, dus je kunt die lezen of zelf bouwen.
+
+1. Download de trainer alleen van de [releasepagina](https://github.com/dliedke/gta6trainer/releases) en vergelijk de SHA-256 van het ZIP-bestand met die in de release-opmerkingen. Klopt die niet, verwijder het bestand dan.
+2. Maak een map alleen voor de trainer en sluit alleen die map uit. In PowerShell als administrator, met je eigen pad:
+
+   ```powershell
+   Add-MpPreference -ExclusionPath 'C:\Games\gta6trainer'
+   ```
+
+3. Pak het ZIP-bestand uit in die map. Heeft de virusscanner al een bestand verwijderd, pak het dan opnieuw uit.
+
+Defender controleert een uitgesloten map niet meer, dus bewaar er niets anders in en zet de virusscanner nooit helemaal uit. Zo maak je de uitsluiting ongedaan:
+
+```powershell
+Remove-MpPreference -ExclusionPath 'C:\Games\gta6trainer'
+```
+
+Bouw je de trainer zelf, sluit dan de map `build` op dezelfde manier uit.
+
 ## Nieuw in deze fork
 
 - **Lichaamsvorm.** Zet op het tabblad Attributen **Lichaamsvorm wijzigen (experimenteel)** aan en verschuif de regelaars voor **vet** en **spieren** om Lucia of Jason dikker, dunner of gespierder te maken, elk apart. Het is meteen te zien en er komt niets in je save: uitgeschakeld komt het eigen lichaam terug. Overgenomen uit Kerosene, dat voortbouwt op de Modmee Character Editor en het onderzoek van KLVS en Z-ROX.

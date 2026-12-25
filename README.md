@@ -34,6 +34,27 @@ A single-player GTA VI trainer for Windows x64. This is a fork of [oakboat/gta6m
 
 Inject into the game itself, not into its launcher. While the menu is open, the game stops reading your keyboard and mouse.
 
+## Antivirus warnings
+
+Antivirus programs often flag game trainers by mistake (a false positive), and this one is no exception. Windows Defender may call it `Wacatac`, `Bearfoos` or something similar. The reason is that a trainer injects a DLL into another program, as some malware does, and that these files have no code signing certificate. The full source code is in this repository, so you can read it or build it yourself.
+
+1. Download the trainer only from the [releases page](https://github.com/dliedke/gta6trainer/releases), and compare the ZIP's SHA-256 with the one in the release notes. If it does not match, delete the file.
+2. Create a folder just for the trainer and exclude only that folder. In PowerShell as administrator, with your own path:
+
+   ```powershell
+   Add-MpPreference -ExclusionPath 'C:\Games\gta6trainer'
+   ```
+
+3. Extract the ZIP into that folder. If the antivirus already removed a file, extract it again.
+
+Defender no longer checks an excluded folder, so do not keep anything else in it, and never turn the antivirus off completely. To undo the exclusion:
+
+```powershell
+Remove-MpPreference -ExclusionPath 'C:\Games\gta6trainer'
+```
+
+If you build the trainer yourself, exclude the `build` folder in the same way.
+
 ## What's new in this fork
 
 - **Body shape.** On the Attributes tab, turn on **Change body shape (experimental)** and move the **fat** and **muscle** sliders to make Lucia or Jason fatter, thinner or more muscular, each on their own. It shows at once, and nothing goes into your save: switched off, their own body comes back. Ported from Kerosene, which builds on the Modmee Character Editor and the research of KLVS and Z-ROX.

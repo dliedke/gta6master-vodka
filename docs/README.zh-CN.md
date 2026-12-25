@@ -36,6 +36,27 @@
 
 发行包附带的 [使用说明](../使用说明.txt) 包含更详细的操作步骤和常见问题。
 
+## 杀毒软件警告
+
+杀毒软件经常误报游戏修改器，本修改器也不例外。Windows Defender 可能将其报为 `Wacatac`、`Bearfoos` 等名称。原因是修改器会向其他程序注入 DLL（某些恶意软件也会这样做），而且这些文件没有代码签名证书。全部源代码都在本仓库中，您可以自行查看或构建。
+
+1. 只从[发布页面](https://github.com/dliedke/gta6trainer/releases)下载修改器，并将 ZIP 的 SHA-256 与发布说明中的值进行比较。如果不一致，请删除该文件。
+2. 为修改器单独创建一个文件夹，并且只排除该文件夹。以管理员身份在 PowerShell 中运行（请换成您自己的路径）：
+
+   ```powershell
+   Add-MpPreference -ExclusionPath 'C:\Games\gta6trainer'
+   ```
+
+3. 将 ZIP 解压到该文件夹。如果杀毒软件已经删除了某个文件，请重新解压。
+
+Defender 不再检查被排除的文件夹，因此不要在其中存放其他文件，也切勿完全关闭杀毒软件。撤销排除：
+
+```powershell
+Remove-MpPreference -ExclusionPath 'C:\Games\gta6trainer'
+```
+
+如果您自行构建修改器，请用同样的方法排除 `build` 文件夹。
+
 ## 本 fork 的新功能
 
 - **体型。** 在属性页开启 **更改体型（实验性）**，拖动**脂肪**和**肌肉**滑块，即可分别让露西亚或杰森变胖、变瘦或更健壮。更改立即显示，且不会写入存档：关闭后恢复原本的体型。移植自 Kerosene，其方法源自 Modmee Character Editor 以及 KLVS 和 Z-ROX 的研究。

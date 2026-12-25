@@ -34,6 +34,27 @@ Ein Einzelspieler-Trainer für GTA VI unter Windows x64. Dies ist ein Fork von [
 
 Injiziere in das Spiel selbst, nicht in den Launcher. Solange das Menü geöffnet ist, liest das Spiel weder Tastatur noch Maus.
 
+## Warnungen des Virenscanners
+
+Virenscanner stufen Trainer für Spiele oft fälschlich als Schadsoftware ein (Fehlalarm), und dieser ist keine Ausnahme. Windows Defender nennt ihn zum Beispiel `Wacatac` oder `Bearfoos`. Der Grund: Ein Trainer injiziert eine DLL in ein anderes Programm, wie es auch manche Schadsoftware tut, und diese Dateien haben kein Zertifikat für Codesignatur. Der gesamte Quellcode liegt in diesem Repository, du kannst ihn also lesen oder selbst bauen.
+
+1. Lade den Trainer nur von der [Release-Seite](https://github.com/dliedke/gta6trainer/releases) herunter und vergleiche den SHA-256-Wert des ZIP-Archivs mit dem in den Release-Notizen. Stimmt er nicht überein, lösche die Datei.
+2. Lege einen Ordner nur für den Trainer an und schließe nur diesen Ordner aus. In PowerShell als Administrator, mit deinem eigenen Pfad:
+
+   ```powershell
+   Add-MpPreference -ExclusionPath 'C:\Games\gta6trainer'
+   ```
+
+3. Entpacke das ZIP-Archiv in diesen Ordner. Hat der Virenscanner schon eine Datei entfernt, entpacke es noch einmal.
+
+Defender prüft einen ausgeschlossenen Ordner nicht mehr. Bewahre darin also nichts anderes auf und schalte den Virenscanner nie ganz aus. So machst du den Ausschluss rückgängig:
+
+```powershell
+Remove-MpPreference -ExclusionPath 'C:\Games\gta6trainer'
+```
+
+Wenn du den Trainer selbst baust, schließe den Ordner `build` genauso aus.
+
 ## Neu in diesem Fork
 
 - **Körperform.** Schalte im Tab Attribute **Körperform ändern (experimentell)** ein und bewege die Regler für **Fett** und **Muskeln**, um Lucia oder Jason dicker, dünner oder muskulöser zu machen, jede Figur für sich. Es zeigt sich sofort, und nichts landet im Spielstand: Ausgeschaltet kommt der eigene Körper zurück. Portiert aus Kerosene, das auf dem Modmee Character Editor und der Forschung von KLVS und Z-ROX aufbaut.
