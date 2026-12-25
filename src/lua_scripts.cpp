@@ -6,6 +6,7 @@
 #include "noclip.hpp"
 #include "super_jump.hpp"
 #include "body_shape.hpp"
+#include "phone_shop.hpp"
 #include "i18n.hpp"
 #include "logger.hpp"
 #include "native_invoker.hpp"
@@ -1061,6 +1062,7 @@ constexpr TrainerOption kTrainerOptions[]{
     {"super_jump_explosive_landing", super_jump::available, super_jump::explosive_landing,
         super_jump::set_explosive_landing},
     {"body_shape", body_shape::available, body_shape::enabled, body_shape::set_enabled},
+    {"phone_shop", phone_shop::available, phone_shop::enabled, phone_shop::set_enabled},
     {"auto_walk", game_features::auto_walk_available, game_features::auto_walk_enabled,
         game_features::set_auto_walk_enabled},
     {"drunk_effect", game_features::drunk_effect_available, game_features::drunk_effect_enabled,

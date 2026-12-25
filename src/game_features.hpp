@@ -80,6 +80,9 @@ bool save_current_location(std::string name);
 bool remove_saved_location(std::string name);
 bool teleport_to_location(saved_locations::Location location);
 bool teleport_to_contact(ContactPlace place);
+bool teleport_near(std::string name, float x, float y, float z); // To the street next to it.
+// Runs `action` on the script thread with where the player (or the vehicle) is; the location has no name.
+bool with_player_position(const char* name, std::function<i18n::Text(const saved_locations::Location&)> action);
 [[nodiscard]] bool stamina_modifiers_available() noexcept;
 bool set_stamina_modifiers(float depletion, float recharge);
 bool reset_stamina_modifiers();

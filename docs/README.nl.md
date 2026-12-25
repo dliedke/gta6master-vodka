@@ -101,6 +101,7 @@ Bouw je de trainer zelf, sluit dan de map `build` op dezelfde manier uit.
 | Wapens | Wapens krijgen en uitrusten, wapencollecties, munitie bijvullen, oneindige munitie en explosieve munitie |
 | Kaart | Teleporteren naar het waypoint en automatisch, opgeslagen locaties, coördinaten, teleport ongedaan maken |
 | Wereld | Tijd en weer, experimentele sneeuw (zachte vlokken die de straten wit maken, een visueel effect), spelsnelheid (0.1x-2x), verkeers- en voetgangersdichtheid, stroomuitval, acties in de omgeving |
+| Winkel | Experimenteel. Koop vastgoed en voertuigen hier of via de optionele telefoonapp. Haal inkomsten handmatig of elke 5 minuten speeltijd op. Aankopen gelden voor al je opgeslagen spellen. |
 | Scripts | Je eigen Lua-tabbladen en automatiseringen |
 | Instellingen | Taal, menutoetsen, waypoint-toets en sneltoetsen voor opties |
 

@@ -101,6 +101,7 @@ Si vous compilez le trainer vous-même, excluez le dossier `build` de la même f
 | Armes | Obtenir et équiper des armes, collections d’armes, recharge, munitions infinies et munitions explosives |
 | Carte | Téléportation au point de passage et automatique, lieux enregistrés, coordonnées, annulation de téléportation |
 | Monde | Heure et météo, neige expérimentale (de gros flocons qui blanchissent les rues, effet visuel), vitesse du jeu (0.1x-2x), densité de la circulation et des piétons, panne de courant, actions sur la zone proche |
+| Boutique | Fonction expérimentale. Achetez des biens immobiliers et des véhicules ici ou via l’appli mobile facultative. Récupérez vos revenus manuellement ou toutes les 5 minutes de jeu. Les achats sont communs à toutes vos sauvegardes. |
 | Scripts | Vos propres onglets et automatisations Lua |
 | Paramètres | Langue, touches du menu, touche du point de passage et raccourcis des options |
 

@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <functional>
 
 namespace player_progress {
 bool attributes_available() noexcept;
@@ -28,7 +29,15 @@ bool set_criminal_score(int character, int score);
 bool criminal_lock_enabled(int character) noexcept;
 bool set_criminal_lock(int character, bool enabled);
 bool cash_transactions_available() noexcept;
-bool add_cash(std::int64_t amount);
+// `done` runs on the script thread with what the balance confirmed: all of it, less, or 0. Not called when this
+// returns false.
+bool add_cash(std::int64_t amount, std::function<void(std::int64_t arrived)> done = {});
+std::int64_t cash_now() noexcept; // For the menu: read twice a second while it is asked for, -1 until then.
+// Paying with cash: the price or nothing. Any thread that runs scripts. The game books the change a moment later, so
+// after Paid `done` runs once on the script thread: false when the money was still there after 10 s.
+enum class Spend { Paid, Busy, TooExpensive, NotReady, Refused, Fault };
+bool spend_available() noexcept;
+Spend spend_cash(std::int64_t amount, std::uint32_t& transaction, std::function<void(bool charged)> done);
 bool cash_busy() noexcept; // A cash or BuckMe transaction is waiting for the game.
 // BuckMe, the bank account. The balance is refreshed once a second; -1 while it can't be read.
 bool bank_available() noexcept;

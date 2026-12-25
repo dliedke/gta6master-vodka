@@ -3,6 +3,7 @@
 #include "game_features.hpp"
 #include "native_invoker.hpp"
 #include "process_memory.hpp"
+#include "script_lock.hpp"
 #include "logger.hpp"
 #include <Windows.h>
 #include <algorithm>
@@ -12,7 +13,9 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <span>
 #include <string>
+#include <utility>
 
 namespace player_progress {
 namespace {
@@ -33,14 +36,26 @@ constexpr int profile_values[]{7, 5, 4, 2};
 constexpr float profile_scores[]{0.0f, -26.0f, -56.0f, -85.0f};
 constexpr int irredeemable = 4, irredeemable_condition = 3;
 constexpr std::uint64_t get_player = 0x2DFE46C8D8A0DAA1;
-std::atomic<bool> cash_active{};
+// One transaction at a time waits for the balance: claimed first, active once `cash` or `payment` is filled in.
+std::atomic<bool> cash_claimed{}, cash_active{}, payment_active{};
 struct Cash {
     Ped ped{};
     void* inventory{};
-    std::int64_t remaining{}, expected{};
+    std::int64_t remaining{}, expected{}, batch{}, arrived{};
     ULONGLONG submitted{};
     std::uint32_t transaction{};
+    std::function<void(std::int64_t)> done{};
 } cash;
+struct Payment {
+    void* inventory{};
+    std::int64_t before{}, amount{};
+    std::uint32_t bucket{};  // the pocket or the bank
+    ULONGLONG submitted{}, due{};
+    std::function<void(bool)> done{};
+} payment;
+std::atomic<ULONGLONG> cash_watched{};  // when the menu last asked for the balance, like `watched`
+std::atomic<std::int64_t> cash_cached{-1};
+ULONGLONG cash_refresh_due{};
 int pending_relation{-1};
 bool relation_quiet{};
 ULONGLONG relation_due{};
@@ -122,11 +137,11 @@ void* inventory() noexcept {
     fault_guard::guarded([&] { result = reinterpret_cast<void* (*)()>(game_image_base() + 0x02EDE700)(); });
     return result;
 }
-bool cash_balance(void* owner, std::int64_t& result) noexcept {
+bool cash_balance(void* owner, std::int64_t& result, std::uint32_t bucket = 0x96F2DE61) noexcept {
     bool valid = false;
     fault_guard::guarded([&] {
         result = reinterpret_cast<std::int64_t (*)(void*, std::uint32_t, std::uint32_t)>(
-            game_image_base() + 0x00B1EF00)(owner, 0x7C407083, 0x96F2DE61);
+            game_image_base() + 0x00B1EF00)(owner, 0x7C407083, bucket);
         valid = result >= 0;
     });
     return valid;
@@ -161,9 +176,22 @@ bool grant_cash(void* owner, std::int64_t amount, std::uint32_t& transaction) no
     return granted;
 }
 void finish_cash(Text result) {
-    cash_active.store(false);
+    const auto done = std::move(cash.done);
+    const auto arrived = cash.arrived;
     cash = {};
+    cash_active.store(false);
+    cash_claimed.store(false);
     game_features::report_status(result);
+    if (done) done(arrived);
+}
+void finish_payment(bool charged) {
+    gta6master_log::write("Cash payment of " + std::to_string(payment.amount) +
+        (charged ? " confirmed" : " did not leave the balance"));
+    const auto done = std::move(payment.done);
+    payment = {};
+    payment_active.store(false);
+    if (done) done(charged);
+    cash_claimed.store(false);  // Last: until then the good cannot be sold.
 }
 bool submit_cash_batch() {
     std::int64_t before{};
@@ -173,6 +201,7 @@ bool submit_cash_batch() {
     cash.expected = before + amount;
     if (!grant_cash(cash.inventory, amount, cash.transaction)) return false;
     cash.remaining -= amount;
+    cash.batch = amount;
     cash.submitted = GetTickCount64();
     gta6master_log::write("Cash reward transaction " + std::to_string(cash.transaction) +
         " submitted; awaiting balance " + std::to_string(cash.expected));
@@ -226,7 +255,7 @@ struct alignas(16) SlotList {
     std::uint8_t own[4 * slot_size];
 };
 static_assert(offsetof(SlotList, data) == 0x08 && offsetof(SlotList, own) == 0x10);
-std::atomic<int> bank_code_state{}; // 0 not checked, 1 matches, -1 differs
+std::atomic<int> bank_code_state{}, spend_code_state{}; // 0 not checked, 1 matches, -1 differs
 std::atomic<bool> bank_faulted{}, bank_active{};
 std::atomic<std::int64_t> bank_cached{-1};
 ULONGLONG bank_refresh_due{};
@@ -236,25 +265,27 @@ struct BankDeposit {
 } bank;
 enum class Deposit { Taken, NotReady, Refused, Full, Fault };
 
-bool bank_code_matches() noexcept {
-    if (const auto state = bank_code_state.load()) return state > 0;
+bool code_matches(std::span<const CodeBytes> expected, std::atomic<int>& state, const char* feature) noexcept {
+    if (const auto known = state.load()) return known > 0;
     if (!ready()) return false; // Before game_image_base(): without a game image that scans memory on every call.
     const auto base = game_image_base();
     if (!base) return false;
-    for (const auto& code : bank_code) {
+    for (const auto& code : expected) {
         std::uint8_t now[12]{};
         if (!read(base + code.rva, now) || std::memcmp(now, code.bytes, sizeof(now)) != 0) {
             char rva[16]{};
             std::snprintf(rva, sizeof(rva), "%08X", code.rva);
-            gta6master_log::write(std::string("BuckMe is off: the game code at RVA ") + rva + " is not the expected one");
-            bank_code_state.store(-1);
+            gta6master_log::write(std::string(feature) + " is off: the game code at RVA " + rva +
+                " is not the expected one");
+            state.store(-1);
             return false;
         }
     }
-    bank_code_state.store(1);
-    gta6master_log::write("BuckMe: game code matches");
+    state.store(1);
+    gta6master_log::write(std::string(feature) + ": game code matches");
     return true;
 }
+bool bank_code_matches() noexcept { return code_matches(bank_code, bank_code_state, "BuckMe"); }
 void bank_fault(const char* where) {
     if (!bank_faulted.exchange(true))
         gta6master_log::write(std::string("BuckMe: ") + where + " faulted; BuckMe is off until the trainer is reloaded");
@@ -385,6 +416,98 @@ bool queue_bank(std::int64_t amount, bool absolute) {
         if (amount < before) return Text::BankCannotLower;
         return deposit(before, amount - before);
     });
+}
+
+// ---- Paying with cash (the shop) ----------------------------------------------------------------------------------------
+// What the game's own item removal (worker RVA 0x2EC1E50) does for an amount of cash: find the stacks, book one change per
+// stack and commit. As in the game's own payments (RVA 0x3D5E030), the pocket pays when it covers the price, otherwise the
+// bank pays all of it: the pocket holds little (20,000 in the save this was checked with).
+constexpr std::uint32_t cash_bucket = 0x96F2DE61, purchase_reason = 0x05A6C39D;
+constexpr std::uintptr_t cash_balance_getter = 0x00B1EF00;  // int64 (query*, item, bucket)
+constexpr std::uintptr_t find_owned_slots = 0x02EC22C0;     // uint8 (query*, item, amount, SlotList*, definition*, null)
+constexpr std::uintptr_t add_removal = 0x05B66D00;          // uint8 (tx*, Removal*, uint8): a jump to 0x1D82990
+constexpr std::uintptr_t removal_vtable = 0x066E4B30, removal_destructor = 0x011A1D60;
+struct Removal {
+    std::uintptr_t vtable{};
+    std::uint64_t reserved{};
+    std::uint32_t reason{};
+    std::uint32_t flags{};
+    std::uint8_t slot[16]{};  // the stack's instance id
+    std::int64_t amount{};
+    std::uint32_t item{};
+};
+static_assert(sizeof(Removal) == 0x38 && offsetof(Removal, slot) == 0x18 && offsetof(Removal, amount) == 0x28 &&
+    offsetof(Removal, item) == 0x30);
+constexpr CodeBytes spend_code[]{
+    {cash_balance_getter, {0x56, 0x57, 0x53, 0x48, 0x81, 0xEC, 0xA0, 0x00, 0x00, 0x00, 0x48, 0x89}},
+    {find_owned_slots, {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x53, 0x48, 0x81, 0xEC}},
+    {add_removal, {0xE9, 0x8B, 0xBC, 0x21, 0xFC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC}},
+    {0x01D82990, {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x68, 0x48, 0x8D, 0x44}},
+    {new_transaction, {0x48, 0x83, 0xEC, 0x28, 0x89, 0xD0, 0x48, 0x8D, 0x54, 0x24, 0x27, 0x44}},
+    {commit_transaction, {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x89, 0xD6, 0x49, 0x8B}},
+    {currency_definition, {0x56, 0x48, 0x8B, 0x05, 0x58, 0xE8, 0x87, 0x07, 0x48, 0x85, 0xC0, 0x74}},
+    {game_free, {0xE9, 0x1B, 0x00, 0x00, 0x00, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC}},
+    {script_lock::enter_rva, {0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x28}},
+    {script_lock::leave_rva, {0x48, 0x8B, 0x01, 0xFF, 0x49, 0x10, 0x75, 0x2A, 0x49, 0xB8, 0x00, 0x00}},
+};
+std::atomic<bool> spend_faulted{};
+
+// Under fault_guard and the script lock.
+Spend take_cash(void* owner, std::int64_t amount, std::uint32_t& transaction, std::int64_t& before,
+    std::uint32_t& bucket) {
+    const auto base = game_image_base();
+    const auto query = reinterpret_cast<std::uint64_t>(owner);
+    const auto balance = reinterpret_cast<std::int64_t (*)(std::uint64_t, std::uint32_t, std::uint32_t)>(
+        base + cash_balance_getter);
+    bucket = cash_bucket;
+    before = balance(query, money_item, bucket);
+    if (before < 0) return Spend::NotReady;
+    if (before < amount) {
+        if (const auto bank_money = balance(query, money_item, bank_bucket); bank_money >= amount) {
+            bucket = bank_bucket;
+            before = bank_money;
+        }
+    }
+    if (before < amount) return Spend::TooExpensive;
+    void* definition = reinterpret_cast<void* (*)(std::uint32_t)>(base + currency_definition)(bucket);
+    if (!definition) return Spend::Refused;
+    SlotList slots;
+    slots.capacity = 4;
+    slots.count = 0;
+    slots.data = slots.own;
+    const bool found = reinterpret_cast<std::uint8_t (*)(std::uint64_t, std::uint32_t, std::int64_t, SlotList*, void*,
+        void*)>(base + find_owned_slots)(query, money_item, amount, &slots, definition, nullptr) != 0;
+    const auto none = *reinterpret_cast<const std::uint32_t*>(base + no_transaction);
+    transaction = none;
+    std::uint64_t tx = found ? reinterpret_cast<std::uint64_t (*)(std::uint64_t, std::uint32_t, std::uint8_t,
+        std::uint32_t)>(base + new_transaction)(query, purchase_reason, 0, 0) : 0;
+    if (tx) {
+        std::int64_t covered{};
+        for (std::uint32_t i = 0; slots.data && i < slots.count && i < 64; ++i) {
+            const std::uint8_t* slot = slots.data + i * slot_size;
+            const auto word = [slot](std::size_t at) { return *reinterpret_cast<const std::uint64_t*>(slot + at); };
+            const auto part = static_cast<std::int64_t>(word(0x20));
+            if (!*reinterpret_cast<const std::uint32_t*>(slot + 0x30) || !word(0) || !word(8) || !word(0x10) ||
+                !word(0x18) || part <= 0) continue;
+            Removal removal;
+            removal.vtable = base + removal_vtable;
+            removal.reason = purchase_reason;
+            std::memcpy(removal.slot, slot + 0x10, sizeof(removal.slot));
+            removal.amount = part;
+            removal.item = money_item;
+            if (reinterpret_cast<std::uint8_t (*)(std::uint64_t, Removal*, std::uint8_t)>(base + add_removal)(tx, &removal, 0))
+                covered += part;
+        }
+        // All of the price or nothing.
+        if (covered == amount && *reinterpret_cast<const std::int32_t*>(tx + transaction_changes) > 0)
+            reinterpret_cast<void (*)(std::uint64_t, std::uint32_t*, std::uint64_t*)>(base + commit_transaction)(
+                query, &transaction, &tx);
+        else
+            (*reinterpret_cast<void (***)(std::uint64_t, std::uint32_t)>(tx))[3](tx, 1);
+    }
+    if (slots.data && slots.data != slots.own)
+        reinterpret_cast<void (*)(void*)>(base + game_free)(slots.data);
+    return transaction != none ? Spend::Paid : Spend::Refused;
 }
 
 // Script thread from here to the end of the namespace.
@@ -577,20 +700,72 @@ bool set_criminal_lock(int character, bool enabled) {
 bool cash_transactions_available() noexcept {
     return handlers({get_player}) && executable(0x02EDE700) && executable(0x00B1EF00) && executable(0x01BDFAB0);
 }
-bool add_cash(std::int64_t amount) {
-    if (!cash_transactions_available() || amount <= 0 || amount > 10000000 || cash_active.load()) return false;
-    return game_features::queue_action(Text::ActionQueued, [amount] {
-        if (cash_active.load()) return Text::PlayerActionAlreadyQueued;
+bool add_cash(std::int64_t amount, std::function<void(std::int64_t)> done) {
+    if (!cash_transactions_available() || amount <= 0 || amount > 10000000 || cash_claimed.load()) return false;
+    return game_features::queue_action(Text::ActionQueued, [amount, done = std::move(done)] {
+        if (cash_claimed.exchange(true)) {
+            if (done) done(0);
+            return Text::PlayerActionAlreadyQueued;
+        }
+        const auto failed = [&done](Text result) {
+            cash = {};
+            cash_claimed.store(false);
+            if (done) done(0);
+            return result;
+        };
         const auto ped = invoke<Ped>(get_player, 0);
         auto* owner = inventory();
-        if (!ped.IsValid() || !owner) return Text::LocalPlayerNotReady;
+        if (!ped.IsValid() || !owner) return failed(Text::LocalPlayerNotReady);
         cash = {ped, owner, amount};
-        if (!submit_cash_batch()) { cash = {}; return Text::CashTransactionFailed; }
+        if (!submit_cash_batch()) return failed(Text::CashTransactionFailed);
+        cash.done = done;
         cash_active.store(true);
         return Text::CashTransactionPending;
     });
 }
-bool cash_busy() noexcept { return cash_active.load() || bank_active.load(); }
+std::int64_t cash_now() noexcept { cash_watched.store(GetTickCount64()); return cash_cached.load(); }
+bool spend_available() noexcept {
+    if (spend_faulted.load() || !code_matches(spend_code, spend_code_state, "Paying with cash")) return false;
+    static std::atomic<int> vtable_state{};
+    if (!vtable_state.load()) {
+        std::uintptr_t first{};
+        const auto base = game_image_base();
+        const bool expected = read(base + removal_vtable, first) && first == base + removal_destructor;
+        if (!expected) gta6master_log::write("Paying with cash is off: the change record is not the expected one");
+        vtable_state.store(expected ? 1 : -1);
+    }
+    return vtable_state.load() > 0;
+}
+Spend spend_cash(std::int64_t amount, std::uint32_t& transaction, std::function<void(bool)> done) {
+    if (!spend_available() || amount <= 0) return Spend::NotReady;
+    auto* const owner = inventory();
+    if (!owner) return Spend::NotReady;
+    if (bank_active.load() || cash_claimed.exchange(true)) return Spend::Busy;
+    std::int64_t before{-1};
+    std::uint32_t bucket{cash_bucket};
+    Spend result = Spend::Refused;
+    bool completed{};
+    {
+        const script_lock::Hold lock(game_image_base());
+        completed = fault_guard::guarded([&] { result = take_cash(owner, amount, transaction, before, bucket); });
+    }
+    if (!completed) {
+        spend_faulted.store(true);
+        result = Spend::Fault;
+    }
+    constexpr const char* names[]{"paid", "busy", "not enough cash", "inventory not ready", "refused", "fault"};
+    gta6master_log::write("Paying " + std::to_string(amount) + " of " + std::to_string(before) + (bucket == bank_bucket ? " in the bank: " : " in cash: ") +
+        names[static_cast<int>(result)] +
+        (result == Spend::Paid ? ", transaction " + std::to_string(transaction) : std::string()));
+    if (result == Spend::Paid) {
+        payment = {owner, before, amount, bucket, GetTickCount64(), 0, std::move(done)};
+        payment_active.store(true);
+    } else {
+        cash_claimed.store(false);
+    }
+    return result;
+}
+bool cash_busy() noexcept { return cash_claimed.load() || bank_active.load(); }
 bool bank_available() noexcept { return !bank_faulted.load() && bank_code_matches(); }
 std::int64_t bank_balance() noexcept { return bank_available() ? bank_cached.load() : -1; }
 std::int64_t bank_limit() noexcept { return bank_cap; }
@@ -652,6 +827,23 @@ void tick() {
             finish_bank(balance >= bank.requested ? Text::BankTransactionComplete : Text::BankTransactionPartial, balance);
         else if (now - bank.submitted > 10000) finish_bank(Text::BankTransactionUnconfirmed, balance);
     }
+    if (now >= cash_refresh_due && now - cash_watched.load() < 2000 && cash_transactions_available()) {
+        cash_refresh_due = now + 500;
+        std::int64_t balance{};
+        auto* const owner = inventory();
+        std::int64_t in_bank{};
+        const bool known = owner && cash_balance(owner, balance) && cash_balance(owner, in_bank, bank_bucket);
+        cash_cached.store(known ? std::max(balance, in_bank) : -1);  // What one payment can take, see take_cash.
+    }
+    if (payment_active.load() && now >= payment.due) {
+        payment.due = now + 250;
+        std::int64_t balance{};
+        // After a character switch or a reload nobody can tell any more: it counts as paid.
+        const bool known = inventory() == payment.inventory && cash_balance(payment.inventory, balance, payment.bucket);
+        // A fresh clock: the purchase can be younger than `now`.
+        if (!known || balance <= payment.before - payment.amount || GetTickCount64() - payment.submitted > 10000)
+            finish_payment(!known || balance < payment.before);
+    }
     if (!cash_active.load()) return;
     if (!(invoke<Ped>(get_player, 0) == cash.ped) || inventory() != cash.inventory) {
         finish_cash(Text::CashTransactionInterrupted); return;
@@ -659,6 +851,7 @@ void tick() {
     std::int64_t balance{};
     if (!cash_balance(cash.inventory, balance)) { finish_cash(Text::CashTransactionInterrupted); return; }
     if (balance == cash.expected) {
+        cash.arrived += std::exchange(cash.batch, 0);
         if (cash.remaining == 0) finish_cash(Text::CashTransactionComplete);
         else if (!submit_cash_batch()) finish_cash(Text::CashTransactionFailed);
     } else if (GetTickCount64() - cash.submitted > 10000) finish_cash(Text::CashTransactionUnconfirmed);
@@ -668,6 +861,7 @@ void shutdown() {
     relation_lock.store(false);
     for (auto& lock : profile_locks) lock.on.store(false);
     if (cash_active.load()) finish_cash(Text::CashTransactionInterrupted);
+    if (payment_active.load()) finish_payment(true);
     if (bank_active.exchange(false)) gta6master_log::write("BuckMe: unloaded before the deposit was confirmed");
 }
 } // namespace player_progress

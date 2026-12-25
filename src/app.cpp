@@ -19,6 +19,9 @@
 #include "noclip.hpp"
 #include "super_jump.hpp"
 #include "body_shape.hpp"
+#include "phone_shop.hpp"
+#include "property_catalog.hpp"
+#include "property_shop.hpp"
 
 #include <d3d11.h>
 #include <xinput.h>
@@ -336,7 +339,7 @@ enum class Option {
     InfiniteAmmoClip, InfiniteAmmo, AutoWaypoint, FollowSystemClock, ClockPause, RandomPedsFlee,
     NoRandomPolice, NoRandomTrains, NoRandomBoats, PauseGame, Blackout, GameSpeed, LockLuciaProfile,
     LockJasonProfile, LockRelationship, ExplosiveAmmo, SuperJump, SuperJumpExplosiveLanding, Snow,
-    Noclip, BodyShape, Count
+    Noclip, BodyShape, PhoneShop, Count
 };
 
 struct OptionSpec {
@@ -499,6 +502,9 @@ constexpr OptionSpec option_specs[]{
     {Option::BodyShape, "body_shape", Text::BodyShape,
         [] { return body_shape::available() || body_shape::enabled(); },
         [] { return body_shape::enabled(); }, [](bool value) { return body_shape::set_enabled(value); }},
+    {Option::PhoneShop, "phone_shop", Text::PhoneShop,
+        [] { return phone_shop::available() || phone_shop::enabled(); },
+        [] { return phone_shop::enabled(); }, [](bool value) { return phone_shop::set_enabled(value); }},
 };
 
 #undef TRAINER_TOGGLE
@@ -514,17 +520,19 @@ constexpr bool option_specs_ordered() {
 static_assert(option_specs_ordered(), "option_specs must list every Option in enum order");
 
 // Menu tabs in display order. Search results and jumps refer to tabs by this value.
-enum class MenuTab { Favorites, Player, Attributes, Vehicle, Weapons, Map, World, Session, Logs, Scripts, Settings, Count };
+enum class MenuTab {
+    Favorites, Player, Attributes, Vehicle, Weapons, Map, World, Shop, Session, Logs, Scripts, Settings, Count
+};
 
 constexpr Text menu_tab_labels[]{Text::FavoritesTab, Text::PlayerTab, Text::AttributesTab, Text::VehicleTab,
-    Text::WeaponsTab, Text::MapTab, Text::WorldTab, Text::SessionTab, Text::LogsTab, Text::ScriptsTab,
-    Text::SettingsTab};
+    Text::WeaponsTab, Text::MapTab, Text::WorldTab, Text::ShopTab, Text::SessionTab, Text::LogsTab,
+    Text::ScriptsTab, Text::SettingsTab};
 static_assert(std::size(menu_tab_labels) == static_cast<std::size_t>(MenuTab::Count));
 
 // Tabs the search indexes, in result order. Favorites comes last so options keep their own tab;
 // Session and Logs have no controls.
 constexpr MenuTab searchable_tabs[]{MenuTab::Player, MenuTab::Attributes, MenuTab::Vehicle, MenuTab::Weapons,
-    MenuTab::Map, MenuTab::World, MenuTab::Scripts, MenuTab::Settings, MenuTab::Favorites};
+    MenuTab::Map, MenuTab::World, MenuTab::Shop, MenuTab::Scripts, MenuTab::Settings, MenuTab::Favorites};
 
 constexpr std::size_t recent_search_limit = 8;
 
@@ -971,6 +979,8 @@ public:
             // Game speeds above 1x: the frame timer hook also belongs to this thread.
             if (!world_features::sync_time_scale_hook()) game_features::report_status(Text::GameSpeedFastFailed);
             if (!snow::sync()) game_features::report_status(Text::SnowFailed);
+            property_shop::sync();
+            if (!phone_shop::sync()) game_features::report_status(Text::PhoneShopFailed);
             apply_autostart();
             // Probes every 2 s until the game has a gamepad reading to hook.
             if (native_invoker::ready()) pad_filter::install(native_invoker::game_image_base());
@@ -996,8 +1006,10 @@ public:
                 !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId) ? pad.tab_step : 0;
             const bool escape_pressed = escape && !previous_escape;
             const bool waypoint_pressed = waypoint_hotkey && !previous_waypoint_hotkey;
-            poll_option_hotkeys(game, foreground == game && !IsIconic(game) &&
-                (!IsWindowVisible(window_) || overlay_active_));
+            const bool playing = foreground == game && !IsIconic(game) &&
+                (!IsWindowVisible(window_) || overlay_active_);
+            poll_option_hotkeys(game, playing);
+            announce_phone_purchase(game, playing);
             // Something in the overlay came or went (the hotkey message, the noclip controls).
             update_noclip_pad();
             const auto wanted_layout = wanted_overlay();
@@ -1215,6 +1227,7 @@ private:
         else if (wanted == i18n::Language::Japanese) drawable = japanese_font_available_ || chinese_font_available_;
         else if (wanted == i18n::Language::Arabic) drawable = arabic_font_available_;
         language_ = drawable ? wanted : i18n::Language::English;
+        phone_shop::set_language(wanted);
     }
 
     void load_preferences() {
@@ -1313,6 +1326,19 @@ private:
                 RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS)
             spawn_remove_tracker_ = value != 0;
         trainer_features::set_remove_tracker_on_spawn(spawn_remove_tracker_);
+
+        value = 0;
+        size = sizeof(value);
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"PhoneShopFilter",
+                RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value <= property_catalog::category_count)
+            phone_shop_filter_ = static_cast<int>(value);
+        phone_shop::set_page(phone_shop_filter_, phone_shop_page_);
+
+        size = sizeof(value);
+        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"ShopAutoCollect",
+                RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS)
+            shop_auto_collect_ = value != 0;
+        property_shop::set_auto_collect(shop_auto_collect_);
 
         load_option_hotkeys();  // Before the favorites: they save defaults of their own, see first_run.
         load_favorites();
@@ -1770,12 +1796,23 @@ private:
         show_toast(game, message, ok);
     }
 
-    // The overlay's short message after a hotkey, for 1.8 s.
-    void show_toast(HWND game, const char* message, bool ok) {
+    // The overlay's short message after a hotkey or a purchase in the phone.
+    void show_toast(HWND game, const char* message, bool ok, ULONGLONG duration = 1800) {
         toast_text_ = message;
         toast_ok_ = ok;
-        toast_until_ = GetTickCount64() + 1800;
+        toast_until_ = GetTickCount64() + duration;
         show_overlay(game);
+    }
+
+    // The app only says "Sold"; this says where the player finds it.
+    void announce_phone_purchase(HWND game, bool playing) {
+        const auto purchase = property_shop::take_phone_purchase();
+        if (!purchase || !playing) return;
+        char message[256];
+        snprintf(message, sizeof(message),
+            i18n::utf8(language_, purchase->paid ? Text::PhonePurchaseDone : Text::PhonePurchaseNotPaid),
+            property_shop::name(purchase->good, language_).c_str());
+        show_toast(game, message, purchase->paid, 6000);
     }
 
     bool toast_visible() const { return toast_until_ && GetTickCount64() < toast_until_; }
@@ -2080,6 +2117,8 @@ private:
         overlay_layout_ = layout;
         float width = layout.toast ? 420.0f : layout.speedometer ? 320.0f : 0.0f;
         width *= dpi_scale_;
+        if (layout.toast)
+            width = std::max(width, hint_text_width(toast_text_, 16.0f * dpi_scale_) + 32.0f * dpi_scale_);
         if (layout.noclip) width = std::max(width, noclip_bar_width() + 32.0f * dpi_scale_);
         const int overlay_width = std::clamp(static_cast<int>(width), 1, std::max(1, static_cast<int>(bounds.right - bounds.left)));
         const int overlay_height = static_cast<int>(((layout.speedometer ? 82.0f : 0.0f) + (layout.toast ? 40.0f : 0.0f) +
@@ -2725,6 +2764,200 @@ private:
         ImGui::TextWrapped("%s", text(Text::BankHelp));
         const auto runtime_status = utf8(native_invoker::status());
         ImGui::TextWrapped(text(Text::NativeRuntime), runtime_status.c_str());
+    }
+
+    // Everything (0) or one category (property_catalog::Category + 1).
+    bool shop_category_combo(Text label, int& filter) {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        constexpr Text names[]{Text::ShopEverything, Text::ShopHomes, Text::ShopBusinesses, Text::ShopBoats,
+            Text::ShopCars, Text::ShopBikes, Text::ShopAircraft};
+        static_assert(std::size(names) == property_catalog::category_count + 1);
+        bool changed = false;
+        ImGui::SetNextItemWidth(220.0f * dpi_scale_);
+        if (ImGui::BeginCombo(text(label), text(names[filter]))) {
+            for (int i = 0; i < static_cast<int>(std::size(names)); ++i)
+                if (ImGui::Selectable(text(names[i]), filter == i)) {
+                    filter = i;
+                    changed = true;
+                }
+            ImGui::EndCombo();
+        }
+        return changed;
+    }
+
+    // One line: the name, and `detail` at the right edge.
+    bool shop_row(std::size_t good, bool selected, const std::string& detail) {
+        ImGui::PushID(static_cast<int>(good));
+        const bool chosen = ImGui::Selectable(property_shop::name(good, language_).c_str(), selected);
+        const auto min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
+        const auto size = ImGui::CalcTextSize(detail.c_str());
+        ImGui::GetWindowDrawList()->AddText(ImVec2(max.x - size.x - ImGui::GetStyle().FramePadding.x,
+            (min.y + max.y - size.y) * 0.5f), ImGui::GetColorU32(ImGuiCol_TextDisabled), detail.c_str());
+        ImGui::PopID();
+        return chosen;
+    }
+
+    // The question behind the button drawn just before. True when the player confirms it.
+    bool shop_confirmed(const char* id, bool pressed, Text question, std::size_t good, std::int64_t amount, Text answer) {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        if (pressed) ImGui::OpenPopup(id);
+        if (!ImGui::BeginPopup(id)) return false;
+        ImGui::Text(text(question), property_shop::name(good, language_).c_str(), dollars(amount).c_str());
+        const bool confirmed = ImGui::Button(text(answer));
+        ImGui::SameLine();
+        if (ImGui::Button(text(Text::OptionHotkeyCancel)) || confirmed) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return confirmed;
+    }
+
+    float shop_list_height(std::size_t rows, float most) const {
+        return std::min(static_cast<float>(rows), most) * ImGui::GetTextLineHeightWithSpacing() +
+            ImGui::GetStyle().WindowPadding.y * 2.0f;
+    }
+
+    // What the phone's Vice City Real Estate app sells besides garages. It can be bought here too, and this is
+    // where the player finds what they bought. The lists stay out of the menu search, like the vehicle browser's.
+    void draw_shop_tab() {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        section(text(Text::ShopPhoneSection));
+        ImGui::TextWrapped("%s", text(Text::PhoneShopHelp));
+        ImGui::TextWrapped("%s", text(Text::ShopLocationHelp));
+        option_checkbox(Option::PhoneShop);
+        if (shop_category_combo(Text::PhoneShopFilter, phone_shop_filter_)) {
+            phone_shop_page_ = 1;
+            phone_shop::set_page(phone_shop_filter_, phone_shop_page_);
+            save_preference(L"PhoneShopFilter", static_cast<DWORD>(phone_shop_filter_));
+        }
+        const int pages = property_catalog::phone_page(phone_shop_filter_, phone_shop_page_).pages;
+        if (pages > 1) {
+            char format[32];
+            std::snprintf(format, sizeof(format), "%%d / %d", pages);
+            ImGui::SetNextItemWidth(220.0f * dpi_scale_);
+            if (ImGui::SliderInt(text(Text::PhoneShopPage), &phone_shop_page_, 1, pages, format,
+                    ImGuiSliderFlags_AlwaysClamp))
+                phone_shop::set_page(phone_shop_filter_, phone_shop_page_);
+        }
+        if (property_shop::unreadable())
+            ImGui::TextColored(ImVec4(0.95f, 0.55f, 0.30f, 1.0f), "%s", text(Text::ShopFileUnreadable));
+        draw_shop_owned();
+        draw_shop_sale();
+    }
+
+    void draw_shop_owned() {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        section(text(Text::ShopOwnedSection));
+        const auto income = property_shop::income();
+        ImGui::Text(text(Text::ShopSafe), dollars(static_cast<std::int64_t>(income.safe)).c_str(),
+            dollars(std::llround(income.hourly)).c_str());
+        ImGui::BeginDisabled(income.safe < 1.0 || !player_progress::cash_transactions_available() ||
+            player_progress::cash_busy());
+        if (ImGui::Button(text(Text::ShopCollect))) property_shop::collect();
+        ImGui::EndDisabled();
+        if (ImGui::Checkbox(text(Text::ShopAutoCollect), &shop_auto_collect_)) {
+            property_shop::set_auto_collect(shop_auto_collect_);
+            save_preference(L"ShopAutoCollect", shop_auto_collect_ ? 1u : 0u);
+        }
+        const auto goods = property_catalog::goods();
+        std::vector<std::size_t> rows;
+        for (std::size_t i = 0; i < goods.size(); ++i)
+            if (property_shop::owned(i)) rows.push_back(i);
+        if (rows.empty()) {
+            ImGui::TextDisabled("%s", text(Text::ShopNothingOwned));
+        } else if (!search_indexing_) {
+            ImGui::BeginChild("##shop_owned", ImVec2(0.0f, shop_list_height(rows.size(), 8.0f)),
+                ImGuiChildFlags_Borders | ImGuiChildFlags_NavFlattened);
+            for (const auto good : rows) {
+                const auto hourly = property_catalog::hourly_income(*goods[good].entry, goods[good].entry->price);
+                if (shop_row(good, shop_owned_selected_ == static_cast<int>(good),
+                        hourly > 0.0 ? "+" + dollars(std::llround(hourly)) + "/h" : std::string{}))
+                    shop_owned_selected_ = static_cast<int>(good);
+            }
+            ImGui::EndChild();
+        }
+        const bool chosen = shop_owned_selected_ >= 0 && property_shop::owned(shop_owned_selected_);
+        if (!chosen && !search_indexing_) return;
+        const auto good = static_cast<std::size_t>(chosen ? shop_owned_selected_ : 0);
+        const auto& entry = *goods[good].entry;
+        if (chosen) ImGui::TextUnformatted(property_shop::name(good, language_).c_str());
+        const auto model = goods[good].model;
+        if (model || search_indexing_) {
+            const bool large = entry.category == property_catalog::Category::Boat ||
+                entry.category == property_catalog::Category::Aircraft;
+            ImGui::BeginDisabled(!chosen || !vehicle_spawn::available() || vehicle_spawn::busy() ||
+                vehicle_spawn::unlock_pending());
+            if (ImGui::Button(text(Text::ShopDeliver))) {
+                std::optional<vehicle_paint::Scheme> paint;
+                if (const auto found = favorite_paints_.find(model); found != favorite_paints_.end())
+                    paint = found->second;
+                vehicle_spawn::spawn_model(model, large ? std::max(spawn_distance_, 15.0f) : spawn_distance_, false,
+                    vehicle_spawn::unlocked_spawn_available(), paint);
+            }
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+        }
+        if (!model || search_indexing_) {
+            ImGui::BeginDisabled(!chosen || !property_shop::can_visit(good));
+            if (ImGui::Button(text(Text::ShopVisit))) property_shop::visit(good);
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            ImGui::BeginDisabled(!chosen || !game_features::location_controls_available());
+            if (ImGui::Button(text(Text::ShopSetAddress))) property_shop::set_address_here(good);
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+        }
+        ImGui::BeginDisabled(!chosen || player_progress::cash_busy());
+        const bool sell = ImGui::Button(text(Text::ShopSell));
+        ImGui::EndDisabled();
+        if (shop_confirmed("##shop_sell_question", sell, Text::ShopSellQuestion, good, property_shop::sale_value(good),
+                Text::ShopSell))
+            property_shop::sell(good);
+        if (!chosen) return;
+        if (entry.category == property_catalog::Category::Boat) ImGui::TextDisabled("%s", text(Text::ShopBoatHint));
+        if (!model && !property_shop::has_address(good)) ImGui::TextDisabled("%s", text(Text::ShopNoAddress));
+    }
+
+    void draw_shop_sale() {
+        const auto text = [this](Text key) { return i18n::utf8(language_, key); };
+        section(text(Text::ShopSaleSection));
+        const auto cash = player_progress::cash_now();
+        if (cash >= 0) ImGui::Text(text(Text::ShopCash), dollars(cash).c_str());
+        else ImGui::TextDisabled("%s", text(Text::ShopCashUnknown));
+        shop_category_combo(Text::ShopCategory, shop_filter_);
+        const auto goods = property_catalog::goods();
+        const auto listed = [&](std::size_t good) {
+            return !property_shop::owned(good) &&
+                (!shop_filter_ || static_cast<int>(goods[good].entry->category) + 1 == shop_filter_);
+        };
+        if (!search_indexing_) {
+            ImGui::BeginChild("##shop_sale", ImVec2(0.0f, shop_list_height(goods.size(), 12.0f)),
+                ImGuiChildFlags_Borders | ImGuiChildFlags_NavFlattened);
+            for (std::size_t i = 0; i < goods.size(); ++i)
+                if (listed(i) && shop_row(i, shop_selected_ == static_cast<int>(i), dollars(goods[i].entry->price)))
+                    shop_selected_ = static_cast<int>(i);
+            ImGui::EndChild();
+        }
+        const bool chosen = shop_selected_ >= 0 && listed(shop_selected_);
+        const auto good = static_cast<std::size_t>(chosen ? shop_selected_ : 0);
+        const auto& entry = *goods[good].entry;
+        if (chosen) {
+            constexpr Text about[]{Text::ShopHomeAbout, Text::ShopBusinessAbout, Text::ShopBoatAbout, Text::ShopCarAbout,
+                Text::ShopBikeAbout, Text::ShopAircraftAbout};
+            static_assert(std::size(about) == property_catalog::category_count);
+            ImGui::TextUnformatted(property_shop::name(good, language_).c_str());
+            ImGui::TextWrapped("%s", text(about[static_cast<std::size_t>(entry.category)]));
+            if (const auto hourly = property_catalog::hourly_income(entry, entry.price); hourly > 0.0)
+                ImGui::Text(text(Text::ShopEarns), dollars(std::llround(hourly)).c_str());
+        }
+        ImGui::BeginDisabled(!chosen || !property_shop::available() || player_progress::cash_busy() ||
+            game_features::queue_busy() || (cash >= 0 && cash < entry.price));
+        const bool buy = ImGui::Button(text(Text::ShopBuy));
+        ImGui::EndDisabled();
+        if (chosen && cash >= 0 && cash < entry.price) {
+            ImGui::SameLine();
+            ImGui::TextDisabled("%s", text(Text::NotEnoughCash));
+        }
+        if (shop_confirmed("##shop_buy_question", buy, Text::ShopBuyQuestion, good, entry.price, Text::ShopBuy))
+            property_shop::buy(good);
     }
 
     void draw_attributes_tab() {
@@ -4007,6 +4240,7 @@ private:
         case MenuTab::Weapons: draw_weapons_tab(); break;
         case MenuTab::Map: draw_map(); break;
         case MenuTab::World: draw_world(); break;
+        case MenuTab::Shop: draw_shop_tab(); break;
         case MenuTab::Session: draw_session_tab(); break;
         case MenuTab::Logs: draw_logs_tab(); break;
         case MenuTab::Scripts: draw_scripts_tab(); break;
@@ -4488,6 +4722,11 @@ private:
     int noclip_transparency_{60};
     float snow_falling_{80.0f};
     float snow_ground_{100.0f};
+    int phone_shop_filter_{};  // 0 everything, otherwise property_catalog::Category + 1; the same for shop_filter_
+    int phone_shop_page_{1};
+    bool shop_auto_collect_{};
+    int shop_filter_{};
+    int shop_selected_{-1}, shop_owned_selected_{-1};  // indices into property_catalog::goods()
     int explosive_ammo_type_{};
     float explosive_ammo_size_{1.0f};
     std::vector<OptionHotkey> option_hotkeys_;
@@ -4672,11 +4911,16 @@ DWORD run_session(HINSTANCE instance) {
     const bool pad_filter_restored = pad_filter::uninstall();
     lua_scripts::shutdown();
     if (runtime_thread.joinable()) runtime_thread.join();
+    // Before the payments end: no purchase may start after that.
+    const bool phone_removed = phone_shop::shutdown();
+    if (!phone_removed) gta6master_log::write("The phone shop's hooks could not be removed.");
     if (!game_features::shutdown()) gta6master_log::write("Timed out restoring temporary trainer settings before unload.");
+    property_shop::shutdown();
     gta6master_log::write("gta6master menu session is stopping.");
     const bool snow_removed = snow::shutdown();
     if (!snow_removed) gta6master_log::write("The snow hooks could not be removed.");
-    const bool stopped = snow_removed && native_invoker::shutdown() && host_input_restored && pad_filter_restored;
+    const bool stopped = snow_removed && phone_removed && native_invoker::shutdown() && host_input_restored &&
+        pad_filter_restored;
     if (!stopped) gta6master_log::write("Hook shutdown failed; the DLL remains pinned.");
     gta6master_log::set_game_image(0, 0);
     gta6master_log::remove_exception_reporter();

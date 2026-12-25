@@ -101,6 +101,7 @@ Si compilas el trainer tú mismo, excluye la carpeta `build` de la misma forma.
 | Armas | Obtener y equipar armas, colecciones de armas, recarga de munición, munición infinita y munición explosiva |
 | Mapa | Teletransporte al punto de ruta y automático, ubicaciones guardadas, coordenadas, deshacer teletransporte |
 | Mundo | Hora y clima, nieve experimental (copos suaves que dejan las calles blancas, efecto visual), velocidad del juego (0.1x-2x), densidad de tráfico y peatones, apagón, acciones en la zona cercana |
+| Tienda | Experimental. Compra propiedades y vehículos aquí o desde la aplicación opcional del móvil. Recoge los ingresos manualmente o cada 5 minutos de juego. Las compras se comparten entre todas tus partidas. |
 | Scripts | Tus propias pestañas y automatizaciones en Lua |
 | Ajustes | Idioma, teclas del menú, tecla del punto de ruta y atajos de opciones |
 

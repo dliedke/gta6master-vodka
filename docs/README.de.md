@@ -101,6 +101,7 @@ Wenn du den Trainer selbst baust, schließe den Ordner `build` genauso aus.
 | Waffen | Waffen erhalten und ausrüsten, Waffensammlungen, Munition auffüllen, unbegrenzte Munition und explosive Munition |
 | Karte | Teleport zum Wegpunkt und Auto-Teleport, gespeicherte Orte, Koordinaten, Teleport rückgängig machen |
 | Welt | Zeit und Wetter, experimenteller Schnee (weiche Flocken, die die Straßen weiß färben, nur optisch), Spieltempo (0.1x-2x), Verkehrs- und Fußgängerdichte, Stromausfall, Aktionen in der Umgebung |
+| Shop | Experimentell. Kaufe Immobilien und Fahrzeuge hier oder über die optionale Handy-App. Hole Einnahmen manuell oder alle 5 Spielminuten ab. Käufe gelten für alle Spielstände. |
 | Skripte | Eigene Lua-Tabs und Automatisierungen |
 | Einstellungen | Sprache, Menütasten, Wegpunkt-Taste und Tasten für Optionen |
 

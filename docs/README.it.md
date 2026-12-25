@@ -101,6 +101,7 @@ Se compili il trainer da te, escludi la cartella `build` allo stesso modo.
 | Armi | Ottieni ed equipaggia armi, collezioni di armi, ricarica, munizioni infinite e munizioni esplosive |
 | Mappa | Teletrasporto al waypoint e automatico, posizioni salvate, coordinate, annulla teletrasporto |
 | Mondo | Ora e meteo, neve sperimentale (fiocchi soffici che imbiancano le strade, effetto visivo), velocità di gioco (0.1x-2x), densità di traffico e pedoni, blackout, azioni nella zona vicina |
+| Negozio | Sperimentale. Acquista immobili e veicoli qui o tramite l’app facoltativa sul telefono. Riscuoti le entrate manualmente o ogni 5 minuti di gioco. Gli acquisti valgono per tutti i salvataggi. |
 | Script | Le tue schede e automazioni Lua |
 | Impostazioni | Lingua, tasti del menu, tasto del waypoint e tasti rapidi delle opzioni |
 

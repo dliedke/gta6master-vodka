@@ -101,6 +101,7 @@ If you build the trainer yourself, exclude the `build` folder in the same way.
 | Weapons | Get and equip weapons, weapon collections, ammo refill, infinite ammo and explosive ammo |
 | Map | Waypoint teleport and auto-teleport, saved locations, coordinates, undo teleport |
 | World | Time and weather control, experimental snow (soft flakes that turn the streets white, a visual effect), game speed (0.1x-2x), traffic and pedestrian density, blackout, nearby-area actions |
+| Shop | Experimental. Buy properties and vehicles here or in the optional phone app. Collect income manually or every 5 minutes of play. The trainer shares purchases across all saves. |
 | Scripts | Your own Lua tabs and automations |
 | Settings | Language, menu keys, the waypoint key and option hotkeys |
 

@@ -101,6 +101,7 @@ Se você mesmo compila o trainer, exclua a pasta `build` do mesmo jeito.
 | Armas | Pegar e equipar armas, coleções de armas, recarga de munição, munição infinita e munição explosiva |
 | Mapa | Teleporte para o waypoint e automático, locais salvos, coordenadas, desfazer teleporte |
 | Mundo | Hora e clima, neve experimental (flocos leves que deixam as ruas brancas, efeito visual), velocidade do jogo (0.1x-2x), densidade de trânsito e pedestres, apagão, ações na área próxima |
+| Loja | Experimental. Compre imóveis e veículos aqui ou pelo app opcional do celular. Recolha os rendimentos manualmente ou a cada 5 minutos de jogo. As compras valem para todos os seus saves. |
 | Scripts | Suas próprias abas e automações em Lua |
 | Configurações | Idioma, teclas do menu, tecla do waypoint e atalhos de opções |
 

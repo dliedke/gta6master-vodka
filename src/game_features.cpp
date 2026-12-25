@@ -4,6 +4,7 @@
 #include "logger.hpp"
 #include "native_invoker.hpp"
 #include "process_memory.hpp"
+#include "property_shop.hpp"
 #include "world_features.hpp"
 #include "trainer_features.hpp"
 #include "player_progress.hpp"
@@ -1162,6 +1163,7 @@ void tick() {
     vehicle_spawn::tick();
     vehicle_paint::tick();
     player_progress::tick();
+    property_shop::tick();
     trainer_features::tick();
     tick_shooting_modifiers();
     super_jump::tick();
@@ -1900,18 +1902,25 @@ bool location_controls_available() noexcept {
         handlers_available({kGetPlayerPed, kGetVehiclePedIsIn, kGetEntityCoords, kGetEntityHeading, kSetCoordsAndHeading});
 }
 
+bool with_player_position(const char* name, std::function<Text(const saved_locations::Location&)> action) {
+    if (!location_controls_available()) return false;
+    return queue_player_action(name, Text::ActionQueued, [action = std::move(action)](auto ped) {
+        const auto vehicle = native_invoker::invoke<native_invoker::Entity>(kGetVehiclePedIsIn, ped, false);
+        const auto entity = vehicle.IsValid() ? vehicle : ped;
+        const auto position = native_invoker::invoke<NativeVector3>(kGetEntityCoords, entity, true);
+        return action({{}, position.x, position.y, position.z,
+            native_invoker::invoke<float>(kGetEntityHeading, entity)});
+    });
+}
+
 bool save_current_location(std::string name) {
     if (!location_controls_available()) return false;
     if (name.empty() || name.find_first_not_of(" \t") == std::string::npos) {
         g_status.store(Text::LocationNameRequired);
         return false;
     }
-    return queue_player_action("Save location", Text::ActionQueued, [name = std::move(name)](auto ped) {
-        const auto vehicle = native_invoker::invoke<native_invoker::Entity>(kGetVehiclePedIsIn, ped, false);
-        const auto entity = vehicle.IsValid() ? vehicle : ped;
-        const auto position = native_invoker::invoke<NativeVector3>(kGetEntityCoords, entity, true);
-        const auto heading = native_invoker::invoke<float>(kGetEntityHeading, entity);
-        return saved_locations::save({name, position.x, position.y, position.z, heading})
+    return with_player_position("Save location", [name = std::move(name)](const saved_locations::Location& here) {
+        return saved_locations::save({name, here.x, here.y, here.z, here.heading})
             ? Text::LocationSaved : Text::LocationFileFailed;
     });
 }
@@ -1925,6 +1934,17 @@ bool teleport_to_location(saved_locations::Location location) {
         const auto entity = vehicle.IsValid() ? vehicle : ped;
         return trainer_features::begin_teleport(ped, entity,
             {location.x, location.y, location.z}, location.heading, false);
+    });
+}
+
+bool teleport_near(std::string name, float x, float y, float z) {
+    if (!location_controls_available()) return false;
+    return queue_player_action("Teleport near a place", Text::ActionQueued, [name = std::move(name), x, y, z](auto ped) {
+        const auto vehicle = native_invoker::invoke<native_invoker::Entity>(kGetVehiclePedIsIn, ped, false);
+        const auto entity = vehicle.IsValid() ? vehicle : ped;
+        gta6master_log::write("Teleport to the street next to " + name);
+        return trainer_features::begin_teleport(ped, entity, {x, y, z},
+            native_invoker::invoke<float>(kGetEntityHeading, entity), true);
     });
 }
 
