@@ -128,6 +128,8 @@ function Send-ButtonClick {
 $env:GTA6MASTER_NO_UPDATE_CHECK = '1'
 $hostProcess = Start-Process -FilePath $TestHost -PassThru
 $guiProcess = $null
+# The loader sees only the test window, never a game that is being played.
+$env:GTA6MASTER_ONLY_PID = [string]$hostProcess.Id
 try {
     Wait-Until {
         $hostProcess.Refresh()
@@ -192,6 +194,39 @@ try {
         $modules = Get-Process -Id $hostProcess.Id -Module -ErrorAction SilentlyContinue
         -not ($modules.ModuleName -contains 'gta6trainer.dll')
     } 'Closing the GUI loader did not unload gta6master.'
+
+    # The test host is not a known runner. The window title alone must not make the loader inject
+    # (checked with the first host, which is old enough by now), but with the game image it must.
+    # Windows PowerShell makes an error of what a program writes to stderr, so cmd takes it.
+    cmd /c "`"$CliLoader`" check $($hostProcess.Id) >nul 2>nul"
+    if($LASTEXITCODE -ne 1) { throw 'A process without the game image was taken for the game.' }
+    $wait = 17 - ((Get-Date) - $hostProcess.StartTime).TotalSeconds
+    if($wait -gt 0) { Start-Sleep -Seconds $wait }
+    $guiProcess = Start-Process -FilePath $GuiLoader -PassThru
+    Start-Sleep -Seconds 7
+    $modules = Get-Process -Id $hostProcess.Id -Module -ErrorAction SilentlyContinue
+    if($modules.ModuleName -contains 'gta6trainer.dll') { throw 'The loader injected into a window that is not the game.' }
+    [void]$guiProcess.CloseMainWindow()
+    if(-not $guiProcess.WaitForExit(15000)) { throw 'The second GUI loader did not exit after closing.' }
+
+    [void]$hostProcess.CloseMainWindow()
+    if(-not $hostProcess.WaitForExit(3000)) { Stop-Process -Id $hostProcess.Id }
+    $hostProcess = Start-Process -FilePath $TestHost -ArgumentList '--game-image' -PassThru
+    $env:GTA6MASTER_ONLY_PID = [string]$hostProcess.Id
+    Start-Sleep -Seconds 15 # The loader leaves a game alone for its first 15 seconds.
+    & $CliLoader check $hostProcess.Id | Out-Null
+    if($LASTEXITCODE -ne 0) { throw 'The game image was not recognized.' }
+    $guiProcess = Start-Process -FilePath $GuiLoader -PassThru
+    Wait-Until {
+        $modules = Get-Process -Id $hostProcess.Id -Module -ErrorAction SilentlyContinue
+        $modules.ModuleName -contains 'gta6trainer.dll'
+    } 'The loader did not inject into a game found by its window title.'
+    Wait-Until {
+        $guiProcess.Refresh()
+        [LoaderGuiSmoke]::IsWindowEnabled([LoaderGuiSmoke]::GetDlgItem($guiProcess.MainWindowHandle,103))
+    } 'The automatic injection did not finish.'
+    [void]$guiProcess.CloseMainWindow()
+    if(-not $guiProcess.WaitForExit(15000)) { throw 'The third GUI loader did not exit after closing.' }
 } finally {
     if($guiProcess) {
         $guiProcess.Refresh()

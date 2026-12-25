@@ -8,8 +8,10 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <format>
+#include <future>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -74,6 +76,19 @@ constexpr ULONGLONG auto_attach_min_age_ms = 15000;
 // Windows already auto-injected (or found loaded). A manual unload is never undone, but a new
 // game window in the same process (e.g. after the runner restarts the game) is injected again.
 std::map<DWORD, HWND> auto_attach_handled;
+// Without a known runner, a window with "Americas" in its title may be the game under another exe
+// name. A browser tab can have such a title too, so the CLI looks for the game image in the process
+// first (it takes up to a second, off the UI thread). The game may still be loading, so ask again.
+constexpr ULONGLONG game_check_retry_ms = 15000;
+struct GameCheck {
+    bool is_game{};
+    ULONGLONG time{};
+};
+std::map<DWORD, GameCheck> game_checks;
+std::future<bool> running_game_check;
+DWORD running_game_check_pid{};
+// GTA6MASTER_ONLY_PID: list and inject only this process, so a test never touches a running game.
+DWORD only_pid{};
 // Processes this loader injected successfully. Closing the loader unloads the trainer from them.
 std::set<DWORD> injected_pids;
 bool attaching{};
@@ -229,7 +244,8 @@ std::wstring decode_output(const std::string& bytes) {
     return result;
 }
 
-bool run_helper(bool attach, DWORD pid, std::wstring& details, DWORD& exit_code) {
+// Runs "gta6trainer-cli <command> <pid>". Safe on any thread.
+bool run_helper(const wchar_t* verb, DWORD pid, std::wstring& details, DWORD& exit_code) {
     SECURITY_ATTRIBUTES security{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
     HANDLE read_pipe{};
     HANDLE write_pipe{};
@@ -248,8 +264,7 @@ bool run_helper(bool attach, DWORD pid, std::wstring& details, DWORD& exit_code)
     }
 
     const auto cli = std::filesystem::path(module_path()).parent_path() / L"gta6trainer-cli.exe";
-    std::wstring command = L"\"" + cli.wstring() + L"\" " +
-        (attach ? L"attach " : L"detach ") + std::to_wstring(pid);
+    std::wstring command = L"\"" + cli.wstring() + L"\" " + verb + L" " + std::to_wstring(pid);
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
     startup.dwFlags = STARTF_USESHOWWINDOW | STARTF_USESTDHANDLES;
@@ -360,6 +375,25 @@ ULONGLONG process_age_ms(DWORD pid) {
     return now > start ? (now - start) / 10000 : 0;
 }
 
+// Whether the process is known to run the game. Starts a check when that is not known yet, and the
+// next refresh asks again.
+bool confirmed_game(DWORD pid) {
+    const auto known = game_checks.find(pid);
+    if (known != game_checks.end()) {
+        if (known->second.is_game) return true;
+        if (GetTickCount64() - known->second.time < game_check_retry_ms) return false;
+    }
+    if (!running_game_check.valid()) {
+        running_game_check_pid = pid;
+        running_game_check = std::async(std::launch::async, [pid] {
+            std::wstring details;
+            DWORD exit_code{};
+            return run_helper(L"check", pid, details, exit_code);
+        });
+    }
+    return false;
+}
+
 // Returns the row to select and inject, or -1.
 int find_auto_attach_row(const std::vector<process_windows::Target>& targets,
                          const std::vector<bool>& loaded) {
@@ -368,9 +402,18 @@ int find_auto_attach_row(const std::vector<process_windows::Target>& targets,
             [&](const auto& target) { return target.pid == it->first; });
         it = alive ? std::next(it) : auto_attach_handled.erase(it);
     }
+    if (running_game_check.valid() && running_game_check.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+        game_checks[running_game_check_pid] = {running_game_check.get(), GetTickCount64()};
+    std::erase_if(game_checks, [&](const auto& check) {
+        return std::none_of(targets.begin(), targets.end(),
+            [&](const auto& target) { return target.pid == check.first; });
+    });
+    const bool runner_found = std::any_of(targets.begin(), targets.end(),
+        [](const auto& target) { return process_windows::is_auto_attach_runner(target.process_name); });
     for (std::size_t row = 0; row < targets.size(); ++row) {
         const auto& target = targets[row];
-        if (!process_windows::is_auto_attach_runner(target.process_name)) continue;
+        if (runner_found ? !process_windows::is_auto_attach_runner(target.process_name)
+                         : !process_windows::has_americas_title(target.title)) continue;
         const auto handled = auto_attach_handled.find(target.pid);
         if (loaded[row]) {
             auto_attach_handled[target.pid] = target.window;
@@ -378,6 +421,7 @@ int find_auto_attach_row(const std::vector<process_windows::Target>& targets,
         }
         if (handled != auto_attach_handled.end() && handled->second == target.window) continue;
         if (!auto_attach_enabled || process_age_ms(target.pid) < auto_attach_min_age_ms) continue;
+        if (!runner_found && !confirmed_game(target.pid)) continue;
         auto_attach_handled[target.pid] = target.window;
         return static_cast<int>(row);
     }
@@ -388,7 +432,8 @@ void refresh_targets() {
     if (!target_list || busy) return;
     const DWORD previous_pid = selected_pid();
     ListView_DeleteAllItems(target_list);
-    const auto targets = process_windows::find_targets();
+    auto targets = process_windows::find_targets();
+    if (only_pid) std::erase_if(targets, [](const auto& target) { return target.pid != only_pid; });
     std::vector<bool> loaded;
     loaded.reserve(targets.size());
     for (const auto& target : targets) loaded.push_back(gta6master_loaded(target.pid));
@@ -440,7 +485,7 @@ void begin_operation(bool attach, DWORD pid) {
         result.attach = attach;
         result.pid = pid;
         DWORD exit_code{};
-        result.succeeded = run_helper(attach, pid, result.details, exit_code);
+        result.succeeded = run_helper(attach ? L"attach" : L"detach", pid, result.details, exit_code);
         {
             std::lock_guard lock(operation_mutex);
             completed_operation = std::move(result);
@@ -477,7 +522,7 @@ void unload_injected() {
         if (!gta6master_loaded(pid)) continue;
         std::wstring details;
         DWORD exit_code{};
-        run_helper(false, pid, details, exit_code);
+        run_helper(L"detach", pid, details, exit_code);
     }
     injected_pids.clear();
 }
@@ -935,6 +980,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     auto_attach_enabled = load_flag(auto_attach_value, true);
     auto_pause_enabled = load_flag(auto_pause_value, false);
     auto_update_enabled = load_flag(auto_update_value, true);
+    wchar_t test_pid[16]{};
+    if (GetEnvironmentVariableW(L"GTA6MASTER_ONLY_PID", test_pid, 16)) {
+        only_pid = wcstoul(test_pid, nullptr, 10);
+        auto_attach_enabled = true;
+    }
     // Started by a finished update: gta6trainer.exe --updated <tag>
     std::wstring updated_to;
     int argument_count{};

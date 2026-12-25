@@ -1,4 +1,6 @@
-#include <windows.h>
+#include "../src/game_image.hpp"
+
+#include <string_view>
 
 extern "C" __declspec(dllexport) unsigned char gta6master_memory_fixture[] = {
     0xE2, 0x10, 0x58, 0xD5, 0x49, 0x60, 0xCA, 0x1B,
@@ -16,9 +18,28 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
     return DefWindowProcW(window, message, wparam, lparam);
 }
 
+// The header of the game image at the start of an allocation of its size, as a runner maps it. The rest
+// is zeros, so the loader takes this process for the game and the DLL finds nothing to hook.
+bool map_game_header() {
+    auto* const base = static_cast<unsigned char*>(
+        VirtualAlloc(nullptr, game_image::size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+    if (!base) return false;
+    auto* const dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+    dos->e_magic = IMAGE_DOS_SIGNATURE;
+    dos->e_lfanew = 0x100;
+    auto* const nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
+    nt->Signature = IMAGE_NT_SIGNATURE;
+    nt->FileHeader.TimeDateStamp = game_image::timestamp;
+    nt->OptionalHeader.Magic = IMAGE_NT_OPTIONAL_HDR64_MAGIC;
+    nt->OptionalHeader.SizeOfImage = game_image::size;
+    return true;
+}
+
 } // namespace
 
-int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR arguments, int) {
+    // ShellExecute (Start-Process) can leave a space after the argument.
+    if (std::wstring_view(arguments).starts_with(L"--game-image") && !map_game_header()) return 1;
     WNDCLASSW cls{};
     cls.lpfnWndProc = window_proc;
     cls.hInstance = instance;

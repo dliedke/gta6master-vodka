@@ -1,3 +1,4 @@
+#include "game_image.hpp"
 #include "ipc.hpp"
 #include "process_windows.hpp"
 
@@ -183,6 +184,15 @@ int detach(DWORD pid) {
     return error(L"The process did not confirm DLL unload.");
 }
 
+// Exit code 0 only when the process has the supported game image mapped.
+int check(DWORD pid) {
+    Handle process(OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, pid));
+    if (!process) return error(L"Cannot open the selected process", GetLastError());
+    if (!game_image::mapped_in(process.value)) return error(L"The supported game is not loaded in this process.");
+    std::wcout << L"PID " << pid << L" is running the game.\n";
+    return 0;
+}
+
 std::optional<DWORD> parse_pid(std::wstring_view arg) {
     if (arg.empty() || arg.size() > 10) return std::nullopt;
     char digits[10]{};
@@ -211,6 +221,10 @@ int wmain(int argc, wchar_t** argv) {
         const auto pid = parse_pid(argv[2]);
         return pid ? detach(*pid) : error(L"Invalid PID.");
     }
+    if (command == L"check" && argc == 3) {
+        const auto pid = parse_pid(argv[2]);
+        return pid ? check(*pid) : error(L"Invalid PID.");
+    }
     if (command == L"list" && argc <= 2) {
         const auto targets = find_targets();
         if (targets.empty()) std::wcout << L"No visible native Windows x64 process windows found.\n";
@@ -230,5 +244,5 @@ int wmain(int argc, wchar_t** argv) {
         print_targets(targets);
         return error(L"Select a PID from the process list.");
     }
-    return error(L"Usage: gta6trainer-cli [list | attach [PID] | detach PID]");
+    return error(L"Usage: gta6trainer-cli [list | attach [PID] | detach PID | check PID]");
 }

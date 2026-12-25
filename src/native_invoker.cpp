@@ -6,6 +6,7 @@
 #include "focus_lock.hpp"
 #include "game_speed_hook.hpp"
 #include "fault_guard.hpp"
+#include "game_image.hpp"
 
 #include <Windows.h>
 #include <TlHelp32.h>
@@ -30,8 +31,8 @@
 namespace native_invoker {
 namespace {
 
-constexpr DWORD kGameTimestamp = 0x6AF783D4;
-constexpr DWORD kGameImageSize = 0x0B06D000;
+constexpr DWORD kGameTimestamp = game_image::timestamp;
+constexpr DWORD kGameImageSize = game_image::size;
 constexpr std::size_t kMaxQueuedActions = 256;
 constexpr std::size_t kActionsPerScriptTick = 64;
 

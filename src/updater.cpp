@@ -1,4 +1,5 @@
 #include "updater.hpp"
+#include "zip.hpp"
 
 #include <windows.h>
 #include <bcrypt.h>
@@ -8,7 +9,6 @@
 #include <array>
 #include <charconv>
 #include <tuple>
-#include <cstdio>
 #include <vector>
 
 namespace updater {
@@ -292,51 +292,6 @@ std::optional<std::array<unsigned char, 64>> read_hex64(std::string_view hex) {
         if (ec != std::errc{} || ptr != first + 2) return std::nullopt;
     }
     return bytes;
-}
-
-// Extracts with .NET's ZipFile through Windows PowerShell. Windows' tar.exe cannot decode the UTF-8
-// name of 使用说明.txt, and Expand-Archive breaks when PSModulePath points at PowerShell 7's
-// modules (a loader started from pwsh). ExtractToDirectory refuses entries outside `destination`.
-bool extract(const fs::path& archive, const fs::path& destination, std::wstring& error) {
-    std::wstring system(MAX_PATH, L'\0');
-    const UINT length = GetSystemDirectoryW(system.data(), static_cast<UINT>(system.size()));
-    if (length == 0 || length >= system.size()) {
-        error = win32_error(L"GetSystemDirectory failed");
-        return false;
-    }
-    system.resize(length);
-    const std::wstring powershell = system + L"\\WindowsPowerShell\\v1.0\\powershell.exe";
-    // PowerShell single-quoted strings only need ' doubled.
-    const auto quote = [](const fs::path& path) {
-        std::wstring quoted = L"'";
-        for (const wchar_t c : path.wstring()) {
-            if (c == L'\'') quoted += L'\'';
-            quoted += c;
-        }
-        return quoted + L"'";
-    };
-    std::wstring command = L"\"" + powershell + L"\" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "
-        L"\"$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; "
-        L"[IO.Compression.ZipFile]::ExtractToDirectory(" + quote(archive) + L", " + quote(destination) + L")\"";
-    STARTUPINFOW startup{};
-    startup.cb = sizeof(startup);
-    PROCESS_INFORMATION process{};
-    if (!CreateProcessW(powershell.c_str(), command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr,
-            destination.c_str(), &startup, &process)) {
-        error = win32_error(L"Could not start PowerShell to extract the package");
-        return false;
-    }
-    CloseHandle(process.hThread);
-    const DWORD wait = WaitForSingleObject(process.hProcess, 120000);
-    DWORD exit_code = 1;
-    if (wait == WAIT_OBJECT_0) GetExitCodeProcess(process.hProcess, &exit_code);
-    else TerminateProcess(process.hProcess, 1);
-    CloseHandle(process.hProcess);
-    if (exit_code != 0) {
-        error = L"PowerShell could not extract the package (exit code " + std::to_wstring(exit_code) + L").";
-        return false;
-    }
-    return true;
 }
 
 bool is_backup(const fs::path& path) {
@@ -623,21 +578,7 @@ std::optional<fs::path> download(const Release& release, std::wstring& error) {
         error = L"Could not create " + files.wstring();
         return std::nullopt;
     }
-    const fs::path archive = root / widen(package_name);
-    {
-        FILE* file{};
-        if (_wfopen_s(&file, archive.c_str(), L"wb") != 0 || !file) {
-            error = L"Could not write " + archive.wstring();
-            return std::nullopt;
-        }
-        const bool written = std::fwrite(body->data(), 1, body->size(), file) == body->size();
-        const bool closed = std::fclose(file) == 0;
-        if (!written || !closed) {
-            error = L"Could not write " + archive.wstring();
-            return std::nullopt;
-        }
-    }
-    if (!extract(archive, files, error)) return std::nullopt;
+    if (!zip::extract(*body, files, error)) return std::nullopt;
     for (const auto* required : required_files) {
         if (!fs::is_regular_file(files / required, ec)) {
             error = std::wstring(L"The package has no ") + required + L".";
