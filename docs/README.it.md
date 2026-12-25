@@ -57,6 +57,8 @@ Se compili il trainer da te, escludi la cartella `build` allo stesso modo.
 
 ## Novità di questo fork
 
+- **Negozio (sperimentale).** Compra case, attività e veicoli con i soldi del gioco. Attiva **Più offerte nell'app del telefono** per fare acquisti anche su **Vice City Real Estate** dal telefono del personaggio. Le case e le attività generano entrate mentre giochi.
+
 - **Forma del corpo.** Nella scheda Attributi, attiva **Cambia la forma del corpo (sperimentale)** e sposta i cursori di **grasso** e **muscoli** per rendere Lucia o Jason più grassi, più magri o più muscolosi, ognuno per conto suo. Si vede subito e nulla finisce nel salvataggio: disattivandolo torna il corpo originale. Portato da Kerosene, che si basa sul Modmee Character Editor e sulle ricerche di KLVS e Z-ROX.
 
 - **Noclip.** Attiva **Noclip** nella scheda Giocatore, o assegnagli un tasto rapido, per volare attraverso tutto, a piedi o in un veicolo. WASD muove nella direzione della telecamera, Spazio / Ctrl per salire e scendere, Maiusc veloce, Alt lento. Controller: levetta sinistra, RT / LT per salire e scendere, A veloce. Durante il volo i comandi sono mostrati in fondo allo schermo. Subito sotto trovi **Velocità del noclip** e **Trasparenza del noclip**. Disattivandolo cadi da dove ti trovi, e nulla ti ferisce finché non atterri. Portato da [Kerosene](https://github.com/ACDevkit/Kerosene).
@@ -95,13 +97,13 @@ Se compili il trainer da te, escludi la cartella `build` allo stesso modo.
 
 | Scheda | In evidenza |
 | --- | --- |
+| Negozio | Sperimentale. Acquista immobili e veicoli qui o tramite l’app facoltativa sul telefono. Riscuoti le entrate manualmente o ogni 5 minuti di gioco. Gli acquisti valgono per tutti i salvataggi. |
 | Giocatore | Modalità dio, salute e armatura, stamina illimitata, livello di ricercato e mai ricercato, corsa veloce, invisibilità, niente ragdoll, uccisione con un colpo, pistola teletrasporto, super salto, noclip, depositi bancari BuckMe |
 | Attributi | Gradi del personaggio, forma del corpo (grasso e muscoli), profilo criminale e punteggio, relazione (entrambi bloccabili) e denaro |
 | Veicolo | Generazione tra 329 modelli per categoria, con preferiti e recenti, verniciatura (colore primario e secondario), riparazione, riparazione e pulizia automatiche, boost, nitro, gomme antiproiettile, carburante infinito, portiere, luci, tachimetro in sovrimpressione |
 | Armi | Ottieni ed equipaggia armi, collezioni di armi, ricarica, munizioni infinite e munizioni esplosive |
 | Mappa | Teletrasporto al waypoint e automatico, posizioni salvate, coordinate, annulla teletrasporto |
 | Mondo | Ora e meteo, neve sperimentale (fiocchi soffici che imbiancano le strade, effetto visivo), velocità di gioco (0.1x-2x), densità di traffico e pedoni, blackout, azioni nella zona vicina |
-| Negozio | Sperimentale. Acquista immobili e veicoli qui o tramite l’app facoltativa sul telefono. Riscuoti le entrate manualmente o ogni 5 minuti di gioco. Gli acquisti valgono per tutti i salvataggi. |
 | Script | Le tue schede e automazioni Lua |
 | Impostazioni | Lingua, tasti del menu, tasto del waypoint e tasti rapidi delle opzioni |
 

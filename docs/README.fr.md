@@ -57,6 +57,8 @@ Si vous compilez le trainer vous-même, excluez le dossier `build` de la même f
 
 ## Nouveautés de ce fork
 
+- **Boutique (expérimentale).** Achetez des maisons, des commerces et des véhicules avec l’argent du jeu. Activez **Plus d’offres dans l’application du téléphone** pour acheter aussi depuis **Vice City Real Estate** sur le téléphone de votre personnage. Les maisons et les commerces génèrent des revenus pendant que vous jouez.
+
 - **Morphologie.** Dans l’onglet Attributs, activez **Modifier la morphologie (expérimental)** et déplacez les curseurs de **graisse** et de **muscles** pour rendre Lucia ou Jason plus gros, plus minces ou plus musclés, chacun séparément. L’effet est immédiat et rien n’est écrit dans la sauvegarde : une fois désactivé, leur propre corps revient. Porté depuis Kerosene, qui s’appuie sur le Modmee Character Editor et les recherches de KLVS et Z-ROX.
 
 - **Noclip.** Activez **Noclip** dans l’onglet Joueur, ou donnez-lui un raccourci, pour voler à travers tout, à pied ou en véhicule. ZQSD/WASD déplace dans la direction de la caméra, Espace / Ctrl pour monter et descendre, Maj rapide, Alt lent. Manette : stick gauche, RT / LT pour monter et descendre, A rapide. Les commandes s’affichent en bas de l’écran pendant le vol. **Vitesse du noclip** et **Transparence du noclip** se trouvent juste en dessous. Quand vous le désactivez, vous tombez de là où vous êtes, et rien ne vous blesse avant l’atterrissage. Porté depuis [Kerosene](https://github.com/ACDevkit/Kerosene).
@@ -95,13 +97,13 @@ Si vous compilez le trainer vous-même, excluez le dossier `build` de la même f
 
 | Onglet | Points forts |
 | --- | --- |
+| Boutique | Fonction expérimentale. Achetez des biens immobiliers et des véhicules ici ou via l’appli mobile facultative. Récupérez vos revenus manuellement ou toutes les 5 minutes de jeu. Les achats sont communs à toutes vos sauvegardes. |
 | Joueur | Mode dieu, santé et armure, endurance illimitée, niveau de recherche et jamais recherché, course rapide, invisibilité, pas de ragdoll, mort en un tir, pistolet de téléportation, super saut, noclip, dépôts bancaires BuckMe |
 | Attributs | Rangs du personnage, morphologie (graisse et muscles), profil criminel et score, relation (les deux peuvent être verrouillés) et argent |
 | Véhicule | Apparition parmi 329 modèles par catégorie, avec favoris et récents, peinture (couleur principale et secondaire), réparation, réparation et nettoyage automatiques, boost, nitro, pneus pare-balles, carburant infini, portes, phares, compteur de vitesse en surimpression |
 | Armes | Obtenir et équiper des armes, collections d’armes, recharge, munitions infinies et munitions explosives |
 | Carte | Téléportation au point de passage et automatique, lieux enregistrés, coordonnées, annulation de téléportation |
 | Monde | Heure et météo, neige expérimentale (de gros flocons qui blanchissent les rues, effet visuel), vitesse du jeu (0.1x-2x), densité de la circulation et des piétons, panne de courant, actions sur la zone proche |
-| Boutique | Fonction expérimentale. Achetez des biens immobiliers et des véhicules ici ou via l’appli mobile facultative. Récupérez vos revenus manuellement ou toutes les 5 minutes de jeu. Les achats sont communs à toutes vos sauvegardes. |
 | Scripts | Vos propres onglets et automatisations Lua |
 | Paramètres | Langue, touches du menu, touche du point de passage et raccourcis des options |
 

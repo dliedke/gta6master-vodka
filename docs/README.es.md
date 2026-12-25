@@ -57,6 +57,8 @@ Si compilas el trainer tú mismo, excluye la carpeta `build` de la misma forma.
 
 ## Novedades de este fork
 
+- **Tienda (experimental).** Compra casas, negocios y vehículos con el dinero del juego. Activa **Más ofertas en la app del teléfono** para comprar también en **Vice City Real Estate** desde el móvil del personaje. Las casas y los negocios generan ingresos mientras juegas.
+
 - **Forma del cuerpo.** En la pestaña Atributos, activa **Cambiar la forma del cuerpo (experimental)** y mueve los controles de **grasa** y **músculo** para hacer a Lucia o a Jason más gordos, más delgados o más musculosos, cada uno por separado. Se ve al instante y nada se guarda en la partida: al desactivarlo vuelve su propio cuerpo. Portado de Kerosene, que se basa en el Modmee Character Editor y en la investigación de KLVS y Z-ROX.
 
 - **Noclip.** Activa **Noclip** en la pestaña Jugador, o asígnale un atajo, para volar a través de todo, a pie o en un vehículo. WASD te mueve hacia donde mira la cámara, Espacio / Ctrl suben y bajan, Mayús rápido, Alt lento. Mando: stick izquierdo, RT / LT suben y bajan, A rápido. Los controles se muestran en la parte inferior de la pantalla mientras vuelas. Justo debajo están **Velocidad del noclip** y **Transparencia del noclip**. Al desactivarlo caes desde donde estés, y nada te daña hasta aterrizar. Portado de [Kerosene](https://github.com/ACDevkit/Kerosene).
@@ -95,13 +97,13 @@ Si compilas el trainer tú mismo, excluye la carpeta `build` de la misma forma.
 
 | Pestaña | Destacado |
 | --- | --- |
+| Tienda | Experimental. Compra propiedades y vehículos aquí o desde la aplicación opcional del móvil. Recoge los ingresos manualmente o cada 5 minutos de juego. Las compras se comparten entre todas tus partidas. |
 | Jugador | Modo dios, salud y blindaje, resistencia ilimitada, nivel de búsqueda y nunca buscado, correr rápido, invisibilidad, sin ragdoll, muerte de un disparo, pistola de teletransporte, supersalto, noclip, depósitos bancarios en BuckMe |
 | Atributos | Rangos del personaje, forma del cuerpo (grasa y músculo), perfil criminal y puntuación, relación (ambos se pueden bloquear) y dinero |
 | Vehículo | Generar entre 329 modelos por categoría, con favoritos y recientes, pintura (color principal y secundario), reparación, reparación y limpieza automáticas, impulso, nitro, neumáticos antibalas, combustible infinito, puertas, luces, velocímetro superpuesto |
 | Armas | Obtener y equipar armas, colecciones de armas, recarga de munición, munición infinita y munición explosiva |
 | Mapa | Teletransporte al punto de ruta y automático, ubicaciones guardadas, coordenadas, deshacer teletransporte |
 | Mundo | Hora y clima, nieve experimental (copos suaves que dejan las calles blancas, efecto visual), velocidad del juego (0.1x-2x), densidad de tráfico y peatones, apagón, acciones en la zona cercana |
-| Tienda | Experimental. Compra propiedades y vehículos aquí o desde la aplicación opcional del móvil. Recoge los ingresos manualmente o cada 5 minutos de juego. Las compras se comparten entre todas tus partidas. |
 | Scripts | Tus propias pestañas y automatizaciones en Lua |
 | Ajustes | Idioma, teclas del menú, tecla del punto de ruta y atajos de opciones |
 

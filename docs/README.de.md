@@ -57,6 +57,8 @@ Wenn du den Trainer selbst baust, schließe den Ordner `build` genauso aus.
 
 ## Neu in diesem Fork
 
+- **Shop (experimentell).** Kaufe Häuser, Geschäfte und Fahrzeuge mit Spielgeld. Schalte **Mehr Angebote in der Handy-App** ein, um auch über **Vice City Real Estate** auf dem Handy deiner Spielfigur einzukaufen. Häuser und Geschäfte bringen dir beim Spielen Geld ein.
+
 - **Körperform.** Schalte im Tab Attribute **Körperform ändern (experimentell)** ein und bewege die Regler für **Fett** und **Muskeln**, um Lucia oder Jason dicker, dünner oder muskulöser zu machen, jede Figur für sich. Es zeigt sich sofort, und nichts landet im Spielstand: Ausgeschaltet kommt der eigene Körper zurück. Portiert aus Kerosene, das auf dem Modmee Character Editor und der Forschung von KLVS und Z-ROX aufbaut.
 
 - **Noclip.** Schalte im Tab Spieler **Noclip** ein oder lege eine Taste dafür fest, um durch alles hindurchzufliegen, zu Fuß oder im Fahrzeug. WASD bewegt in Blickrichtung der Kamera, Leertaste / Strg hoch und runter, Umschalt schnell, Alt langsam. Controller: linker Stick, RT / LT hoch und runter, A schnell. Beim Fliegen steht die Steuerung unten im Bild. Direkt darunter stehen **Noclip-Tempo** und **Noclip-Transparenz**. Beim Ausschalten fällst du dort herunter, wo du bist, und bis zur Landung verletzt dich nichts. Portiert aus [Kerosene](https://github.com/ACDevkit/Kerosene).
@@ -95,13 +97,13 @@ Wenn du den Trainer selbst baust, schließe den Ordner `build` genauso aus.
 
 | Tab | Highlights |
 | --- | --- |
+| Shop | Experimentell. Kaufe Immobilien und Fahrzeuge hier oder über die optionale Handy-App. Hole Einnahmen manuell oder alle 5 Spielminuten ab. Käufe gelten für alle Spielstände. |
 | Spieler | Gottmodus, Gesundheit und Panzerung, unbegrenzte Ausdauer, Fahndungslevel und nie gesucht, schnelles Laufen, Unsichtbarkeit, kein Ragdoll, One-Shot-Kill, Teleport-Waffe, Supersprung, Noclip, BuckMe-Bankeinzahlungen |
 | Attribute | Charakterränge, Körperform (Fett und Muskeln), kriminelles Profil und Wert, Beziehung (beides sperrbar) und Geld |
 | Fahrzeug | Spawnen aus 329 Modellen nach Kategorie, mit Favoriten und zuletzt erzeugten, Lackierung (Primär- und Sekundärfarbe), Reparatur, automatische Reparatur und Reinigung, Boost, Nitro, kugelsichere Reifen, unbegrenzter Treibstoff, Türen, Lichter, Tacho-Overlay |
 | Waffen | Waffen erhalten und ausrüsten, Waffensammlungen, Munition auffüllen, unbegrenzte Munition und explosive Munition |
 | Karte | Teleport zum Wegpunkt und Auto-Teleport, gespeicherte Orte, Koordinaten, Teleport rückgängig machen |
 | Welt | Zeit und Wetter, experimenteller Schnee (weiche Flocken, die die Straßen weiß färben, nur optisch), Spieltempo (0.1x-2x), Verkehrs- und Fußgängerdichte, Stromausfall, Aktionen in der Umgebung |
-| Shop | Experimentell. Kaufe Immobilien und Fahrzeuge hier oder über die optionale Handy-App. Hole Einnahmen manuell oder alle 5 Spielminuten ab. Käufe gelten für alle Spielstände. |
 | Skripte | Eigene Lua-Tabs und Automatisierungen |
 | Einstellungen | Sprache, Menütasten, Wegpunkt-Taste und Tasten für Optionen |
 

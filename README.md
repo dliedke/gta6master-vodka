@@ -57,6 +57,8 @@ If you build the trainer yourself, exclude the `build` folder in the same way.
 
 ## What's new in this fork
 
+- **Shop (experimental).** Buy homes, businesses and vehicles with in-game cash. Turn on **More offers in the phone app** to shop from **Vice City Real Estate** on your in-game phone. Homes and businesses earn income while you play.
+
 - **Body shape.** On the Attributes tab, turn on **Change body shape (experimental)** and move the **fat** and **muscle** sliders to make Lucia or Jason fatter, thinner or more muscular, each on their own. It shows at once, and nothing goes into your save: switched off, their own body comes back. Ported from Kerosene, which builds on the Modmee Character Editor and the research of KLVS and Z-ROX.
 
 - **Noclip.** Turn on **Noclip** on the Player tab, or give it a hotkey, to fly through anything, on foot or in a vehicle. WASD moves where the camera looks, Space / Ctrl go up and down, Shift is fast and Alt is slow. On a controller: left stick, RT / LT up and down, A fast. The controls show at the bottom of the screen while you fly. **Noclip speed** and **Noclip transparency** are right below it. When you switch it off you drop from where you are, and nothing hurts you until you land. Ported from [Kerosene](https://github.com/ACDevkit/Kerosene).
@@ -95,13 +97,13 @@ If you build the trainer yourself, exclude the `build` folder in the same way.
 
 | Tab | Highlights |
 | --- | --- |
+| Shop | Experimental. Buy properties and vehicles here or in the optional phone app. Collect income manually or every 5 minutes of play. The trainer shares purchases across all saves. |
 | Player | God mode, health and armour, unlimited stamina, wanted level and never wanted, fast run, invisibility, no ragdoll, one-shot kill, teleport gun, super jump, noclip, BuckMe bank deposits |
 | Attributes | Character ranks, body shape (fat and muscle), criminal profile and score, relationship (both can be locked) and cash |
 | Vehicle | Spawn from 329 models by category, with favorites and recent, paint (primary and secondary colour), repair, automatic repair and cleaning, boost, nitro, bulletproof tyres, infinite fuel, doors, lights, speedometer overlay |
 | Weapons | Get and equip weapons, weapon collections, ammo refill, infinite ammo and explosive ammo |
 | Map | Waypoint teleport and auto-teleport, saved locations, coordinates, undo teleport |
 | World | Time and weather control, experimental snow (soft flakes that turn the streets white, a visual effect), game speed (0.1x-2x), traffic and pedestrian density, blackout, nearby-area actions |
-| Shop | Experimental. Buy properties and vehicles here or in the optional phone app. Collect income manually or every 5 minutes of play. The trainer shares purchases across all saves. |
 | Scripts | Your own Lua tabs and automations |
 | Settings | Language, menu keys, the waypoint key and option hotkeys |
 
