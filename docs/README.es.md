@@ -48,7 +48,7 @@ Inyecta en el juego, no en su launcher. Mientras el menú está abierto, el jueg
 
 - **Atajos para opciones.** Haz clic derecho en una opción en cualquier pestaña, o usa **Ajustes > Atajos de opciones**, y pulsa una tecla (también sirven combinaciones con Ctrl, Mayús y Alt). La tecla activa y desactiva esa opción desde el juego, y un mensaje breve en el juego muestra el nuevo estado. Ideal para el **Supersalto** (pestaña Jugador) y la **Munición explosiva** (pestaña Armas), ambos traídos de Kerosene.
 
-- **Teletransporte a contactos.** La sección **Contactos** de la pestaña Mapa tiene un botón para cada uno: **Teletransportarse a Yasmani**, **Tyrone**, **Randy** y **Moses**, con la misma llegada que un punto de ruta en su icono del mapa. Haz clic derecho en un botón para asignarle un atajo, como en las opciones.
+- **Teletransporte a contactos.** La sección **Contactos** de la pestaña Mapa tiene un botón para cada uno: **Teletransportarse a Yasmani**, **Tyrone**, **Randy** y **Moses**, con la misma llegada que un punto de ruta en su icono del mapa. Haz clic derecho en un botón para asignarle un atajo, como en las opciones. En una instalación nueva están en **Ctrl+F1** a **Ctrl+F4**, en ese orden.
 
 - **Activar favoritos al iniciar.** En la pestaña Favoritos, marca **Activar automáticamente las opciones favoritas al iniciar el trainer**. Cuando el juego esté listo, tus favoritos se activan uno a uno.
 
@@ -76,7 +76,7 @@ Inyecta en el juego, no en su launcher. Mientras el menú está abierto, el jueg
 | --- | --- |
 | Jugador | Modo dios, salud y blindaje, resistencia ilimitada, nivel de búsqueda y nunca buscado, correr rápido, invisibilidad, sin ragdoll, muerte de un disparo, pistola de teletransporte, supersalto, noclip, depósitos bancarios en BuckMe |
 | Atributos | Rangos del personaje, forma del cuerpo (grasa y músculo), perfil criminal y puntuación, relación (ambos se pueden bloquear) y dinero |
-| Vehículo | Generar entre 329 modelos por categoría, con favoritos y recientes, pintura (color principal y secundario), reparación, reparación y limpieza automáticas, impulso, nitro, neumáticos antibalas, combustible infinito, puertas, luces, extras, velocímetro superpuesto |
+| Vehículo | Generar entre 329 modelos por categoría, con favoritos y recientes, pintura (color principal y secundario), reparación, reparación y limpieza automáticas, impulso, nitro, neumáticos antibalas, combustible infinito, puertas, luces, velocímetro superpuesto |
 | Armas | Obtener y equipar armas, colecciones de armas, recarga de munición, munición infinita y munición explosiva |
 | Mapa | Teletransporte al punto de ruta y automático, ubicaciones guardadas, coordenadas, deshacer teletransporte |
 | Mundo | Hora y clima, nieve experimental (copos suaves que dejan las calles blancas, efecto visual), velocidad del juego (0.1x-2x), densidad de tráfico y peatones, apagón, acciones en la zona cercana |

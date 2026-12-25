@@ -48,7 +48,7 @@ Inject into the game itself, not into its launcher. While the menu is open, the 
 
 - **Hotkeys for options.** Right-click an option in any tab, or use **Settings > Option hotkeys**, and press a key (Ctrl, Shift and Alt combinations work too). The key then switches that option on and off from the game, and a short message in the game shows the new state. Good for **Super jump** (Player tab) and **Explosive ammo** (Weapons tab), both ported from Kerosene.
 
-- **Teleport to contacts.** The Map tab's **Contacts** section has one button each for **Teleport to Yasmani**, **Tyrone**, **Randy** and **Moses**, landing where a waypoint on their map icon does. Right-click a button to give it a hotkey, as for the options.
+- **Teleport to contacts.** The Map tab's **Contacts** section has one button each for **Teleport to Yasmani**, **Tyrone**, **Randy** and **Moses**, landing where a waypoint on their map icon does. Right-click a button to give it a hotkey, as for the options. On a new install they are on **Ctrl+F1** to **Ctrl+F4**, in that order.
 
 - **Turn on favorites at startup.** In the Favorites tab, check **Turn on favorite options automatically when the trainer starts**. After the game is ready, your favorite options switch on one at a time.
 
@@ -76,7 +76,7 @@ Inject into the game itself, not into its launcher. While the menu is open, the 
 | --- | --- |
 | Player | God mode, health and armour, unlimited stamina, wanted level and never wanted, fast run, invisibility, no ragdoll, one-shot kill, teleport gun, super jump, noclip, BuckMe bank deposits |
 | Attributes | Character ranks, body shape (fat and muscle), criminal profile and score, relationship (both can be locked) and cash |
-| Vehicle | Spawn from 329 models by category, with favorites and recent, paint (primary and secondary colour), repair, automatic repair and cleaning, boost, nitro, bulletproof tyres, infinite fuel, doors, lights, extras, speedometer overlay |
+| Vehicle | Spawn from 329 models by category, with favorites and recent, paint (primary and secondary colour), repair, automatic repair and cleaning, boost, nitro, bulletproof tyres, infinite fuel, doors, lights, speedometer overlay |
 | Weapons | Get and equip weapons, weapon collections, ammo refill, infinite ammo and explosive ammo |
 | Map | Waypoint teleport and auto-teleport, saved locations, coordinates, undo teleport |
 | World | Time and weather control, experimental snow (soft flakes that turn the streets white, a visual effect), game speed (0.1x-2x), traffic and pedestrian density, blackout, nearby-area actions |

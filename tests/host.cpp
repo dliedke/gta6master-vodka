@@ -37,9 +37,24 @@ bool map_game_header() {
 
 } // namespace
 
+// The trainer keeps its settings in HKEY_CURRENT_USER. With GTA6MASTER_TEST_HKCU this process, and so
+// the DLL in it, uses that key below the real one instead: a new user, and nobody's own settings.
+bool use_test_registry() {
+    wchar_t name[128]{};
+    const DWORD length = GetEnvironmentVariableW(L"GTA6MASTER_TEST_HKCU", name, ARRAYSIZE(name));
+    if (!length) return true;
+    HKEY key{};
+    if (length >= ARRAYSIZE(name) || RegCreateKeyExW(HKEY_CURRENT_USER, name, 0, nullptr, 0,
+            KEY_ALL_ACCESS, nullptr, &key, nullptr) != ERROR_SUCCESS) return false;
+    const bool replaced = RegOverridePredefKey(HKEY_CURRENT_USER, key) == ERROR_SUCCESS;
+    RegCloseKey(key);
+    return replaced;
+}
+
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR arguments, int) {
     // ShellExecute (Start-Process) can leave a space after the argument.
     if (std::wstring_view(arguments).starts_with(L"--game-image") && !map_game_header()) return 1;
+    if (!use_test_registry()) return 1;
     WNDCLASSW cls{};
     cls.lpfnWndProc = window_proc;
     cls.hInstance = instance;

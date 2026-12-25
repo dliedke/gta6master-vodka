@@ -1,3 +1,4 @@
+#include "ipc.hpp"
 #include "i18n.hpp"
 #include "process_windows.hpp"
 #include "updater.hpp"
@@ -32,7 +33,6 @@ constexpr int ID_ATTACH = 102;
 constexpr int ID_DETACH = 103;
 constexpr int ID_STATUS = 104;
 constexpr int ID_LOG = 105;
-constexpr int ID_QQ_GROUP = 106;
 constexpr int ID_LANGUAGE_SYSTEM = 107;
 constexpr int ID_AUTO_ATTACH = 110;
 constexpr int ID_AUTO_PAUSE = 111;
@@ -55,7 +55,6 @@ HWND refresh_button{};
 HWND attach_button{};
 HWND detach_button{};
 HWND status_text{};
-HWND qq_group_text{};
 HWND log_text{};
 HWND hint_tooltip{};
 std::wstring hint_text;
@@ -100,7 +99,8 @@ struct OperationResult {
     bool attach{};
     bool succeeded{};
     DWORD pid{};
-    std::wstring details;
+    DWORD exit_code{};
+    DWORD system_error{};  // The Win32 error behind a failure, 0 when there is none.
 };
 
 // Self-update (src/updater.hpp). One check or download runs at a time on update_thread; the
@@ -228,38 +228,33 @@ bool gta6master_loaded(DWORD pid) {
     return loaded;
 }
 
-std::wstring decode_output(const std::string& bytes) {
-    if (bytes.empty()) return {};
-    UINT code_page = CP_UTF8;
-    int size = MultiByteToWideChar(code_page, MB_ERR_INVALID_CHARS, bytes.data(),
-        static_cast<int>(bytes.size()), nullptr, 0);
-    if (!size) {
-        code_page = CP_ACP;
-        size = MultiByteToWideChar(code_page, 0, bytes.data(), static_cast<int>(bytes.size()), nullptr, 0);
-    }
-    if (!size) return L"(The helper returned text in an unknown encoding.)";
-    std::wstring result(size, L'\0');
-    MultiByteToWideChar(code_page, 0, bytes.data(), static_cast<int>(bytes.size()),
-        result.data(), size);
-    return result;
+// The Win32 error in the helper's own message, "... (Win32 5)". The message itself is English and
+// not shown.
+DWORD system_error_in(const std::string& output) {
+    constexpr std::string_view mark = "(Win32 ";
+    const auto position = output.rfind(mark);
+    return position == std::string::npos ? 0 :
+        static_cast<DWORD>(std::strtoul(output.c_str() + position + mark.size(), nullptr, 10));
 }
 
-// Runs "gta6trainer-cli <command> <pid>". Safe on any thread.
-bool run_helper(const wchar_t* verb, DWORD pid, std::wstring& details, DWORD& exit_code) {
+// Runs "gta6trainer-cli <command> <pid>". On failure exit_code is a Failure. Safe on any thread.
+bool run_helper(const wchar_t* verb, DWORD pid, DWORD& exit_code, DWORD& system_error) {
+    exit_code = static_cast<DWORD>(Failure::Other);
+    system_error = 0;
     SECURITY_ATTRIBUTES security{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
     HANDLE read_pipe{};
     HANDLE write_pipe{};
     if (!CreatePipe(&read_pipe, &write_pipe, &security, 0)) {
-        details = L"Cannot create a private helper pipe.";
+        system_error = GetLastError();
         return false;
     }
     SetHandleInformation(read_pipe, HANDLE_FLAG_INHERIT, 0);
     HANDLE null_input = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
         &security, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (null_input == INVALID_HANDLE_VALUE) {
+        system_error = GetLastError();
         CloseHandle(read_pipe);
         CloseHandle(write_pipe);
-        details = L"Cannot open the null input stream.";
         return false;
     }
 
@@ -278,9 +273,10 @@ bool run_helper(const wchar_t* verb, DWORD pid, std::wstring& details, DWORD& ex
     CloseHandle(null_input);
     CloseHandle(write_pipe);
     if (!created) {
-        const DWORD error = GetLastError();
+        system_error = GetLastError();
         CloseHandle(read_pipe);
-        details = L"Cannot start gta6trainer-cli.exe. Win32 error " + std::to_wstring(error) + L'.';
+        if (system_error == ERROR_FILE_NOT_FOUND || system_error == ERROR_PATH_NOT_FOUND)
+            exit_code = static_cast<DWORD>(Failure::FileMissing);
         return false;
     }
 
@@ -295,8 +291,9 @@ bool run_helper(const wchar_t* verb, DWORD pid, std::wstring& details, DWORD& ex
     const BOOL has_exit_code = GetExitCodeProcess(process.hProcess, &exit_code);
     CloseHandle(process.hThread);
     CloseHandle(process.hProcess);
-    details = decode_output(output);
-    return has_exit_code && exit_code == 0;
+    if (has_exit_code && exit_code == 0) return true;
+    system_error = system_error_in(output);
+    return false;
 }
 
 DWORD selected_pid() {
@@ -386,9 +383,8 @@ bool confirmed_game(DWORD pid) {
     if (!running_game_check.valid()) {
         running_game_check_pid = pid;
         running_game_check = std::async(std::launch::async, [pid] {
-            std::wstring details;
-            DWORD exit_code{};
-            return run_helper(L"check", pid, details, exit_code);
+            DWORD exit_code{}, system_error{};
+            return run_helper(L"check", pid, exit_code, system_error);
         });
     }
     return false;
@@ -484,8 +480,7 @@ void begin_operation(bool attach, DWORD pid) {
         OperationResult result{};
         result.attach = attach;
         result.pid = pid;
-        DWORD exit_code{};
-        result.succeeded = run_helper(attach ? L"attach" : L"detach", pid, result.details, exit_code);
+        result.succeeded = run_helper(attach ? L"attach" : L"detach", pid, result.exit_code, result.system_error);
         {
             std::lock_guard lock(operation_mutex);
             completed_operation = std::move(result);
@@ -495,19 +490,39 @@ void begin_operation(bool attach, DWORD pid) {
     });
 }
 
-std::wstring update_log() {
+Text failure_text(DWORD exit_code) {
+    switch (static_cast<Failure>(exit_code)) {
+        case Failure::Access: return Text::FailureAccess;
+        case Failure::TargetChanged: return Text::FailureTargetChanged;
+        case Failure::NotX64: return Text::FailureNotX64;
+        case Failure::FileMissing: return Text::FailureFileMissing;
+        case Failure::AlreadyLoaded: return Text::FailureAlreadyLoaded;
+        case Failure::NoAnswer: return Text::FailureNoAnswer;
+        case Failure::Graphics: return Text::FailureGraphics;
+        case Failure::NotLoaded: return Text::FailureNotLoaded;
+        default: return Text::FailureOther;
+    }
+}
+
+// Everything here is in the window's language: the helper's own English output is not shown.
+void update_log() {
     if (!last_operation.pid) {
         SetWindowTextW(log_text, text(Text::AttachPrompt));
-        return {};
+        return;
     }
     const auto heading = last_operation.attach
         ? (last_operation.succeeded ? Text::AttachSucceeded : Text::AttachFailed)
         : (last_operation.succeeded ? Text::DetachSucceeded : Text::DetachFailed);
     auto message = pid_message(heading, last_operation.pid);
     if (last_operation.attach && last_operation.succeeded) message += L"\r\n" + injected_hint();
-    if (!last_operation.details.empty()) message += L"\r\n" + last_operation.details;
+    if (!last_operation.succeeded) {
+        message += L"\r\n";
+        message += text(failure_text(last_operation.exit_code));
+        message += L" (" + std::to_wstring(last_operation.exit_code);
+        if (last_operation.system_error) message += L", Win32 " + std::to_wstring(last_operation.system_error);
+        message += L')';
+    }
     SetWindowTextW(log_text, message.c_str());
-    return message;
 }
 
 void track_operation(const OperationResult& result) {
@@ -520,9 +535,8 @@ void track_operation(const OperationResult& result) {
 void unload_injected() {
     for (const DWORD pid : injected_pids) {
         if (!gta6master_loaded(pid)) continue;
-        std::wstring details;
-        DWORD exit_code{};
-        run_helper(L"detach", pid, details, exit_code);
+        DWORD exit_code{}, system_error{};
+        run_helper(L"detach", pid, exit_code, system_error);
     }
     injected_pids.clear();
 }
@@ -538,9 +552,8 @@ void finish_operation() {
     track_operation(last_operation);
     busy = false;
     EnableWindow(refresh_button, TRUE);
-    const auto message = update_log();
+    update_log();
     refresh_targets();
-    SetWindowTextW(status_text, message.c_str());
     hide_injected_hint();
     hint_pending = last_operation.attach && last_operation.succeeded;
     if (!hint_pending) return;
@@ -739,7 +752,6 @@ void change_language(Preference selected) {
     SetWindowTextW(refresh_button, text(Text::Refresh));
     SetWindowTextW(attach_button, text(Text::Attach));
     SetWindowTextW(detach_button, text(Text::Detach));
-    SetWindowTextW(qq_group_text, text(Text::QqGroup));
     LVCOLUMNW column{};
     column.mask = LVCF_TEXT;
     column.pszText = const_cast<wchar_t*>(text(Text::TargetProcess));
@@ -774,9 +786,7 @@ void layout(int width, int height) {
     MoveWindow(detach_button, margin + scale(260), button_y, scale(130), button_height, TRUE);
     MoveWindow(status_text, margin, button_y + button_height + scale(10),
         content_width, scale(26), TRUE);
-    MoveWindow(qq_group_text, margin, button_y + button_height + scale(36),
-        content_width, scale(22), TRUE);
-    const int log_y = button_y + button_height + scale(64);
+    const int log_y = button_y + button_height + scale(42);
     MoveWindow(log_text, margin, log_y, content_width,
         std::max(scale(45), height - log_y - margin), TRUE);
 }
@@ -792,7 +802,7 @@ void apply_font() {
     }
     if (!font) return;
     for (HWND child : {target_list, refresh_button, attach_button, detach_button,
-             status_text, qq_group_text, log_text}) {
+             status_text, log_text}) {
         SendMessageW(child, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
     }
     if (ui_font) DeleteObject(ui_font);
@@ -844,7 +854,6 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
             attach_button = control(0, L"BUTTON", text(Text::Attach), WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, ID_ATTACH);
             detach_button = control(0, L"BUTTON", text(Text::Detach), WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, ID_DETACH);
             status_text = control(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_LEFT, ID_STATUS);
-            qq_group_text = control(0, L"STATIC", text(Text::QqGroup), WS_CHILD | WS_VISIBLE | SS_LEFT, ID_QQ_GROUP);
             log_text = control(WS_EX_CLIENTEDGE, L"EDIT", text(Text::AttachPrompt),
                 WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL,
                 ID_LOG);

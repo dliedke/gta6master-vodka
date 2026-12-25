@@ -48,7 +48,7 @@ Injete no jogo, não no launcher dele. Enquanto o menu está aberto, o jogo não
 
 - **Atalhos para opções.** Clique com o botão direito em uma opção em qualquer aba, ou use **Configurações > Atalhos de opções**, e aperte uma tecla (combinações com Ctrl, Shift e Alt também funcionam). A tecla passa a ligar e desligar essa opção dentro do jogo, e uma mensagem curta no jogo mostra o novo estado. Ótimo para o **Super pulo** (aba Jogador) e a **Munição explosiva** (aba Armas), as duas trazidas do Kerosene.
 
-- **Teleporte para contatos.** A seção **Contatos** da aba Mapa tem um botão para cada um: **Teleportar para Yasmani**, **Tyrone**, **Randy** e **Moses**, chegando no mesmo lugar que um waypoint no ícone deles no mapa. Clique com o botão direito em um botão para definir um atalho, como nas opções.
+- **Teleporte para contatos.** A seção **Contatos** da aba Mapa tem um botão para cada um: **Teleportar para Yasmani**, **Tyrone**, **Randy** e **Moses**, chegando no mesmo lugar que um waypoint no ícone deles no mapa. Clique com o botão direito em um botão para definir um atalho, como nas opções. Em uma instalação nova, eles já vêm em **Ctrl+F1** a **Ctrl+F4**, nessa ordem.
 
 - **Ativar favoritos ao iniciar.** Na aba Favoritos, marque **Ativar automaticamente as opções favoritas ao iniciar o trainer**. Quando o jogo estiver pronto, seus favoritos são ativados um de cada vez.
 
@@ -76,7 +76,7 @@ Injete no jogo, não no launcher dele. Enquanto o menu está aberto, o jogo não
 | --- | --- |
 | Jogador | Modo deus, vida e colete, fôlego infinito, nível de procurado e nunca procurado, corrida rápida, invisibilidade, sem ragdoll, morte com um tiro, arma de teleporte, super pulo, noclip, depósitos no banco BuckMe |
 | Atributos | Níveis do personagem, forma do corpo (gordura e músculos), perfil criminal e pontuação, relacionamento (ambos podem ser travados) e dinheiro |
-| Veículo | Gerar entre 329 modelos por categoria, com favoritos e recentes, pintura (cor primária e secundária), reparo, reparo e limpeza automáticos, boost, nitro, pneus à prova de balas, combustível infinito, portas, luzes, extras, velocímetro na tela |
+| Veículo | Gerar entre 329 modelos por categoria, com favoritos e recentes, pintura (cor primária e secundária), reparo, reparo e limpeza automáticos, boost, nitro, pneus à prova de balas, combustível infinito, portas, luzes, velocímetro na tela |
 | Armas | Pegar e equipar armas, coleções de armas, recarga de munição, munição infinita e munição explosiva |
 | Mapa | Teleporte para o waypoint e automático, locais salvos, coordenadas, desfazer teleporte |
 | Mundo | Hora e clima, neve experimental (flocos leves que deixam as ruas brancas, efeito visual), velocidade do jogo (0.1x-2x), densidade de trânsito e pedestres, apagão, ações na área próxima |

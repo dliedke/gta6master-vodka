@@ -153,6 +153,9 @@ constexpr std::uint64_t kSetVehicleDoorBroken = 0x5E39287F699930DF;
 constexpr std::uint64_t kSetVehicleLights = 0x6AD351829D60F5F1;
 constexpr std::uint64_t kSetVehicleIndicatorLights = 0x1561A233A564614A;
 constexpr std::uint64_t kSetVehicleInteriorLight = 0x0A0EB658A09199B2;
+// Not extras, in spite of the names this project gave them: both work on the vehicle's doors. The
+// getter searches the same array of parts as GET_VEHICLE_DOOR_ANGLE_RATIO, the setter takes 0-11 and
+// stores one setting per door. Only the Lua action toggle_extra still uses them.
 constexpr std::uint64_t kSetVehicleExtra = 0xADABD80B915ED8C2;
 constexpr std::uint64_t kIsVehicleExtraTurnedOn = 0xDAE82BAE3137EEBD;
 constexpr std::uint64_t kSetVehicleGravity = 0x588ADBCC60B33179;

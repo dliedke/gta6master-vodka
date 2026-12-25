@@ -25,6 +25,20 @@ enum class Startup : LONG {
     GraphicsError,
 };
 
+// Exit codes of gta6trainer-cli. Its own messages are English, for the console; the loader window
+// shows the reason in the user's language instead (failure_text in loader_gui.cpp).
+enum class Failure : int {
+    Other = 1,
+    Access = 10,
+    TargetChanged,
+    NotX64,
+    FileMissing,
+    AlreadyLoaded,
+    NoAnswer,
+    Graphics,
+    NotLoaded,
+};
+
 struct Session {
     ULONG_PTR game_window;
     volatile LONG startup;

@@ -74,6 +74,10 @@ New-Item -ItemType Directory -Path $scripts | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'memory.lua') -Destination $scripts
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'trainer.lua') -Destination $scripts
 $env:LOCALAPPDATA = $testData
+# The test host sees this key as its HKEY_CURRENT_USER: a new user without any setting.
+$testRegistry = 'Software\gta6master-smoke-' + [guid]::NewGuid()
+$env:GTA6MASTER_TEST_HKCU = $testRegistry
+$settings = "HKCU:\$testRegistry\Software\gta6master"
 $hostProcess = $null
 $logFile = $null
 try {
@@ -96,6 +100,12 @@ try {
     Wait-Until {
         (Get-Content -LiteralPath $logFile -Raw).Contains('Trainer API smoke passed')
     } 'The Lua trainer option API did not pass in the test host.'
+
+    # A new user gets Ctrl+F1 to Ctrl+F4 for the contact teleports.
+    $hotkeys = (Get-ItemProperty -LiteralPath $settings -ErrorAction SilentlyContinue).OptionHotkeys
+    if ($hotkeys -ne 'teleport_yasmani=170,teleport_tyrone=171,teleport_randy=172,teleport_moses=173') {
+        throw "The default hotkeys of a new user are wrong: '$hotkeys'."
+    }
 
     Toggle-TestMenu
     Wait-Until { [Gta6masterSmoke]::IsWindowVisible((Find-TestMenu)) } 'The menu did not open.'
@@ -120,8 +130,18 @@ try {
         (Get-Content -LiteralPath $logFile -Raw).Contains('Native runtime stopped.')
     } 'gta6master did not flush its shutdown log.'
 
+    # Hotkeys the player removed do not come back, and who used the trainer before gets none.
+    Set-ItemProperty -LiteralPath $settings -Name OptionHotkeys -Value ''
     Run-Loader attach $hostProcess.Id
     Run-Loader detach $hostProcess.Id
+    if ((Get-ItemProperty -LiteralPath $settings).OptionHotkeys -ne '') { throw 'Removed hotkeys came back.' }
+    Remove-Item -LiteralPath $settings -Recurse
+    Set-Content -LiteralPath (Join-Path $testData 'gta6master\logs\gta6master-1.log') -Value 'An older run.'
+    Run-Loader attach $hostProcess.Id
+    Run-Loader detach $hostProcess.Id
+    if ((Get-ItemProperty -LiteralPath $settings -ErrorAction SilentlyContinue).OptionHotkeys) {
+        throw 'A player who used the trainer before got the default hotkeys.'
+    }
     $hostProcess.Refresh()
     if ($hostProcess.HasExited) { throw 'The test host exited during detach.' }
 } catch {
@@ -137,6 +157,8 @@ try {
             if (-not $hostProcess.WaitForExit(3000)) { Stop-Process -Id $hostProcess.Id }
         }
     }
+    Remove-Item Env:GTA6MASTER_TEST_HKCU
+    if (Test-Path -LiteralPath "HKCU:\$testRegistry") { Remove-Item -LiteralPath "HKCU:\$testRegistry" -Recurse }
     $resolved = (Resolve-Path -LiteralPath $testData).Path
     if ([IO.Path]::GetDirectoryName($resolved) -eq [IO.Path]::GetTempPath().TrimEnd('\')) {
         Remove-Item -LiteralPath $resolved -Recurse -ErrorAction SilentlyContinue

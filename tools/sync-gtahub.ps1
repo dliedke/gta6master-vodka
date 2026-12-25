@@ -4,7 +4,8 @@
 #   .\tools\sync-gtahub.ps1 -Tag 2026-12-22.7      # the same with another release
 #   .\tools\sync-gtahub.ps1 -NoRelease             # only main and the tags
 #
-# Safe to run again: what is already there is left alone and only checked. It never forces a push
+# Safe to run again: what is already there is left alone and only checked, except release notes that
+# were changed on GitHub, which are copied again. It never forces a push
 # and never deletes anything. The login is the one Git Credential Manager keeps for the host (the
 # first "git push gtahub" asks for it); it is only sent to that host and never printed.
 #
@@ -72,6 +73,10 @@ if (-not $target) {
     $target = Invoke-RestMethod -Method Post -Uri "$Api/releases" -Headers $headers `
         -ContentType 'application/json; charset=utf-8' -Body $Utf8.GetBytes($body)
     Write-Host "Created release $($release.tagName)."
+} elseif ("$($target.body)".Replace("`r`n", "`n").Trim() -ne "$($release.body)".Replace("`r`n", "`n").Trim()) {
+    $target = Invoke-RestMethod -Method Patch -Uri "$Api/releases/$($target.id)" -Headers $headers `
+        -ContentType 'application/json; charset=utf-8' -Body $Utf8.GetBytes((@{ body = $release.body } | ConvertTo-Json))
+    Write-Host "Updated the notes of $($release.tagName)."
 }
 
 $packageName = 'gta6trainer-x64.zip'

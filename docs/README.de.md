@@ -48,7 +48,7 @@ Injiziere in das Spiel selbst, nicht in den Launcher. Solange das Menü geöffne
 
 - **Tasten für Optionen.** Klicke eine Option in einem beliebigen Tab mit der rechten Maustaste an oder nutze **Einstellungen > Tasten für Optionen** und drücke eine Taste (auch Kombinationen mit Strg, Umschalt und Alt). Die Taste schaltet die Option dann im Spiel ein und aus, und eine kurze Meldung im Spiel zeigt den neuen Zustand. Praktisch für **Supersprung** (Tab Spieler) und **Explosive Munition** (Tab Waffen), beide aus Kerosene übernommen.
 
-- **Zu Kontakten teleportieren.** Der Abschnitt **Kontakte** im Tab Karte hat je eine Schaltfläche **Zu Yasmani teleportieren**, **Tyrone**, **Randy** und **Moses**; du landest dort, wo ein Wegpunkt auf ihrem Kartensymbol dich hinbringt. Mit Rechtsklick gibst du einer Schaltfläche eine Taste, wie bei den Optionen.
+- **Zu Kontakten teleportieren.** Der Abschnitt **Kontakte** im Tab Karte hat je eine Schaltfläche **Zu Yasmani teleportieren**, **Tyrone**, **Randy** und **Moses**; du landest dort, wo ein Wegpunkt auf ihrem Kartensymbol dich hinbringt. Mit Rechtsklick gibst du einer Schaltfläche eine Taste, wie bei den Optionen. Bei einer Neuinstallation liegen sie in dieser Reihenfolge auf **Strg+F1** bis **Strg+F4**.
 
 - **Favoriten beim Start einschalten.** Aktiviere im Tab Favoriten **Favorisierte Optionen beim Start des Trainers automatisch einschalten**. Sobald das Spiel bereit ist, werden deine Favoriten nacheinander eingeschaltet.
 
@@ -76,7 +76,7 @@ Injiziere in das Spiel selbst, nicht in den Launcher. Solange das Menü geöffne
 | --- | --- |
 | Spieler | Gottmodus, Gesundheit und Panzerung, unbegrenzte Ausdauer, Fahndungslevel und nie gesucht, schnelles Laufen, Unsichtbarkeit, kein Ragdoll, One-Shot-Kill, Teleport-Waffe, Supersprung, Noclip, BuckMe-Bankeinzahlungen |
 | Attribute | Charakterränge, Körperform (Fett und Muskeln), kriminelles Profil und Wert, Beziehung (beides sperrbar) und Geld |
-| Fahrzeug | Spawnen aus 329 Modellen nach Kategorie, mit Favoriten und zuletzt erzeugten, Lackierung (Primär- und Sekundärfarbe), Reparatur, automatische Reparatur und Reinigung, Boost, Nitro, kugelsichere Reifen, unbegrenzter Treibstoff, Türen, Lichter, Extras, Tacho-Overlay |
+| Fahrzeug | Spawnen aus 329 Modellen nach Kategorie, mit Favoriten und zuletzt erzeugten, Lackierung (Primär- und Sekundärfarbe), Reparatur, automatische Reparatur und Reinigung, Boost, Nitro, kugelsichere Reifen, unbegrenzter Treibstoff, Türen, Lichter, Tacho-Overlay |
 | Waffen | Waffen erhalten und ausrüsten, Waffensammlungen, Munition auffüllen, unbegrenzte Munition und explosive Munition |
 | Karte | Teleport zum Wegpunkt und Auto-Teleport, gespeicherte Orte, Koordinaten, Teleport rückgängig machen |
 | Welt | Zeit und Wetter, experimenteller Schnee (weiche Flocken, die die Straßen weiß färben, nur optisch), Spieltempo (0.1x-2x), Verkehrs- und Fußgängerdichte, Stromausfall, Aktionen in der Umgebung |

@@ -48,7 +48,7 @@ Injecteer in het spel zelf, niet in de launcher. Zolang het menu open is, leest 
 
 - **Sneltoetsen voor opties.** Klik met de rechtermuisknop op een optie op een willekeurig tabblad, of gebruik **Instellingen > Sneltoetsen voor opties**, en druk op een toets (combinaties met Ctrl, Shift en Alt werken ook). De toets zet die optie dan in het spel aan en uit, en een kort bericht in het spel toont de nieuwe stand. Handig voor **Supersprong** (tabblad Speler) en **Explosieve munitie** (tabblad Wapens), allebei overgenomen uit Kerosene.
 
-- **Teleporteren naar contacten.** Het onderdeel **Contacten** op het tabblad Kaart heeft een knop voor elk: **Teleporteren naar Yasmani**, **Tyrone**, **Randy** en **Moses**, met dezelfde aankomst als een waypoint op hun kaartpictogram. Klik met de rechtermuisknop op een knop om er een sneltoets aan te geven, zoals bij de opties.
+- **Teleporteren naar contacten.** Het onderdeel **Contacten** op het tabblad Kaart heeft een knop voor elk: **Teleporteren naar Yasmani**, **Tyrone**, **Randy** en **Moses**, met dezelfde aankomst als een waypoint op hun kaartpictogram. Klik met de rechtermuisknop op een knop om er een sneltoets aan te geven, zoals bij de opties. Bij een nieuwe installatie zitten ze in die volgorde op **Ctrl+F1** tot en met **Ctrl+F4**.
 
 - **Favorieten aanzetten bij het starten.** Vink op het tabblad Favorieten **Favoriete opties automatisch inschakelen bij het starten van de trainer** aan. Zodra het spel klaar is, gaan je favorieten een voor een aan.
 
@@ -76,7 +76,7 @@ Injecteer in het spel zelf, niet in de launcher. Zolang het menu open is, leest 
 | --- | --- |
 | Speler | Godmodus, gezondheid en pantser, onbeperkt uithoudingsvermogen, wanted-niveau en nooit gezocht, snel rennen, onzichtbaarheid, geen ragdoll, in één schot dood, teleportgeweer, supersprong, noclip, BuckMe-bankstortingen |
 | Attributen | Rangen van het personage, lichaamsvorm (vet en spieren), crimineel profiel en score, relatie (beide te vergrendelen) en geld |
-| Voertuig | Spawnen uit 329 modellen per categorie, met favorieten en recent, lak (primaire en secundaire kleur), reparatie, automatisch repareren en schoonmaken, boost, nitro, kogelvrije banden, oneindige brandstof, deuren, lichten, extra's, snelheidsmeter-overlay |
+| Voertuig | Spawnen uit 329 modellen per categorie, met favorieten en recent, lak (primaire en secundaire kleur), reparatie, automatisch repareren en schoonmaken, boost, nitro, kogelvrije banden, oneindige brandstof, deuren, lichten, snelheidsmeter-overlay |
 | Wapens | Wapens krijgen en uitrusten, wapencollecties, munitie bijvullen, oneindige munitie en explosieve munitie |
 | Kaart | Teleporteren naar het waypoint en automatisch, opgeslagen locaties, coördinaten, teleport ongedaan maken |
 | Wereld | Tijd en weer, experimentele sneeuw (zachte vlokken die de straten wit maken, een visueel effect), spelsnelheid (0.1x-2x), verkeers- en voetgangersdichtheid, stroomuitval, acties in de omgeving |

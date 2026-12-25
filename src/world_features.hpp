@@ -74,7 +74,21 @@ bool set_game_paused(bool paused);
 [[nodiscard]] bool far_lights_available() noexcept;
 [[nodiscard]] bool far_lights_disabled() noexcept;
 bool set_far_lights_disabled(bool disabled);
+// The rough kind of a weather type ("Rain"), by which the Lua API also finds one.
 i18n::Text weather_name(std::uint32_t hash) noexcept;
+// How the menu lists a weather type. Alias: an older name the game sends on to another type.
+enum class WeatherGroup { General, Winter, Spring, Summer, Autumn, Missions, Alias };
+struct WeatherLabel {
+    WeatherGroup group;
+    i18n::Text label;
+    i18n::Text detail;    // Text::Count: none.
+    int variant;          // 0: none.
+    const char* mission;  // Set for a mission's weather, which has this name instead of the label.
+};
+// Empty for an alias and for a type the menu has no name for.
+std::optional<WeatherLabel> weather_label(std::uint32_t hash) noexcept;
+// The loaded types the menu lists, by group. All of them when it knows none.
+std::vector<std::uint32_t> menu_weather_types(const std::vector<std::uint32_t>& loaded);
 // The game's own name for a weather type ("am_clear"), or nullptr when it is not a known one.
 const char* weather_internal_name(std::uint32_t hash) noexcept;
 // SET_WEATHER_TYPE's hash of a weather type name (lower-case joaat).

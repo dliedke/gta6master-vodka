@@ -48,7 +48,7 @@ Inietta nel gioco, non nel suo launcher. Mentre il menu è aperto, il gioco non 
 
 - **Tasti rapidi per le opzioni.** Fai clic destro su un'opzione in qualsiasi scheda, oppure usa **Impostazioni > Tasti rapidi delle opzioni**, e premi un tasto (funzionano anche le combinazioni con Ctrl, Maiusc e Alt). Il tasto attiva e disattiva poi l'opzione dal gioco, e un breve messaggio nel gioco mostra il nuovo stato. Utile per il **Super salto** (scheda Giocatore) e le **Munizioni esplosive** (scheda Armi), entrambi presi da Kerosene.
 
-- **Teletrasporto dai contatti.** La sezione **Contatti** della scheda Mappa ha un pulsante per ciascuno: **Teletrasporto da Yasmani**, **Tyrone**, **Randy** e **Moses**, con lo stesso arrivo di un waypoint sulla loro icona della mappa. Fai clic destro su un pulsante per assegnargli un tasto rapido, come per le opzioni.
+- **Teletrasporto dai contatti.** La sezione **Contatti** della scheda Mappa ha un pulsante per ciascuno: **Teletrasporto da Yasmani**, **Tyrone**, **Randy** e **Moses**, con lo stesso arrivo di un waypoint sulla loro icona della mappa. Fai clic destro su un pulsante per assegnargli un tasto rapido, come per le opzioni. In una nuova installazione sono su **Ctrl+F1** - **Ctrl+F4**, in quest’ordine.
 
 - **Attiva i preferiti all'avvio.** Nella scheda Preferiti, spunta **Attiva automaticamente le opzioni preferite all'avvio del trainer**. Quando il gioco è pronto, i preferiti si attivano uno alla volta.
 
@@ -76,7 +76,7 @@ Inietta nel gioco, non nel suo launcher. Mentre il menu è aperto, il gioco non 
 | --- | --- |
 | Giocatore | Modalità dio, salute e armatura, stamina illimitata, livello di ricercato e mai ricercato, corsa veloce, invisibilità, niente ragdoll, uccisione con un colpo, pistola teletrasporto, super salto, noclip, depositi bancari BuckMe |
 | Attributi | Gradi del personaggio, forma del corpo (grasso e muscoli), profilo criminale e punteggio, relazione (entrambi bloccabili) e denaro |
-| Veicolo | Generazione tra 329 modelli per categoria, con preferiti e recenti, verniciatura (colore primario e secondario), riparazione, riparazione e pulizia automatiche, boost, nitro, gomme antiproiettile, carburante infinito, portiere, luci, extra, tachimetro in sovrimpressione |
+| Veicolo | Generazione tra 329 modelli per categoria, con preferiti e recenti, verniciatura (colore primario e secondario), riparazione, riparazione e pulizia automatiche, boost, nitro, gomme antiproiettile, carburante infinito, portiere, luci, tachimetro in sovrimpressione |
 | Armi | Ottieni ed equipaggia armi, collezioni di armi, ricarica, munizioni infinite e munizioni esplosive |
 | Mappa | Teletrasporto al waypoint e automatico, posizioni salvate, coordinate, annulla teletrasporto |
 | Mondo | Ora e meteo, neve sperimentale (fiocchi soffici che imbiancano le strade, effetto visivo), velocità di gioco (0.1x-2x), densità di traffico e pedoni, blackout, azioni nella zona vicina |

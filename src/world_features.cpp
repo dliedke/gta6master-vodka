@@ -856,38 +856,198 @@ bool set_gravity_level(std::int32_t level) {
 }
 
 namespace {
+using G = WeatherGroup;
 struct KnownWeather {
     const char* name;
-    Text kind;
+    WeatherGroup group;
+    Text kind;                   // What the Lua API's English kinds ("Rain") match.
+    Text label;
+    Text detail = Text::Count;   // Text::Count: none.
+    int variant = 0;             // Shown after the label when the game has two of the same.
+    const char* mission = nullptr;
 };
-// The main weather types of GTA VI 1.0.2.1 (data/levels/americas/weather.xml): the am_* list and
-// the older GTA-V-style types the game still loads. Seasonal and mission variants (am_*_w,
-// am_mission_* and so on) are not listed; they show as their hash.
+// The weather types of GTA VI 1.0.2.1 (<WeatherTypes> of data/levels/americas/weather.xml). Their
+// names and what they look like come from Kerosene's weather database and ViceHook's
+// menu/weatherlist.h (both MIT); every name's hash was checked against the types the game loads.
+// The two it also loads without a row here are "hail", which it sends on to a type it does not
+// have, and "calibration", a grey test picture.
 constexpr KnownWeather kKnownWeather[] = {
-    {"am_highpressure", Text::WeatherClear}, {"am_highpressure_cool", Text::WeatherClear},
-    {"am_clear", Text::WeatherClear}, {"am_clear_cool", Text::WeatherClear}, {"am_sunny", Text::WeatherClear},
-    {"am_scattered_clouds", Text::WeatherClouds}, {"am_clouds", Text::WeatherClouds},
-    {"am_mixed", Text::WeatherClouds}, {"am_mixed_heavy", Text::WeatherClouds},
-    {"am_overcast_light", Text::WeatherOvercast}, {"am_overcast_bright", Text::WeatherOvercast},
-    {"am_overcast", Text::WeatherOvercast},
-    {"am_haze", Text::WeatherFog}, {"am_haze_cool", Text::WeatherFog}, {"am_veryhaze", Text::WeatherFog},
-    {"am_misty", Text::WeatherFog}, {"am_patchymist", Text::WeatherFog}, {"am_fog", Text::WeatherFog},
-    {"am_veryfoggy", Text::WeatherFog}, {"am_seafog", Text::WeatherFog},
-    {"am_drizzle", Text::WeatherRain}, {"am_shower", Text::WeatherRain}, {"am_heavyshowera", Text::WeatherRain},
-    {"am_heavyshowerb", Text::WeatherRain}, {"am_rain", Text::WeatherRain}, {"am_heavyrain", Text::WeatherRain},
-    {"am_convection", Text::WeatherThunder}, {"am_thunder", Text::WeatherThunder},
-    {"am_thunder_lightning", Text::WeatherThunder}, {"am_thunder_storm", Text::WeatherThunder},
-    {"am_tropical_storm", Text::WeatherHurricane}, {"am_hurricane", Text::WeatherHurricane},
-    {"sandstorm", Text::WeatherOther},
-    {"highpressure", Text::WeatherClear}, {"sunny", Text::WeatherClear}, {"clear", Text::WeatherClear},
-    {"extrasunny", Text::WeatherClear}, {"misty", Text::WeatherFog}, {"fog", Text::WeatherFog},
-    {"foggy", Text::WeatherFog}, {"clouds", Text::WeatherClouds}, {"cloudy", Text::WeatherClouds},
-    {"overcast", Text::WeatherOvercast}, {"overcastdark", Text::WeatherOvercast},
-    {"drizzle", Text::WeatherRain}, {"rain", Text::WeatherRain}, {"shower", Text::WeatherRain},
-    {"thunder", Text::WeatherThunder}, {"thunderstorm", Text::WeatherThunder},
-    {"hurricane", Text::WeatherHurricane},
-    {"snow", Text::WeatherSnow}, {"snowlight", Text::WeatherSnow}, {"blizzard", Text::WeatherSnow},
-    {"xmas", Text::WeatherSnow},
+    {"am_highpressure", G::General, Text::WeatherClear, Text::WeatherHighPressure},
+    {"am_highpressure_cool", G::General, Text::WeatherClear, Text::WeatherHighPressure, Text::WeatherCool},
+    {"am_clear", G::General, Text::WeatherClear, Text::WeatherClear},
+    {"am_clear_cool", G::General, Text::WeatherClear, Text::WeatherClear, Text::WeatherCool},
+    {"am_sunny", G::General, Text::WeatherClear, Text::WeatherSunny},
+    {"am_scattered_clouds", G::General, Text::WeatherClouds, Text::WeatherScatteredClouds},
+    {"am_clouds", G::General, Text::WeatherClouds, Text::WeatherClouds},
+    {"am_mixed", G::General, Text::WeatherClouds, Text::WeatherMixedClouds},
+    {"am_mixed_heavy", G::General, Text::WeatherClouds, Text::WeatherHeavyClouds},
+    {"am_overcast_light", G::General, Text::WeatherOvercast, Text::WeatherLightOvercast},
+    {"am_overcast_bright", G::General, Text::WeatherOvercast, Text::WeatherBrightOvercast},
+    {"am_overcast", G::General, Text::WeatherOvercast, Text::WeatherOvercast},
+    {"am_haze", G::General, Text::WeatherFog, Text::WeatherHaze},
+    {"am_haze_cool", G::General, Text::WeatherFog, Text::WeatherHaze, Text::WeatherCool},
+    {"am_veryhaze", G::General, Text::WeatherFog, Text::WeatherHeavyHaze},
+    {"am_misty", G::General, Text::WeatherFog, Text::WeatherMisty},
+    {"am_patchymist", G::General, Text::WeatherFog, Text::WeatherPatchyMist},
+    {"am_fog", G::General, Text::WeatherFog, Text::WeatherFog},
+    {"am_veryfoggy", G::General, Text::WeatherFog, Text::WeatherThickFog},
+    {"am_seafog", G::General, Text::WeatherFog, Text::WeatherSeaFog},
+    {"am_drizzle", G::General, Text::WeatherRain, Text::WeatherDrizzle},
+    {"am_shower", G::General, Text::WeatherRain, Text::WeatherShowers},
+    {"am_heavyshowera", G::General, Text::WeatherRain, Text::WeatherHeavyShowers},
+    {"am_heavyshowerb", G::General, Text::WeatherRain, Text::WeatherHeavyShowers, Text::Count, 2},
+    {"am_rain", G::General, Text::WeatherRain, Text::WeatherRain},
+    {"am_heavyrain", G::General, Text::WeatherRain, Text::WeatherHeavyRain},
+    {"am_convection", G::General, Text::WeatherThunder, Text::WeatherStormBuilding},
+    {"am_thunder", G::General, Text::WeatherThunder, Text::WeatherThundery},
+    {"am_thunder_lightning", G::General, Text::WeatherThunder, Text::WeatherThunderLightning},
+    {"am_thunder_storm", G::General, Text::WeatherThunder, Text::WeatherThunder},
+    {"am_tropical_storm", G::General, Text::WeatherHurricane, Text::WeatherTropicalStorm},
+    {"am_hurricane", G::General, Text::WeatherHurricane, Text::WeatherHurricane},
+    {"sandstorm", G::General, Text::WeatherOther, Text::WeatherSandstorm},
+    {"am_highpressure_w", G::Winter, Text::WeatherClear, Text::WeatherHighPressure},
+    {"am_highpressure_cooln_w", G::Winter, Text::WeatherClear, Text::WeatherHighPressure, Text::WeatherCoolNights},
+    {"am_clear_w", G::Winter, Text::WeatherClear, Text::WeatherClear},
+    {"am_clear_cooln_w", G::Winter, Text::WeatherClear, Text::WeatherClear, Text::WeatherCoolNights},
+    {"am_sunny_w", G::Winter, Text::WeatherClear, Text::WeatherSunny},
+    {"am_mixed_w", G::Winter, Text::WeatherClouds, Text::WeatherMixedClouds},
+    {"am_misty_w", G::Winter, Text::WeatherFog, Text::WeatherMisty},
+    {"am_patchymist_w", G::Winter, Text::WeatherFog, Text::WeatherPatchyMist},
+    {"am_fog_w", G::Winter, Text::WeatherFog, Text::WeatherFog},
+    {"am_veryfoggy_w", G::Winter, Text::WeatherFog, Text::WeatherThickFog},
+    {"am_overcast_bright_w", G::Winter, Text::WeatherOvercast, Text::WeatherBrightOvercast},
+    {"am_scattered_clouds_w", G::Winter, Text::WeatherClouds, Text::WeatherScatteredClouds},
+    {"am_drizzle_w", G::Winter, Text::WeatherRain, Text::WeatherDrizzle},
+    {"am_shower_w", G::Winter, Text::WeatherRain, Text::WeatherShowers},
+    {"am_convection_w", G::Winter, Text::WeatherThunder, Text::WeatherStormBuilding},
+    {"am_seafog_w", G::Winter, Text::WeatherFog, Text::WeatherSeaFog},
+    {"am_highpressure_sp", G::Spring, Text::WeatherClear, Text::WeatherHighPressure},
+    {"am_highpressure_cooln_sp", G::Spring, Text::WeatherClear, Text::WeatherHighPressure, Text::WeatherCoolNights},
+    {"am_clear_sp", G::Spring, Text::WeatherClear, Text::WeatherClear},
+    {"am_sunny_sp", G::Spring, Text::WeatherClear, Text::WeatherSunny},
+    {"am_scattered_clouds_sp", G::Spring, Text::WeatherClouds, Text::WeatherScatteredClouds},
+    {"am_mixed_sp", G::Spring, Text::WeatherClouds, Text::WeatherMixedClouds},
+    {"am_overcast_bright_sp", G::Spring, Text::WeatherOvercast, Text::WeatherBrightOvercast},
+    {"am_clouds_sp", G::Spring, Text::WeatherClouds, Text::WeatherClouds},
+    {"am_drizzle_sp", G::Spring, Text::WeatherRain, Text::WeatherDrizzle},
+    {"am_rain_sp", G::Spring, Text::WeatherRain, Text::WeatherRain},
+    {"am_heavyrain_sp", G::Spring, Text::WeatherRain, Text::WeatherHeavyRain},
+    {"am_shower_sp", G::Spring, Text::WeatherRain, Text::WeatherShowers},
+    {"am_shower_clear_sp", G::Spring, Text::WeatherRain, Text::WeatherShowers, Text::WeatherClearing},
+    {"am_shower_mixed_sp", G::Spring, Text::WeatherRain, Text::WeatherShowers, Text::WeatherWithMixedClouds},
+    {"am_shower_mixedh_sp", G::Spring, Text::WeatherRain, Text::WeatherShowers, Text::WeatherWithHeavyClouds},
+    {"am_shower_thin_sp", G::Spring, Text::WeatherRain, Text::WeatherShowers, Text::WeatherWithThinClouds},
+    {"am_shower_thick_sp", G::Spring, Text::WeatherRain, Text::WeatherShowers, Text::WeatherWithThickClouds},
+    {"am_convection_sp", G::Spring, Text::WeatherThunder, Text::WeatherStormBuilding},
+    {"am_misty_sp", G::Spring, Text::WeatherFog, Text::WeatherMisty},
+    {"am_patchymist_sp", G::Spring, Text::WeatherFog, Text::WeatherPatchyMist},
+    {"am_fog_sp", G::Spring, Text::WeatherFog, Text::WeatherFog},
+    {"am_veryfoggy_sp", G::Spring, Text::WeatherFog, Text::WeatherThickFog},
+    {"am_seafog_sp", G::Spring, Text::WeatherFog, Text::WeatherSeaFog},
+    {"am_highpressure_su", G::Summer, Text::WeatherClear, Text::WeatherHighPressure},
+    {"am_clear_su", G::Summer, Text::WeatherClear, Text::WeatherClear},
+    {"am_sunny_su", G::Summer, Text::WeatherClear, Text::WeatherSunny},
+    {"am_clear_cool_su", G::Summer, Text::WeatherClear, Text::WeatherClear, Text::WeatherCool},
+    {"am_scattered_clouds_su", G::Summer, Text::WeatherClouds, Text::WeatherScatteredClouds},
+    {"am_scattered_cool_clouds_su", G::Summer, Text::WeatherClouds, Text::WeatherScatteredClouds, Text::WeatherCool},
+    {"am_clouds_su", G::Summer, Text::WeatherClouds, Text::WeatherClouds},
+    {"am_haze_su", G::Summer, Text::WeatherFog, Text::WeatherHaze},
+    {"am_haze_cool_su", G::Summer, Text::WeatherFog, Text::WeatherHaze, Text::WeatherCool},
+    {"am_veryhaze_su", G::Summer, Text::WeatherFog, Text::WeatherHeavyHaze},
+    {"am_mixed_su", G::Summer, Text::WeatherClouds, Text::WeatherMixedClouds},
+    {"am_mixed_cool_su", G::Summer, Text::WeatherClouds, Text::WeatherMixedClouds, Text::WeatherCool},
+    {"am_mixed_heavy_su", G::Summer, Text::WeatherClouds, Text::WeatherHeavyClouds},
+    {"am_overcast_bright_su", G::Summer, Text::WeatherOvercast, Text::WeatherBrightOvercast},
+    {"am_overcast_bright_cool_su", G::Summer, Text::WeatherOvercast, Text::WeatherBrightOvercast, Text::WeatherCool},
+    {"am_overcast_su", G::Summer, Text::WeatherOvercast, Text::WeatherOvercast},
+    {"am_rain_su", G::Summer, Text::WeatherRain, Text::WeatherRain},
+    {"am_heavyrain_su", G::Summer, Text::WeatherRain, Text::WeatherHeavyRain},
+    {"am_shower_su", G::Summer, Text::WeatherRain, Text::WeatherShowers},
+    {"am_shower_clear_su", G::Summer, Text::WeatherRain, Text::WeatherShowers, Text::WeatherClearing},
+    {"am_shower_mixed_su", G::Summer, Text::WeatherRain, Text::WeatherShowers, Text::WeatherWithMixedClouds},
+    {"am_shower_mixedh_su", G::Summer, Text::WeatherRain, Text::WeatherShowers, Text::WeatherWithHeavyClouds},
+    {"am_shower_thin_su", G::Summer, Text::WeatherRain, Text::WeatherShowers, Text::WeatherWithThinClouds},
+    {"am_shower_thick_su", G::Summer, Text::WeatherRain, Text::WeatherShowers, Text::WeatherWithThickClouds},
+    {"am_heavyshowera_su", G::Summer, Text::WeatherRain, Text::WeatherHeavyShowers},
+    {"am_heavyshowerb_su", G::Summer, Text::WeatherRain, Text::WeatherHeavyShowers, Text::Count, 2},
+    {"am_drizzle_su", G::Summer, Text::WeatherRain, Text::WeatherDrizzle},
+    {"am_thunder_su", G::Summer, Text::WeatherThunder, Text::WeatherThundery},
+    {"am_thunder_thick_su", G::Summer, Text::WeatherThunder, Text::WeatherThundery, Text::WeatherWithThickClouds},
+    {"am_thunder_lightning_su", G::Summer, Text::WeatherThunder, Text::WeatherThunderLightning},
+    {"am_thunder_storm_su", G::Summer, Text::WeatherThunder, Text::WeatherThunder},
+    {"am_tropical_storm_su", G::Summer, Text::WeatherHurricane, Text::WeatherTropicalStorm},
+    {"am_convection_su", G::Summer, Text::WeatherThunder, Text::WeatherStormBuilding},
+    {"am_highpressure_au", G::Autumn, Text::WeatherClear, Text::WeatherHighPressure},
+    {"am_clear_au", G::Autumn, Text::WeatherClear, Text::WeatherClear},
+    {"am_clear_cool_au", G::Autumn, Text::WeatherClear, Text::WeatherClear, Text::WeatherCool},
+    {"am_sunny_au", G::Autumn, Text::WeatherClear, Text::WeatherSunny},
+    {"am_scattered_clouds_au", G::Autumn, Text::WeatherClouds, Text::WeatherScatteredClouds},
+    {"am_scattered_clouds_cool_au", G::Autumn, Text::WeatherClouds, Text::WeatherScatteredClouds, Text::WeatherCool},
+    {"am_clouds_au", G::Autumn, Text::WeatherClouds, Text::WeatherClouds},
+    {"am_mixed_au", G::Autumn, Text::WeatherClouds, Text::WeatherMixedClouds},
+    {"am_mixed_heavy_au", G::Autumn, Text::WeatherClouds, Text::WeatherHeavyClouds},
+    {"am_haze_au", G::Autumn, Text::WeatherFog, Text::WeatherHaze},
+    {"am_overcast_bright_au", G::Autumn, Text::WeatherOvercast, Text::WeatherBrightOvercast},
+    {"am_overcast_au", G::Autumn, Text::WeatherOvercast, Text::WeatherOvercast},
+    {"am_rain_au", G::Autumn, Text::WeatherRain, Text::WeatherRain},
+    {"am_heavyrain_au", G::Autumn, Text::WeatherRain, Text::WeatherHeavyRain},
+    {"am_shower_au", G::Autumn, Text::WeatherRain, Text::WeatherShowers},
+    {"am_shower_clear_au", G::Autumn, Text::WeatherRain, Text::WeatherShowers, Text::WeatherClearing},
+    {"am_shower_mixed_au", G::Autumn, Text::WeatherRain, Text::WeatherShowers, Text::WeatherWithMixedClouds},
+    {"am_shower_mixedh_au", G::Autumn, Text::WeatherRain, Text::WeatherShowers, Text::WeatherWithHeavyClouds},
+    {"am_shower_thin_au", G::Autumn, Text::WeatherRain, Text::WeatherShowers, Text::WeatherWithThinClouds},
+    {"am_shower_thick_au", G::Autumn, Text::WeatherRain, Text::WeatherShowers, Text::WeatherWithThickClouds},
+    {"am_heavyshowera_au", G::Autumn, Text::WeatherRain, Text::WeatherHeavyShowers},
+    {"am_heavyshowerb_au", G::Autumn, Text::WeatherRain, Text::WeatherHeavyShowers, Text::Count, 2},
+    {"am_drizzle_au", G::Autumn, Text::WeatherRain, Text::WeatherDrizzle},
+    {"am_thunder_au", G::Autumn, Text::WeatherThunder, Text::WeatherThundery},
+    {"am_thunder_thick_au", G::Autumn, Text::WeatherThunder, Text::WeatherThundery, Text::WeatherWithThickClouds},
+    {"am_thunder_lightning_au", G::Autumn, Text::WeatherThunder, Text::WeatherThunderLightning},
+    {"am_thunder_storm_au", G::Autumn, Text::WeatherThunder, Text::WeatherThunder},
+    {"am_tropical_storm_au", G::Autumn, Text::WeatherHurricane, Text::WeatherTropicalStorm},
+    {"am_hurricane_au", G::Autumn, Text::WeatherHurricane, Text::WeatherHurricane},
+    {"am_misty_au", G::Autumn, Text::WeatherFog, Text::WeatherMisty},
+    {"am_patchymist_au", G::Autumn, Text::WeatherFog, Text::WeatherPatchyMist},
+    {"am_fog_au", G::Autumn, Text::WeatherFog, Text::WeatherFog},
+    {"am_veryfoggy_au", G::Autumn, Text::WeatherFog, Text::WeatherThickFog},
+    {"am_convection_au", G::Autumn, Text::WeatherThunder, Text::WeatherStormBuilding},
+    {"am_seafog_au", G::Autumn, Text::WeatherFog, Text::WeatherSeaFog},
+    {"am_mission_stealsafe", G::Missions, Text::WeatherOther, Text::WeatherOther, Text::Count, 0, "Steal the Safe"},
+    {"am_mission_confront", G::Missions, Text::WeatherOther, Text::WeatherOther, Text::Count, 0, "Confrontation"},
+    {"am_mission_escort", G::Missions, Text::WeatherOther, Text::WeatherOther, Text::Count, 0, "Escort"},
+    {"am_mission_escortmb", G::Missions, Text::WeatherOther, Text::WeatherOther, Text::Count, 0, "Escort MB"},
+    {"am_mission_wheelchair", G::Missions, Text::WeatherOther, Text::WeatherOther, Text::Count, 0, "Wheelchair"},
+    {"am_mission_launchparty", G::Missions, Text::WeatherOther, Text::WeatherOther, Text::Count, 0, "Launch Party"},
+    {"am_mission_penthouse", G::Missions, Text::WeatherOther, Text::WeatherOther, Text::Count, 0, "Penthouse"},
+    {"am_mission_confront02", G::Missions, Text::WeatherOther, Text::WeatherOther, Text::Count, 0, "Confrontation 2"},
+    {"am_mission_confront03", G::Missions, Text::WeatherOther, Text::WeatherOther, Text::Count, 0, "Confrontation 3"},
+    {"am_mission_kidnap", G::Missions, Text::WeatherOther, Text::WeatherOther, Text::Count, 0, "Kidnap"},
+    {"am_mission_keyscookout", G::Missions, Text::WeatherOther, Text::WeatherOther, Text::Count, 0, "Keys Cookout"},
+    {"am_mission_airportfinale", G::Missions, Text::WeatherOther, Text::WeatherOther, Text::Count, 0, "Airport Finale"},
+    {"am_mission_takendeal", G::Missions, Text::WeatherOther, Text::WeatherOther, Text::Count, 0, "Taken Deal"},
+    // The older names: the game sends each one on to an am_ type (<WeatherTypeIndirectionList>), so the
+    // menu does not list them again. Those from "clear" on are not loaded by this build.
+    {"highpressure", G::Alias, Text::WeatherClear, Text::WeatherClear},
+    {"sunny", G::Alias, Text::WeatherClear, Text::WeatherClear},
+    {"misty", G::Alias, Text::WeatherFog, Text::WeatherFog},
+    {"fog", G::Alias, Text::WeatherFog, Text::WeatherFog},
+    {"clouds", G::Alias, Text::WeatherClouds, Text::WeatherClouds},
+    {"overcast", G::Alias, Text::WeatherOvercast, Text::WeatherOvercast},
+    {"overcastdark", G::Alias, Text::WeatherOvercast, Text::WeatherOvercast},
+    {"drizzle", G::Alias, Text::WeatherRain, Text::WeatherRain},
+    {"rain", G::Alias, Text::WeatherRain, Text::WeatherRain},
+    {"shower", G::Alias, Text::WeatherRain, Text::WeatherRain},
+    {"thunder", G::Alias, Text::WeatherThunder, Text::WeatherThunder},
+    {"thunderstorm", G::Alias, Text::WeatherThunder, Text::WeatherThunder},
+    {"hurricane", G::Alias, Text::WeatherHurricane, Text::WeatherHurricane},
+    {"clear", G::Alias, Text::WeatherClear, Text::WeatherClear},
+    {"extrasunny", G::Alias, Text::WeatherClear, Text::WeatherClear},
+    {"foggy", G::Alias, Text::WeatherFog, Text::WeatherFog},
+    {"cloudy", G::Alias, Text::WeatherClouds, Text::WeatherClouds},
+    {"snow", G::Alias, Text::WeatherSnow, Text::WeatherSnow},
+    {"snowlight", G::Alias, Text::WeatherSnow, Text::WeatherSnow},
+    {"blizzard", G::Alias, Text::WeatherSnow, Text::WeatherSnow},
+    {"xmas", G::Alias, Text::WeatherSnow, Text::WeatherSnow},
 };
 
 const KnownWeather* known_weather(std::uint32_t hash) noexcept {
@@ -900,6 +1060,22 @@ const KnownWeather* known_weather(std::uint32_t hash) noexcept {
 Text weather_name(std::uint32_t hash) noexcept {
     const auto* weather = known_weather(hash);
     return weather ? weather->kind : Text::WeatherOther;
+}
+
+std::optional<WeatherLabel> weather_label(std::uint32_t hash) noexcept {
+    const auto* weather = known_weather(hash);
+    if (!weather || weather->group == WeatherGroup::Alias) return std::nullopt;
+    return WeatherLabel{weather->group, weather->label, weather->detail, weather->variant, weather->mission};
+}
+
+std::vector<std::uint32_t> menu_weather_types(const std::vector<std::uint32_t>& loaded) {
+    std::vector<std::uint32_t> types;
+    for (const auto& weather : kKnownWeather) {
+        if (weather.group == WeatherGroup::Alias) continue;
+        const auto hash = joaat(weather.name);
+        if (std::find(loaded.begin(), loaded.end(), hash) != loaded.end()) types.push_back(hash);
+    }
+    return types.empty() ? loaded : types;
 }
 
 const char* weather_internal_name(std::uint32_t hash) noexcept {

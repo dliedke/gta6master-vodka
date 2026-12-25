@@ -48,7 +48,7 @@ Injectez dans le jeu lui-même, pas dans son launcher. Tant que le menu est ouve
 
 - **Raccourcis pour les options.** Faites un clic droit sur une option dans n’importe quel onglet, ou utilisez **Paramètres > Raccourcis des options**, puis appuyez sur une touche (les combinaisons avec Ctrl, Maj et Alt fonctionnent aussi). La touche active et désactive alors l’option depuis le jeu, et un court message dans le jeu indique le nouvel état. Idéal pour le **Super saut** (onglet Joueur) et les **Munitions explosives** (onglet Armes), tous deux repris de Kerosene.
 
-- **Téléportation vers les contacts.** La section **Contacts** de l’onglet Carte a un bouton pour chacun : **Se téléporter chez Yasmani**, **Tyrone**, **Randy** et **Moses**, avec la même arrivée qu’un point de passage sur leur icône de la carte. Faites un clic droit sur un bouton pour lui attribuer un raccourci, comme pour les options.
+- **Téléportation vers les contacts.** La section **Contacts** de l’onglet Carte a un bouton pour chacun : **Se téléporter chez Yasmani**, **Tyrone**, **Randy** et **Moses**, avec la même arrivée qu’un point de passage sur leur icône de la carte. Faites un clic droit sur un bouton pour lui attribuer un raccourci, comme pour les options. Sur une nouvelle installation, ils sont sur **Ctrl+F1** à **Ctrl+F4**, dans cet ordre.
 
 - **Activer les favoris au démarrage.** Dans l’onglet Favoris, cochez **Activer automatiquement les options favorites au démarrage du trainer**. Une fois le jeu prêt, vos favoris s’activent un par un.
 
@@ -76,7 +76,7 @@ Injectez dans le jeu lui-même, pas dans son launcher. Tant que le menu est ouve
 | --- | --- |
 | Joueur | Mode dieu, santé et armure, endurance illimitée, niveau de recherche et jamais recherché, course rapide, invisibilité, pas de ragdoll, mort en un tir, pistolet de téléportation, super saut, noclip, dépôts bancaires BuckMe |
 | Attributs | Rangs du personnage, morphologie (graisse et muscles), profil criminel et score, relation (les deux peuvent être verrouillés) et argent |
-| Véhicule | Apparition parmi 329 modèles par catégorie, avec favoris et récents, peinture (couleur principale et secondaire), réparation, réparation et nettoyage automatiques, boost, nitro, pneus pare-balles, carburant infini, portes, phares, extras, compteur de vitesse en surimpression |
+| Véhicule | Apparition parmi 329 modèles par catégorie, avec favoris et récents, peinture (couleur principale et secondaire), réparation, réparation et nettoyage automatiques, boost, nitro, pneus pare-balles, carburant infini, portes, phares, compteur de vitesse en surimpression |
 | Armes | Obtenir et équiper des armes, collections d’armes, recharge, munitions infinies et munitions explosives |
 | Carte | Téléportation au point de passage et automatique, lieux enregistrés, coordonnées, annulation de téléportation |
 | Monde | Heure et météo, neige expérimentale (de gros flocons qui blanchissent les rues, effet visuel), vitesse du jeu (0.1x-2x), densité de la circulation et des piétons, panne de courant, actions sur la zone proche |

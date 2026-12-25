@@ -29,6 +29,12 @@ public static class LoaderGuiSmoke {
     }
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr GetDlgItem(IntPtr parent,int id);
     [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hwnd,uint message,IntPtr wparam,IntPtr lparam);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageW")] private static extern IntPtr SendText(IntPtr hwnd,uint message,IntPtr capacity,System.Text.StringBuilder text);
+    public static string GetText(IntPtr hwnd) {
+        var text = new System.Text.StringBuilder(4096);
+        SendText(hwnd,0x000d,new IntPtr(text.Capacity),text);
+        return text.ToString();
+    }
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd,uint message,IntPtr wparam,IntPtr lparam);
     [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
@@ -174,6 +180,12 @@ try {
     Wait-Until {
         [LoaderGuiSmoke]::IsWindowEnabled([LoaderGuiSmoke]::GetDlgItem($guiWindow,103))
     } 'The GUI loader did not enable the unload button after injection.'
+    # The outcome and the menu key, each once and in the window's language: nothing of what the CLI prints.
+    $log = [LoaderGuiSmoke]::GetText([LoaderGuiSmoke]::GetDlgItem($guiWindow,105))
+    Write-Output "Log after the injection: $($log -replace '\r?\n',' / ')"
+    if(@($log -split '\r?\n').Count -ne 2 -or $log -notmatch [string]$hostProcess.Id -or $log -match 'Attached to PID') {
+        throw 'The log of the GUI loader is not just the outcome and the menu key.'
+    }
     Send-ButtonClick $guiWindow 103
     Wait-Until {
         $modules = Get-Process -Id $hostProcess.Id -Module -ErrorAction SilentlyContinue

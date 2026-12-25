@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <optional>
 #include <string_view>
 #include <cstdio>
@@ -1307,8 +1308,8 @@ private:
             spawn_remove_tracker_ = value != 0;
         trainer_features::set_remove_tracker_on_spawn(spawn_remove_tracker_);
 
+        load_option_hotkeys();  // Before the favorites: they save defaults of their own, see first_run.
         load_favorites();
-        load_option_hotkeys();
         load_recent_searches();
         load_vehicle_lists();
         load_paint_preferences();
@@ -1518,18 +1519,63 @@ private:
         return nullptr;
     }
 
+    // Written by the loader (src/loader_gui.cpp) and by the language menu both share.
+    static constexpr const wchar_t* loader_values[]{L"AutoAttachVodka", L"AutoPauseGame",
+        L"AutoUpdateCheck", L"SkippedUpdate", L"Language"};
+
     bool hotkey_reserved(UINT key, UINT modifiers) const {
         return modifiers == 0 &&
             (key == menu_hotkey_primary_ || key == menu_hotkey_secondary_ || key == waypoint_hotkey_);
+    }
+
+    // True when the trainer was never used on this Windows account: no preference of the menu is saved
+    // and no log of an earlier run is there. The loader's own values do not count, because it can
+    // write them before the first injection.
+    static bool first_run() {
+        HKEY key{};
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\gta6master", 0, KEY_QUERY_VALUE, &key) == ERROR_SUCCESS) {
+            bool used = false;
+            for (DWORD index = 0; !used; ++index) {
+                wchar_t name[256]{};
+                DWORD length = static_cast<DWORD>(std::size(name));
+                const auto result = RegEnumValueW(key, index, name, &length, nullptr, nullptr, nullptr, nullptr);
+                if (result == ERROR_NO_MORE_ITEMS) break;
+                used = result != ERROR_SUCCESS || std::none_of(std::begin(loader_values), std::end(loader_values),
+                    [&](const wchar_t* value) { return _wcsicmp(value, name) == 0; });
+            }
+            RegCloseKey(key);
+            if (used) return false;
+        }
+        const std::filesystem::path log(gta6master_log::file_path());
+        if (log.empty()) return false;
+        std::error_code failure;
+        for (std::filesystem::directory_iterator file(log.parent_path(), failure), end; !failure && file != end;
+                file.increment(failure))
+            if (file->path().extension() == L".log" && _wcsicmp(file->path().filename().c_str(), log.filename().c_str()) != 0)
+                return false;
+        return !failure;
+    }
+
+    // Ctrl+F1 to Ctrl+F4 teleport to the contacts. Only for new players: a key that suddenly
+    // teleports would surprise the others.
+    void set_default_hotkeys() {
+        constexpr Action contacts[]{Action::TeleportYasmani, Action::TeleportTyrone,
+            Action::TeleportRandy, Action::TeleportMoses};
+        for (std::size_t i = 0; i < std::size(contacts); ++i)
+            option_hotkeys_.push_back({contacts[i], VK_F1 + static_cast<UINT>(i), kHotkeyCtrl});
+        save_option_hotkeys();
+        gta6master_log::write("Option hotkeys: first run, Ctrl+F1 to Ctrl+F4 teleport to the contacts.");
     }
 
     // "god_mode=7A,super_jump=178": the id, then (modifiers << 8 | key) in hex.
     void load_option_hotkeys() {
         option_hotkeys_.clear();
         DWORD size{};
-        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"OptionHotkeys", RRF_RT_REG_SZ,
-                nullptr, nullptr, &size) != ERROR_SUCCESS || size <= sizeof(wchar_t))
-            return;
+        const auto found = RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"OptionHotkeys", RRF_RT_REG_SZ,
+            nullptr, nullptr, &size);
+        // An empty value stays empty: the player removed them all.
+        if (found == ERROR_FILE_NOT_FOUND && first_run()) set_default_hotkeys();
+        if (found != ERROR_SUCCESS || size <= sizeof(wchar_t)) return;
         std::wstring stored(size / sizeof(wchar_t), L'\0');
         if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\gta6master", L"OptionHotkeys", RRF_RT_REG_SZ,
                 nullptr, stored.data(), &size) != ERROR_SUCCESS)
@@ -2192,6 +2238,43 @@ private:
         ImGui::EndDisabled();
     }
 
+    static Text weather_group_text(world_features::WeatherGroup group) {
+        using world_features::WeatherGroup;
+        switch (group) {
+        case WeatherGroup::Winter: return Text::WeatherGroupWinter;
+        case WeatherGroup::Spring: return Text::WeatherGroupSpring;
+        case WeatherGroup::Summer: return Text::WeatherGroupSummer;
+        case WeatherGroup::Autumn: return Text::WeatherGroupAutumn;
+        case WeatherGroup::Missions: return Text::WeatherGroupMissions;
+        default: return Text::WeatherGroupGeneral;
+        }
+    }
+
+    // "Fog, cool nights", and with_group "Fog, cool nights (Winter)".
+    std::string weather_text(std::uint32_t hash, bool with_group) const {
+        const auto text = [this](Text key) { return std::string(i18n::utf8(language_, key)); };
+        const auto label = world_features::weather_label(hash);
+        if (!label) {
+            char buffer[128]{};
+            sprintf_s(buffer, "%s (0x%08X)", text(world_features::weather_name(hash)).c_str(), hash);
+            return buffer;
+        }
+        // Arabic texts are already in visual order, so their parts go right to left.
+        const bool rtl = language_ == i18n::Language::Arabic;
+        auto result = label->mission ? std::string(label->mission) : text(label->label);
+        if (label->detail != Text::Count)
+            result = rtl ? text(label->detail) + " \xD8\x8C" + result : result + ", " + text(label->detail);
+        if (label->variant) {
+            const auto number = std::to_string(label->variant);
+            result = rtl ? number + " " + result : result + " " + number;
+        }
+        if (with_group && label->group != world_features::WeatherGroup::General) {
+            const auto group = "(" + text(weather_group_text(label->group)) + ")";
+            result = rtl ? group + " " + result : result + " " + group;
+        }
+        return result;
+    }
+
     void draw_world() {
         const auto text = [this](Text key) { return i18n::utf8(language_, key); };
         const auto now = GetTickCount64();
@@ -2294,25 +2377,34 @@ private:
         ImGui::TextWrapped("%s", text(Text::SnowHelp));
         section(text(Text::WorldWeatherSection));
         if (state && !state->weather_types.empty()) {
-            if (std::find(state->weather_types.begin(), state->weather_types.end(), selected_weather_) == state->weather_types.end()) {
-                selected_weather_ = state->weather_types.front();
+            if (weather_menu_source_ != state->weather_types) {
+                weather_menu_source_ = state->weather_types;
+                weather_menu_ = world_features::menu_weather_types(weather_menu_source_);
+            }
+            if (std::find(weather_menu_.begin(), weather_menu_.end(), selected_weather_) == weather_menu_.end()) {
+                selected_weather_ = weather_menu_.front();
                 if (world_features::weather_hold_enabled())
                     world_features::set_weather_hold_enabled(true, selected_weather_);
             }
-            const auto label = [&](std::uint32_t hash) {
-                char buffer[128]{};
-                if (const auto* name = world_features::weather_internal_name(hash))
-                    sprintf_s(buffer, "%s (%s)", text(world_features::weather_name(hash)), name);
-                else sprintf_s(buffer, "%s (0x%08X)", text(world_features::weather_name(hash)), hash);
-                return std::string(buffer);
-            };
-            if (ImGui::BeginCombo(text(Text::WeatherType), label(selected_weather_).c_str())) {
-                for (const auto hash : state->weather_types) {
-                    if (ImGui::Selectable(label(hash).c_str(), selected_weather_ == hash)) {
+            if (ImGui::BeginCombo(text(Text::WeatherType), weather_text(selected_weather_, true).c_str(),
+                    ImGuiComboFlags_HeightLarge)) {
+                std::optional<world_features::WeatherGroup> group;
+                for (const auto hash : weather_menu_) {
+                    const auto label = world_features::weather_label(hash);
+                    if (label && group != label->group) {
+                        group = label->group;
+                        ImGui::SeparatorText(text(weather_group_text(*group)));
+                    }
+                    ImGui::PushID(static_cast<int>(hash));
+                    if (ImGui::Selectable(weather_text(hash, false).c_str(), selected_weather_ == hash)) {
                         selected_weather_ = hash;
                         if (world_features::weather_hold_enabled())
                             world_features::set_weather_hold_enabled(true, selected_weather_);
                     }
+                    // The name scripts use.
+                    if (const auto* name = world_features::weather_internal_name(hash)) ImGui::SetItemTooltip("%s", name);
+                    if (ImGui::IsWindowAppearing() && selected_weather_ == hash) ImGui::SetScrollHereY();
+                    ImGui::PopID();
                 }
                 ImGui::EndCombo();
             }
@@ -3545,16 +3637,11 @@ private:
         ImGui::EndDisabled();
         option_checkbox(Option::VehicleNoGravity);
         option_checkbox(Option::VehicleInvisible);
-        section(text(Text::VehicleProtectionSection));
-        section(text(Text::VehicleExtrasSection));
-        ImGui::SliderInt(text(Text::VehicleExtraId), &vehicle_extra_id_, 0, 14);
-        ImGui::BeginDisabled(!game_features::vehicle_extra_available());
-        if (ImGui::Button(text(Text::ToggleVehicleExtra)))
-            game_features::toggle_vehicle_extra(vehicle_extra_id_);
-        ImGui::EndDisabled();
-        for (const auto option : {Option::BulletproofTyres, Option::VehicleInvincible, Option::Nitro})
-            option_checkbox(option);
+        option_checkbox(Option::Nitro);
         ImGui::TextWrapped("%s", text(Text::NitroHelp));
+        section(text(Text::VehicleProtectionSection));
+        option_checkbox(Option::BulletproofTyres);
+        option_checkbox(Option::VehicleInvincible);
     }
 
     void draw_weapons_tab() {
@@ -3659,7 +3746,6 @@ private:
     void draw_session_tab() {
         const auto text = [this](Text key) { return i18n::utf8(language_, key); };
         ImGui::Spacing();
-        ImGui::TextUnformatted(text(Text::QqGroup));
         ImGui::Text("Runner PID  %lu", GetCurrentProcessId());
         const auto path = gta6master_log::file_path();
         if (!path.empty()) {
@@ -4459,7 +4545,6 @@ private:
     int player_opacity_{255};
     int player_vital_index_{};
     float player_vital_fraction_{1.0f};
-    int vehicle_extra_id_{};
     int vehicle_light_mode_{};
     int vehicle_door_lock_{};
     bool vehicle_fullbeam_{};
@@ -4468,6 +4553,7 @@ private:
     static constexpr Text vehicle_door_lock_keys_[]{Text::VehicleDoorLockNone, Text::VehicleDoorLockUnlocked,
         Text::VehicleDoorLockLocked, Text::VehicleDoorLockPlayer, Text::VehicleDoorLockPlayerInside};
     std::uint32_t selected_weather_{};
+    std::vector<std::uint32_t> weather_menu_, weather_menu_source_;
     bool class_registered_{};
     bool win32_ready_{};
     bool dx11_ready_{};

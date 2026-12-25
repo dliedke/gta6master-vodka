@@ -12,7 +12,8 @@
 # -NotesFile holds the "What's new" bullets, one top-level bullet per change, each starting with a
 # short bold summary: "- **Short summary** (Tab). Details...". The loader's update prompt shows
 # those bold leads. The rest of the release notes (intro, Install, Changes from upstream) is taken
-# from the latest release, with its "## What's new" section replaced.
+# from the latest release, with its "## What's new" section replaced. The section with the ZIP's
+# SHA-256 and how to check it is written anew for each release (tools\release-checksum.ps1).
 #
 # Publishing signs the ZIP with tools\sign-package.ps1 and uploads the signature next to it. The key
 # exists only in the maintainer's Windows profile (see CLAUDE.md -> Signed releases).
@@ -43,6 +44,7 @@ $CiDir       = Join-Path $Root 'build\ci'
 $TestDir     = Join-Path $Root 'build\test'
 $ZipPath     = Join-Path $Root 'build\gta6trainer-x64.zip'
 $SignScript  = Join-Path $PSScriptRoot 'sign-package.ps1'
+. (Join-Path $PSScriptRoot 'release-checksum.ps1')
 $Generator   = 'Visual Studio 18 2026'
 $VersionRx   = 'current_version\[\] = L"([^"]*)"'
 
@@ -301,6 +303,7 @@ if ($DryRun) {
 
 Write-Step "Signing and publishing $tag"
 & $SignScript -Tag $tag -Package $ZipPath
+$notes = Set-ReleaseChecksum -Notes $notes -Sha256 (Get-FileHash $ZipPath -Algorithm SHA256).Hash
 $notesPath = Join-Path $env:TEMP ("gta6master-release-notes-{0}.md" -f [guid]::NewGuid().ToString('N'))
 [IO.File]::WriteAllText($notesPath, $notes, $Utf8)
 try {

@@ -16,11 +16,11 @@ using process_windows::Target;
 using process_windows::find_targets;
 using process_windows::process_path;
 
-int error(std::wstring_view message, DWORD code = 0) {
+int error(std::wstring_view message, DWORD code = 0, Failure failure = Failure::Other) {
     std::wcerr << message;
     if (code) std::wcerr << L" (Win32 " << code << L')';
     std::wcerr << L'\n';
-    return 1;
+    return static_cast<int>(failure);
 }
 
 std::filesystem::path module_path() {
@@ -86,33 +86,33 @@ int attach(const Target& target) {
     constexpr DWORD access = PROCESS_CREATE_THREAD | PROCESS_QUERY_INFORMATION |
         PROCESS_VM_OPERATION | PROCESS_VM_WRITE | PROCESS_VM_READ | SYNCHRONIZE;
     Handle process(OpenProcess(access, FALSE, target.pid));
-    if (!process) return error(L"Cannot open the selected process", GetLastError());
+    if (!process) return error(L"Cannot open the selected process", GetLastError(), Failure::Access);
     DWORD owner{};
     GetWindowThreadProcessId(target.window, &owner);
     if (owner != target.pid || process_path(process.value) != target.path) {
-        return error(L"The selected process or window changed. Run list again.");
+        return error(L"The selected process or window changed. Run list again.", 0, Failure::TargetChanged);
     }
     USHORT process_machine{}, native_machine{};
     if (!IsWow64Process2(process.value, &process_machine, &native_machine) ||
         process_machine != IMAGE_FILE_MACHINE_UNKNOWN || native_machine != IMAGE_FILE_MACHINE_AMD64) {
-        return error(L"The selected process must be a native Windows x64 process.");
+        return error(L"The selected process must be a native Windows x64 process.", 0, Failure::NotX64);
     }
 
     const auto path = module_path();
     std::error_code file_error;
     if (!std::filesystem::is_regular_file(path, file_error)) {
-        return error(L"Place gta6trainer.dll beside gta6trainer.exe.");
+        return error(L"Place gta6trainer.dll beside gta6trainer.exe.", 0, Failure::FileMissing);
     }
     DWORD failure{};
     if (find_module(target.pid, L"gta6trainer.dll", ModuleMatch::Name, failure)) {
-        return error(L"gta6trainer.dll is already loaded. Detach it before loading again.");
+        return error(L"gta6trainer.dll is already loaded. Detach it before loading again.", 0, Failure::AlreadyLoaded);
     }
-    if (failure) return error(L"Cannot enumerate the selected process's modules", failure);
+    if (failure) return error(L"Cannot enumerate the selected process's modules", failure, Failure::Access);
 
     Handle map(CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
         sizeof(Session), ipc_name(target.pid, L".state").c_str()));
     if (!map) return error(L"Cannot create the session", GetLastError());
-    if (GetLastError() == ERROR_ALREADY_EXISTS) return error(L"A gta6master session already exists.");
+    if (GetLastError() == ERROR_ALREADY_EXISTS) return error(L"A gta6master session already exists.", 0, Failure::AlreadyLoaded);
     SessionView session(map.value, FILE_MAP_WRITE);
     if (!session.data) return error(L"Cannot map the session", GetLastError());
     session.data->game_window = reinterpret_cast<ULONG_PTR>(target.window);
@@ -127,37 +127,37 @@ int attach(const Target& target) {
     if (!load) return error(L"Cannot locate the selected process's Windows DLL loader.");
     const SIZE_T bytes = (path.native().size() + 1) * sizeof(wchar_t);
     void* remote_path = VirtualAllocEx(process.value, nullptr, bytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-    if (!remote_path) return error(L"Cannot allocate the DLL path", GetLastError());
+    if (!remote_path) return error(L"Cannot allocate the DLL path", GetLastError(), Failure::Access);
     if (!WriteProcessMemory(process.value, remote_path, path.c_str(), bytes, nullptr)) {
         const auto code = GetLastError();
         VirtualFreeEx(process.value, remote_path, 0, MEM_RELEASE);
-        return error(L"Cannot send the DLL path", code);
+        return error(L"Cannot send the DLL path", code, Failure::Access);
     }
     Handle thread(CreateRemoteThread(process.value, nullptr, 0, load, remote_path, 0, nullptr));
     if (!thread) {
         const auto code = GetLastError();
         VirtualFreeEx(process.value, remote_path, 0, MEM_RELEASE);
-        return error(L"Cannot start the DLL loader in the selected process", code);
+        return error(L"Cannot start the DLL loader in the selected process", code, Failure::Access);
     }
     if (WaitForSingleObject(thread.value, 15000) != WAIT_OBJECT_0) {
         SetEvent(stop.value);
-        return error(L"The DLL load did not finish. The path buffer remains valid until the process exits.");
+        return error(L"The DLL load did not finish. The path buffer remains valid until the process exits.", 0, Failure::NoAnswer);
     }
     VirtualFreeEx(process.value, remote_path, 0, MEM_RELEASE);
 
     HANDLE waiting[] = {ready.value, process.value};
     if (WaitForMultipleObjects(2, waiting, FALSE, 8000) != WAIT_OBJECT_0) {
         SetEvent(stop.value);
-        return error(L"The DLL menu did not report a successful start.");
+        return error(L"The DLL menu did not report a successful start.", 0, Failure::NoAnswer);
     }
     switch (static_cast<Startup>(session.data->startup)) {
         case Startup::Ready:
             std::wcout << L"Attached to PID " << target.pid << L". Focus the game and press Insert or Home.\n";
             return 0;
         case Startup::InvalidWindow:
-            return error(L"The game window became unavailable.");
+            return error(L"The game window became unavailable.", 0, Failure::TargetChanged);
         case Startup::GraphicsError:
-            return error(L"The DLL could not initialize its menu renderer.");
+            return error(L"The DLL could not initialize its menu renderer.", 0, Failure::Graphics);
         default:
             return error(L"Unknown gta6master startup status.");
     }
@@ -165,12 +165,12 @@ int attach(const Target& target) {
 
 int detach(DWORD pid) {
     Handle process(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, pid));
-    if (!process) return error(L"Cannot open the selected process", GetLastError());
+    if (!process) return error(L"Cannot open the selected process", GetLastError(), Failure::Access);
     const auto path = module_path();
     if (path.empty()) return error(L"Cannot determine the gta6master module path.");
     DWORD failure{};
     if (!find_module(pid, path.c_str(), ModuleMatch::Path, failure)) {
-        return error(L"The matching gta6trainer.dll is not loaded", failure);
+        return error(L"The matching gta6trainer.dll is not loaded", failure, Failure::NotLoaded);
     }
     Handle stop(OpenEventW(EVENT_MODIFY_STATE, FALSE, ipc_name(pid, L".stop").c_str()));
     if (!stop || !SetEvent(stop.value)) return error(L"Cannot request gta6master shutdown", GetLastError());
@@ -181,7 +181,7 @@ int detach(DWORD pid) {
             return 0;
         }
     }
-    return error(L"The process did not confirm DLL unload.");
+    return error(L"The process did not confirm DLL unload.", 0, Failure::NoAnswer);
 }
 
 // Exit code 0 only when the process has the supported game image mapped.
@@ -238,7 +238,7 @@ int wmain(int argc, wchar_t** argv) {
             for (const auto& target : targets) {
                 if (pid == target.pid) return attach(target);
             }
-            return error(L"No visible compatible process window for that PID. Run list.");
+            return error(L"No visible compatible process window for that PID. Run list.", 0, Failure::TargetChanged);
         }
         if (targets.size() == 1) return attach(targets.front());
         print_targets(targets);
