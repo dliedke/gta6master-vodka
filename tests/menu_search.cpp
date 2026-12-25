@@ -328,6 +328,117 @@ void controller_lists() {
     check(focused == "below", "D-pad Down leaves the lists");
 }
 
+// Leaving a search from the box while it is being typed in, and from a result: the text goes, the
+// tabs come back, and the controller continues on the open tab.
+void leave_search() {
+    auto& io = ImGui::GetIO();
+    char query[32]{};
+    bool clear = false;
+    bool focus_box = false;
+    bool focus_tab = false;
+    bool box_active = false;
+    bool tabs = false;
+    std::string focused;
+    int select = 1;
+    const auto frame = [&] {
+        new_frame();
+        focused.clear();
+        tabs = false;
+        ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+        ImGui::SetNextWindowSize(ImVec2(600.0f, 500.0f));
+        ImGui::Begin("Search", nullptr, ImGuiWindowFlags_NoSavedSettings);
+        if (focus_box) ImGui::SetKeyboardFocusHere();
+        focus_box = false;
+        const bool clear_now = clear;
+        clear = false;
+        menu_search::search_input("##box", "hint", query, sizeof(query), clear_now,
+            ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackHistory,
+            [](ImGuiInputTextCallbackData*) { return 0; });
+        box_active = ImGui::IsItemActive();
+        if (ImGui::IsItemFocused()) focused = "box";
+        const bool to_cancel = query[0] && menu_search::take_pad_right();
+        if (query[0]) {
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel")) {
+                query[0] = '\0';
+                clear = focus_tab = true;
+            }
+            if (to_cancel) menu_search::focus_last_item();
+            if (ImGui::IsItemFocused()) focused = "cancel";
+        }
+        ImGui::BeginChild("SearchPages", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders);
+        if (query[0]) {
+            menu_search::enter_page_at_top();
+            for (const char* name : {"result 0", "result 1"}) {
+                ImGui::Selectable(name);
+                if (ImGui::IsItemFocused()) focused = name;
+            }
+        } else if (ImGui::BeginTabBar("SearchBar")) {
+            tabs = true;
+            for (int tab = 0; tab < 2; ++tab) {
+                const auto name = "tab " + std::to_string(tab);
+                const bool open = ImGui::BeginTabItem(name.c_str(), nullptr,
+                    select == tab ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None);
+                if (ImGui::IsItemFocused()) focused = name;
+                if (open) {
+                    ImGui::Button("Option");
+                    if (ImGui::IsItemFocused()) focused = "option";
+                    ImGui::EndTabItem();
+                }
+            }
+            select = -1;
+            if (focus_tab) menu_search::focus_selected_tab();
+            focus_tab = false;
+            ImGui::EndTabBar();
+        }
+        ImGui::EndChild();
+        ImGui::End();
+        end_frame();
+    };
+    const auto press = [&](ImGuiKey key, bool leave) {
+        io.AddKeyEvent(key, true);
+        clear = focus_tab = leave;
+        frame();
+        frame();
+        io.AddKeyEvent(key, false);
+        for (int i = 0; i < 4; ++i) frame();
+    };
+    const auto type = [&] {
+        focus_box = true;
+        for (int i = 0; i < 3; ++i) frame();
+        io.AddInputCharactersUTF8("god");
+        for (int i = 0; i < 6; ++i) frame();
+    };
+    for (int i = 0; i < 4; ++i) frame();
+    for (const auto key : {ImGuiKey_GamepadFaceRight, ImGuiKey_Escape}) {
+        type();
+        check(std::string(query) == "god" && box_active && !tabs, "typing shows the results");
+        press(key, true);
+        check(!query[0] && !box_active && tabs, "leaving the search from its box brings the tabs back");
+        check(focused == "tab 1", "the focus goes to the tab that was open");
+    }
+    press(ImGuiKey_GamepadDpadDown, false);
+    check(focused == "option", "the D-pad continues into the tab");
+    type();
+    press(ImGuiKey_GamepadDpadRight, false);
+    press(ImGuiKey_GamepadDpadDown, false);
+    press(ImGuiKey_GamepadFaceDown, false);  // Into the page, which is a child window.
+    check(focused == "result 0", "the controller enters the results on the first one");
+    press(ImGuiKey_GamepadDpadDown, false);
+    check(focused == "result 1", "the D-pad moves through the results");
+    press(ImGuiKey_GamepadFaceRight, true);
+    check(!query[0] && tabs && focused == "tab 1", "leaving the search from a result brings the tabs back");
+    type();
+    press(ImGuiKey_GamepadDpadRight, false);
+    check(focused == "cancel" && std::string(query) == "god", "D-pad Right goes from the typed text to Cancel");
+    press(ImGuiKey_GamepadDpadLeft, false);
+    check(focused == "box" && !box_active, "D-pad Left goes back to the box");
+    press(ImGuiKey_GamepadDpadRight, false);
+    check(focused == "cancel", "D-pad Right goes from the focused box to Cancel");
+    press(ImGuiKey_GamepadFaceDown, false);
+    check(!query[0] && tabs && focused == "tab 1", "Cancel brings the tabs back");
+}
+
 } // namespace
 
 int main() {
@@ -346,6 +457,7 @@ int main() {
     jump_in_child();
     tab_change();
     controller_lists();
+    leave_search();
     ImGui::DestroyContext();
 
     if (failures == 0) std::printf("menu search tests passed\n");

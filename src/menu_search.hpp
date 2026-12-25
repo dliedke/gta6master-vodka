@@ -66,6 +66,23 @@ void request_jump(int tab, std::string_view label);
 // Puts the controller's focus on the last item and scrolls to it.
 void focus_last_item();
 
+// The search box: ImGui::InputTextWithHint that can also be emptied from outside. `clear` drops the
+// text and the focus; ImGui alone would put back what was typed since the box got the focus.
+bool search_input(const char* label, const char* hint, char* query, std::size_t size, bool clear,
+    ImGuiInputTextFlags flags = 0, ImGuiInputTextCallback callback = nullptr, void* user_data = nullptr);
+
+// Call after a text field: true when it is being typed in and D-pad Right was pressed. ImGui keeps the
+// D-pad inside such a field; this ends the typing, and the caller chooses where the focus goes.
+[[nodiscard]] bool take_pad_right();
+
+// Call in the page's child window while it shows the search: the controller enters it on the first
+// row. ImGui would go back to the item it left there, a tab or an older result that is gone.
+void enter_page_at_top();
+
+// Call before EndTabBar: puts the controller's focus on the selected tab, so the D-pad continues
+// from there when the tabs come back after a search.
+void focus_selected_tab();
+
 // Call before EndTabBar: when another tab was chosen this frame, the window around the tab bar
 // opens it at the top. A pending jump still scrolls to its widget afterwards.
 void scroll_top_on_tab_change();

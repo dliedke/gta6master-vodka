@@ -57,8 +57,8 @@ using Microsoft::WRL::ComPtr;
 using i18n::Text;
 
 // Controller shortcut: hold RT (R2) and press D-pad Left to open or close the menu (RB + D-pad
-// Left is the Kerosene mod's), B closes it, LB and RB switch tabs. The D-pad and both sticks move
-// through the menu (pad_navigation).
+// Left is the Kerosene mod's), B leaves a search or closes it, LB and RB switch tabs. The D-pad
+// and both sticks move through the menu (pad_navigation).
 // D-pad Left does nothing on foot in the game. XInput is loaded on demand (like the ImGui
 // backend), and a slot that reported no controller is only asked again every 2 s, because
 // XInputGetState on an empty slot is slow.
@@ -751,6 +751,7 @@ std::atomic<bool> test_visibility_override{};
 // so the button has to be excluded or it never receives the click.
 RECT close_button_rect{};
 RECT search_box_rect{};
+RECT search_cancel_rect{};  // Empty while there is no Cancel button.
 
 LRESULT CALLBACK menu_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
 #if defined(GTA6MASTER_TESTING)
@@ -777,7 +778,9 @@ LRESULT CALLBACK menu_proc(HWND window, UINT message, WPARAM wparam, LPARAM lpar
             static_cast<short>(HIWORD(lparam)),
         };
         if (!ScreenToClient(window, &point)) return hit;
-        if (PtInRect(&close_button_rect, point) || PtInRect(&search_box_rect, point)) return hit;
+        if (PtInRect(&close_button_rect, point) || PtInRect(&search_box_rect, point) ||
+            PtInRect(&search_cancel_rect, point))
+            return hit;
         const int drag_height = MulDiv(48, static_cast<int>(GetDpiForWindow(window)),
             USER_DEFAULT_SCREEN_DPI);
         if (point.y >= 0 && point.y < drag_height) return HTCAPTION;
@@ -982,7 +985,10 @@ public:
                 (menu_secondary && !previous_menu_secondary) || pad.toggle;
             if (pad.toggle) controller_.discard_navigation();
             if (pad.activity) pad_hints_ = true;
-            // B backs out of popups and text fields first, like Esc clears the search first.
+            // B leaves the search like Esc does, also from its text box; an open popup closes first.
+            const bool pad_leaves_search = pad.back && foreground == window_ &&
+                !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
+            // Without a search, B backs out of popups and text fields before it closes the menu.
             const bool pad_back = pad.back && foreground == window_ && !ImGui::IsAnyItemActive() &&
                 !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
             // LB / RB switch tabs on the next draw, under the same conditions as B.
@@ -1025,8 +1031,8 @@ public:
                 // The same while the option hotkey dialog waits for a key.
                 const bool typing = (foreground == window_ && ImGui::GetIO().WantTextInput) ||
                     hotkey_capture_.has_value();
-                // Esc clears an active search before it closes the menu.
-                if (escape_pressed && foreground == window_ && consume_search_escape()) {
+                // Esc and B clear an active search before they close the menu.
+                if (((escape_pressed && foreground == window_) || pad_leaves_search) && leave_search()) {
                     if (FAILED(draw())) break;
                 } else if ((menu_pressed && !typing && (foreground == window_ || foreground == game)) ||
                     (escape_pressed && foreground == window_ && !hotkey_capture_) || pad_back ||
@@ -4078,21 +4084,18 @@ private:
 
     void draw_search_box(float width) {
         const auto text = [this](Text key) { return i18n::utf8(language_, key); };
-        if (search_clear_request_) {
-            search_clear_request_ = false;
-            // Esc: drop the box's own copy of the text, which ImGui would otherwise restore.
-            if (ImGui::GetActiveID() == ImGui::GetID("##global_search")) ImGui::ClearActiveID();
-        }
         if (search_focus_request_) {
             search_focus_request_ = false;
             ImGui::SetKeyboardFocusHere();
         }
         ImGui::SetNextItemWidth(width);
-        search_enter_ = ImGui::InputTextWithHint("##global_search", text(Text::SearchHint), search_query_,
-            sizeof(search_query_), ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackHistory,
+        search_enter_ = menu_search::search_input("##global_search", text(Text::SearchHint), search_query_,
+            sizeof(search_query_), std::exchange(search_clear_request_, false),
+            ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackHistory,
             &Menu::search_box_callback, this);
         search_box_active_ = ImGui::IsItemActive();
         note_text_field();
+        if (search_query_[0] && menu_search::take_pad_right()) focus_cancel_request_ = true;
         if (ImGui::IsItemActivated()) search_index_dirty_ = true;
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) && !search_box_active_)
             ImGui::SetTooltip("%s", text(Text::SearchTooltip));
@@ -4111,13 +4114,27 @@ private:
         save_recent_searches();
     }
 
-    // Esc from run(): clears the search first, so a second Esc closes the menu.
-    bool consume_search_escape() {
+    // Esc or B from run(), or the Cancel button: back from the search to the tabs. False when there
+    // is no search to leave, so a second Esc or B closes the menu.
+    bool leave_search() {
         if (search_query_[0] == '\0' && !search_box_active_) return false;
         search_query_[0] = '\0';
         search_clear_request_ = true;
         search_view_hold_ = false;
+        // What the controller was on goes away with the results.
+        focus_tab_request_ = pad_hints_;
         return true;
+    }
+
+    // Next to the search box while the search view replaces the tabs.
+    void draw_search_cancel(const std::string& label) {
+        ImGui::SameLine();
+        if (ImGui::Button(label.c_str())) leave_search();
+        if (focus_cancel_request_) menu_search::focus_last_item();
+        const ImVec2 min = ImGui::GetItemRectMin();
+        const ImVec2 max = ImGui::GetItemRectMax();
+        search_cancel_rect = {static_cast<LONG>(min.x), static_cast<LONG>(min.y),
+            static_cast<LONG>(max.x) + 1, static_cast<LONG>(max.y) + 1};
     }
 
     // Replaces the tab bar while the search box has text, or while it is focused with recent searches.
@@ -4308,8 +4325,17 @@ private:
         const float search_x = ImGui::GetCursorPosX();
         const float hint_x = close_x - style.ItemSpacing.x - ImGui::CalcTextSize(text(Text::MenuHotkeys)).x;
         float search_width = std::min(300.0f * dpi_scale_, hint_x - style.ItemSpacing.x * 3.0f - search_x);
-        const bool show_hint = search_width >= 160.0f * dpi_scale_;
+        bool show_hint = search_width >= 160.0f * dpi_scale_;
         if (!show_hint) search_width = std::min(300.0f * dpi_scale_, close_x - style.ItemSpacing.x - search_x);
+        // During a search, Cancel takes the hint's place.
+        const std::string cancel = visible_label(text(Text::OptionHotkeyCancel)) + "###search_cancel";
+        const float cancel_room = close_x - style.ItemSpacing.x * 2.0f - search_x -
+            ImGui::CalcTextSize(cancel.c_str(), nullptr, true).x - style.FramePadding.x * 2.0f;
+        const bool show_cancel = search_view_visible() && cancel_room >= 60.0f * dpi_scale_;
+        if (show_cancel) {
+            show_hint = false;
+            search_width = std::min(search_width, cancel_room);
+        }
         // A click on the search view takes the focus from the box, and with an empty box that would
         // hide the recent searches before the click reaches them. Hold the view from the first
         // frame of the click, using where the view was drawn last frame.
@@ -4317,6 +4343,9 @@ private:
             search_view_rect_.Contains(ImGui::GetIO().MousePos))
             search_view_hold_ = true;
         draw_search_box(std::max(60.0f * dpi_scale_, search_width));
+        search_cancel_rect = {};
+        if (show_cancel) draw_search_cancel(cancel);
+        focus_cancel_request_ = false;
         if (show_hint) {
             ImGui::SameLine(hint_x);
             ImGui::TextDisabled("%s", text(Text::MenuHotkeys));
@@ -4344,6 +4373,7 @@ private:
             const ImVec2 pos = ImGui::GetWindowPos();
             const ImVec2 size = ImGui::GetWindowSize();
             search_view_rect_ = ImRect(pos.x, pos.y, pos.x + size.x, pos.y + size.y);
+            menu_search::enter_page_at_top();
             draw_search_view();
         } else if (ImGui::BeginTabBar("Sections", ImGuiTabBarFlags_FittingPolicyScroll)) {
             for (int i = 0; i < static_cast<int>(MenuTab::Count); ++i) {
@@ -4360,6 +4390,7 @@ private:
             select_tab_ = MenuTab::Count;
             lua_scripts::draw_registered_tabs();
             step_tab(pad_tab_step_);
+            if (std::exchange(focus_tab_request_, false)) menu_search::focus_selected_tab();
             menu_search::scroll_top_on_tab_change();
             ImGui::EndTabBar();
         }
@@ -4400,6 +4431,8 @@ private:
     bool search_box_active_{};
     bool search_focus_request_{};
     bool search_clear_request_{};
+    bool focus_cancel_request_{};  // D-pad Right in the search box: on to the Cancel button.
+    bool focus_tab_request_{};  // The controller left the search: its focus goes to the open tab.
     bool search_view_hold_{};  // A click on the search view is in progress.
     bool search_view_shown_{}; // The search view replaced the tabs in the last frame,
     ImRect search_view_rect_{}; // at this screen rectangle.

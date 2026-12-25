@@ -18,6 +18,7 @@ constexpr double flash_fade = 0.7;
 struct State {
     bool capturing{};
     int scope{-1};
+    bool search_box{};  // The search box is being submitted.
     std::string section;
     std::vector<menu_search::Item> items;
     int jump_tab{-1};
@@ -215,6 +216,38 @@ void focus_last_item() {
     pad_navigation::follow_focus();
 }
 
+bool search_input(const char* label, const char* hint, char* query, std::size_t size, bool clear,
+    ImGuiInputTextFlags flags, ImGuiInputTextCallback callback, void* user_data) {
+    if (clear) {
+        query[0] = '\0';
+        if (ImGui::GetActiveID() == ImGui::GetID(label)) ImGui::ClearActiveID();
+    }
+    state.search_box = true;
+    const bool result = ImGui::InputTextWithHint(label, hint, query, size, flags, callback, user_data);
+    state.search_box = false;
+    // A box that has just lost the focus writes its own copy of the text back.
+    if (clear) query[0] = '\0';
+    return result && !clear;
+}
+
+bool take_pad_right() {
+    if (!ImGui::IsItemActive() || !ImGui::IsKeyPressed(ImGuiKey_GamepadDpadRight, false)) return false;
+    ImGui::ClearActiveID();
+    return true;
+}
+
+void enter_page_at_top() {
+    ImGuiWindow* window = ImGui::GetCurrentWindow();
+    if (ImGui::GetCurrentContext()->NavWindow != window) window->NavLastIds[ImGuiNavLayer_Main] = 0;
+}
+
+void focus_selected_tab() {
+    const auto* tab_bar = ImGui::GetCurrentTabBar();
+    if (!tab_bar || tab_bar->SelectedTabId == 0) return;
+    ImGui::SetFocusID(tab_bar->SelectedTabId, ImGui::GetCurrentWindow());
+    ImGui::SetNavCursorVisible(true);
+}
+
 void scroll_top_on_tab_change() {
     // The chosen tab and this scroll both take effect on the next frame, so nothing flickers.
     const auto* tab_bar = ImGui::GetCurrentTabBar();
@@ -242,7 +275,8 @@ void ImGuiTestEngineHook_ItemAdd(ImGuiContext* context, ImGuiID id, const ImRect
     if (id != g.NavId || !(item->ItemFlags & ImGuiItemFlags_Inputable)) return;
     state.nav_inputable_id = id;
     state.nav_inputable_frame = g.FrameCount;
-    if (g.ActiveId == id) return;
+    // Nothing to adjust in the search box: Left and Right move on, to its Cancel button.
+    if (g.ActiveId == id || state.search_box) return;
     if (!g.NavMoveSubmitted || g.NavInputSource != ImGuiInputSource_Gamepad ||
         (g.NavMoveFlags & ImGuiNavMoveFlags_IsTabbing) ||
         (g.NavMoveDir != ImGuiDir_Left && g.NavMoveDir != ImGuiDir_Right))
