@@ -57,7 +57,7 @@ Remove-MpPreference -ExclusionPath 'C:\Games\gta6trainer'
 
 ## このフォークの新機能
 
-- **ショップ（試験機能）。** ゲーム内のお金で住宅や店舗、乗り物を購入できます。**スマホアプリで買える商品を増やす** をオンにすると、ゲーム内のスマホの **Vice City Real Estate** でも買い物ができます。住宅や店舗からはプレイ中に収益が得られます。
+- **ショップ（試験機能）。** ゲーム内のお金で住宅や店舗、乗り物を購入できます。**スマホアプリで買える商品を増やす** をオンにすると、ゲーム内のスマホの **Vice City Real Estate** でも買い物ができます。住宅や店舗からはプレイ中に収益が得られます。**ここへ行く** を押すと、購入前でもその住宅や店舗へ移動できます。
 
 - **体型。** 能力値タブの **体型を変更（実験的）** をオンにして **脂肪** と **筋肉** のスライダーを動かすと、Lucia と Jason を別々に太らせたり、痩せさせたり、筋肉質にしたりできます。すぐに反映され、セーブデータには書き込まれません。オフにすると元の体型に戻ります。Kerosene から移植した機能で、Modmee Character Editor と KLVS、Z-ROX の研究に基づいています。
 
@@ -143,6 +143,7 @@ ctest --test-dir build -C Release --output-on-failure
 
 - **[oakboat/gta6master](https://github.com/oakboat/gta6master)**（oakboat とコントリビューター）がオリジナルのトレーナーです。ここにあるほぼすべてはこのプロジェクトに由来します。ぜひスターを付けて応援してください。
 - **[Dear ImGui](https://github.com/ocornut/imgui)**、**[MinHook](https://github.com/TsudaKageyu/minhook)**、**[Lua](https://www.lua.org/)** はそれぞれのライセンスの下で使用しており、ライセンスはリリース ZIP に含まれています。
+- ショップの一部の住宅と店舗の所在地は、**[gtadb.org](https://map.gtadb.org)** とコントリビューターの場所データ（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)、建物前の道路に移動）と、jeanropke 氏の **[GTAVIMap](https://jeanropke.github.io/GTAVIMap/)** に基づいています。
 
 ## ヒント：ハッピーエンド
 

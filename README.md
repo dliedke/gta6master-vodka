@@ -57,7 +57,7 @@ If you build the trainer yourself, exclude the `build` folder in the same way.
 
 ## What's new in this fork
 
-- **Shop (experimental).** Buy homes, businesses and vehicles with in-game cash. Turn on **More offers in the phone app** to shop from **Vice City Real Estate** on your in-game phone. Homes and businesses earn income while you play.
+- **Shop (experimental).** Buy homes, businesses and vehicles with in-game cash. Turn on **More offers in the phone app** to shop from **Vice City Real Estate** on your in-game phone. Homes and businesses earn income while you play. **Go there** takes you to any home or business, even before you buy it.
 
 - **Body shape.** On the Attributes tab, turn on **Change body shape (experimental)** and move the **fat** and **muscle** sliders to make Lucia or Jason fatter, thinner or more muscular, each on their own. It shows at once, and nothing goes into your save: switched off, their own body comes back. Ported from Kerosene, which builds on the Modmee Character Editor and the research of KLVS and Z-ROX.
 
@@ -143,6 +143,7 @@ The programs are written to `build\bin\Release`. GitHub Actions also builds a Re
 
 - **[oakboat/gta6master](https://github.com/oakboat/gta6master)** by oakboat and contributors is the original trainer. Almost everything here comes from that project. Please star and support it.
 - **[Dear ImGui](https://github.com/ocornut/imgui)**, **[MinHook](https://github.com/TsudaKageyu/minhook)** and **[Lua](https://www.lua.org/)** are used under their own licenses, which are included in the release ZIP.
+- The addresses of some homes and businesses in the Shop are based on place data by **[gtadb.org](https://map.gtadb.org)** and contributors ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), moved to the street in front) and on **[GTAVIMap](https://jeanropke.github.io/GTAVIMap/)** by jeanropke.
 
 ## Tip: the happy ending
 

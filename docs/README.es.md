@@ -57,7 +57,7 @@ Si compilas el trainer tú mismo, excluye la carpeta `build` de la misma forma.
 
 ## Novedades de este fork
 
-- **Tienda (experimental).** Compra casas, negocios y vehículos con el dinero del juego. Activa **Más ofertas en la app del teléfono** para comprar también en **Vice City Real Estate** desde el móvil del personaje. Las casas y los negocios generan ingresos mientras juegas.
+- **Tienda (experimental).** Compra casas, negocios y vehículos con el dinero del juego. Activa **Más ofertas en la app del teléfono** para comprar también en **Vice City Real Estate** desde el móvil del personaje. Las casas y los negocios generan ingresos mientras juegas. **Ir allí** te lleva a cualquier casa o negocio, incluso antes de comprarlo.
 
 - **Forma del cuerpo.** En la pestaña Atributos, activa **Cambiar la forma del cuerpo (experimental)** y mueve los controles de **grasa** y **músculo** para hacer a Lucia o a Jason más gordos, más delgados o más musculosos, cada uno por separado. Se ve al instante y nada se guarda en la partida: al desactivarlo vuelve su propio cuerpo. Portado de Kerosene, que se basa en el Modmee Character Editor y en la investigación de KLVS y Z-ROX.
 
@@ -143,6 +143,7 @@ Los programas se generan en `build\bin\Release`. GitHub Actions también genera 
 
 - **[oakboat/gta6master](https://github.com/oakboat/gta6master)**, de oakboat y colaboradores, es el trainer original. Casi todo lo que hay aquí viene de ese proyecto. Dale una estrella y apóyalo.
 - **[Dear ImGui](https://github.com/ocornut/imgui)**, **[MinHook](https://github.com/TsudaKageyu/minhook)** y **[Lua](https://www.lua.org/)** se usan bajo sus propias licencias, que se incluyen en el ZIP de la release.
+- Las direcciones de algunas casas y negocios de la tienda se basan en los datos de lugares de **[gtadb.org](https://map.gtadb.org)** y sus colaboradores ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), movidas a la calle de enfrente) y en **[GTAVIMap](https://jeanropke.github.io/GTAVIMap/)**, de jeanropke.
 
 ## Consejo: el final feliz
 

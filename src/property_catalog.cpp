@@ -44,30 +44,42 @@ constexpr std::uint64_t kGarageE = 0xCBF4CFF3126590CE;
 constexpr std::uint64_t kGarageF = 0x1E3059C5C099B7FC;
 constexpr std::uint64_t kGarageG = 0x22A75C24F90195C5;
 
-// The positions are those of the game's own property list (its safehouses and the garages it does not
-// sell). A place without one has none we know: the player gives it an address.
+// Where a place is. With a group, or with the coordinates of one: the game's own property list (its
+// safehouses and the garages it does not sell). With a comment: a point on the street or pavement in
+// front of a building that fits, found with the place names of gtadb.org (CC BY 4.0) and the map and
+// game data of GTAVIMap; its height is that of the things around it, good enough for the ground search.
+// The address the player saves wins over all of them.
 constexpr Entry kEntries[]{
     {"room_port_gellhorn", Category::Home, 65000, Kind::MotelRoom, "Port Gellhorn", {kMotel, kPortGellhorn},
         Position{-5362.77f, 3483.06f, 67.3f}},
-    {"house_grassrivers", Category::Home, 95000, Kind::House, "Grassrivers", {kGrassrivers}},
-    {"house_ambrosia", Category::Home, 140000, Kind::House, "Ambrosia", {kAmbrosia}},
+    {"house_grassrivers", Category::Home, 95000, Kind::House, "Grassrivers", {kGrassrivers},
+        Position{-3509.0f, -4515.0f, 3.0f}},  // a trailer in Sunrise RV Park
+    {"house_ambrosia", Category::Home, 140000, Kind::House, "Ambrosia", {kAmbrosia},
+        Position{-2602.0f, 4096.0f, 22.5f}},  // one of the houses by the canal
     {"apartment_crosstown", Category::Home, 180000, Kind::Apartment, "Crosstown", {kCrosstown},
         Position{-466.6f, 1231.9f, 3.8f}},
-    {"house_hamlet", Category::Home, 210000, Kind::House, "Hamlet", {kHamlet}},
-    {"apartment_washington_beach", Category::Home, 320000, Kind::Apartment, "Washington Beach", {kWashingtonBeach}},
+    {"house_hamlet", Category::Home, 210000, Kind::House, "Hamlet", {kHamlet},
+        Position{-2664.0f, -3239.0f, 5.7f}},  // one of the row of houses west of Cicada Ave
+    {"apartment_washington_beach", Category::Home, 320000, Kind::Apartment, "Washington Beach", {kWashingtonBeach},
+        Position{1824.3f, 2065.3f, 4.5f}},  // The Zaffre
     {"suite_ocean_beach", Category::Home, 450000, Kind::HotelSuite, "Ocean Beach", {kHotel, kOceanBeach},
         Position{1960.5f, 1571.36f, 5.48f}},
-    {"apartment_downtown", Category::Home, 620000, Kind::Apartment, "Downtown", {kDowntown}},
+    {"apartment_downtown", Category::Home, 620000, Kind::Apartment, "Downtown", {kDowntown},
+        Position{-627.0f, -587.0f, 2.5f}},  // bam1 Condominiums
     {"jason_safehouse", Category::Home, 875000, Kind::JasonHome, "", {kHouse},
         Position{-2350.01f, -5536.57f, 7.11f}, "property_jason_safehouse"},
-    {"house_key_lento", Category::Home, 780000, Kind::House, "Key Lento", {kKeyLento}},
+    {"house_key_lento", Category::Home, 780000, Kind::House, "Key Lento", {kKeyLento},
+        Position{-2248.0f, -5384.0f, 3.0f}},  // by the canal, north of Peach Palm Dr
     {"house_vice_city", Category::Home, 1200000, Kind::Mansion, "Vice City", {kHouse},
         Position{-610.5f, 739.55f, 3.07f}, "property_stash_bighouse_01"},
     {"penthouse_vice_city", Category::Home, 3500000, Kind::Penthouse, "Vice City", {kPenthouse},
         Position{-28.6f, -939.3f, 9.7f}, "property_bil_penthouse"},
-    {"villa_capri", Category::Home, 5500000, Kind::Villa, "Capri", {kCapri}},
-    {"villa_draper_island", Category::Home, 7200000, Kind::Villa, "Draper Island", {kDraperIsland}},
-    {"villa_dalton_island", Category::Home, 9500000, Kind::Villa, "Dalton Island", {kDaltonIsland}},
+    {"villa_capri", Category::Home, 5500000, Kind::Villa, "Capri", {kCapri},
+        Position{-7326.0f, 731.0f, 3.0f}},  // on the bay, at the end of the road
+    {"villa_draper_island", Category::Home, 7200000, Kind::Villa, "Draper Island", {kDraperIsland},
+        Position{-7030.5f, 4787.0f, 3.0f}},  // the shore: the island is a port and has no villas
+    {"villa_dalton_island", Category::Home, 9500000, Kind::Villa, "Dalton Island", {kDaltonIsland},
+        Position{1704.0f, -1509.0f, 4.0f}},  // one of the villas in the west
 
     {"warehouse_port_gellhorn", Category::Business, 260000, Kind::Garage, "Port Gellhorn",
         {kGarageA, kPortGellhorn}, Position{-6626.43f, 3654.51f, 5.42f}, "property_port_gellhorn_garage_tw10_11c"},
@@ -83,24 +95,34 @@ constexpr Entry kEntries[]{
         Position{-1410.8f, -1281.43f, 3.39f}, "property_salton_garage_ss50"},
     {"garage_laperle", Category::Business, 360000, Kind::Garage, "La Perle", {kGarageD},
         Position{-978.27f, 1382.35f, 5.05f}, "property_laperle_garage_sn_16"},
-    {"bar_port_gellhorn", Category::Business, 420000, Kind::Bar, "Port Gellhorn", {kPortGellhorn}},
+    {"bar_port_gellhorn", Category::Business, 420000, Kind::Bar, "Port Gellhorn", {kPortGellhorn},
+        Position{-6351.0f, 3583.5f, 7.6f}},  // Delights
     {"warehouse_stockyard", Category::Business, 650000, Kind::Garage, "Stockyard", {kGarageF, kStockyard},
         Position{-343.35f, 1709.15f, 3.92f}, "property_stockyard_garage"},
     {"workshop_ocean_beach", Category::Business, 720000, Kind::Garage, "Ocean Beach", {kGarageG, kOceanBeach},
         Position{1951.15f, 862.26f, 4.71f}, "property_ocean_beach_garage_sb_05"},
-    {"bar_key_lento", Category::Business, 850000, Kind::Bar, "Key Lento", {kKeyLento}},
+    {"bar_key_lento", Category::Business, 850000, Kind::Bar, "Key Lento", {kKeyLento},
+        Position{-2238.0f, -5275.0f, 4.0f}},  // The Rusty Anchor
     {"motel_port_gellhorn", Category::Business, 1400000, Kind::Motel, "Port Gellhorn", {kMotelShop, kPortGellhorn},
         Position{-5362.77f, 3483.06f, 67.3f}, "property_motel_portgellhorn"},
-    {"bar_rockridge", Category::Business, 1600000, Kind::Bar, "Rockridge", {kRockridge}},
+    {"bar_rockridge", Category::Business, 1600000, Kind::Bar, "Rockridge", {kRockridge},
+        Position{-1240.0f, 1003.0f, 5.5f}},  // Cornerback Sports Bar & Grill
     {"beach_club_washington_beach", Category::Business, 2100000, Kind::BeachClub, "Washington Beach",
-        {kWashingtonBeach, kFountain}},
-    {"marina_watson_bay", Category::Business, 2400000, Kind::Marina, "Watson Bay", {kWatsonBay}},
-    {"nightclub_crosstown", Category::Business, 2600000, Kind::Nightclub, "Crosstown", {kClubPromo, kCrosstown}},
+        {kWashingtonBeach, kFountain},
+        Position{1985.0f, 1336.0f, 4.5f}},  // Crystal Beach Club
+    {"marina_watson_bay", Category::Business, 2400000, Kind::Marina, "Watson Bay", {kWatsonBay},
+        Position{-4568.0f, -3311.0f, 4.0f}},  // Royal Bay Marina
+    {"nightclub_crosstown", Category::Business, 2600000, Kind::Nightclub, "Crosstown", {kClubPromo, kCrosstown},
+        Position{-666.5f, 1237.0f, 2.9f}},  // the club on Miramar Dr
     {"nightclub_decor_district", Category::Business, 3100000, Kind::Nightclub, "Decor District",
-        {kClubParty, kDecorDistrict}},
-    {"marina_bayside", Category::Business, 3200000, Kind::Marina, "Bayside", {kBayside}},
-    {"nightclub_downtown", Category::Business, 3900000, Kind::Nightclub, "Downtown", {kClubPromo, kDowntown}},
-    {"nightclub_ocean_beach", Category::Business, 4800000, Kind::Nightclub, "Ocean Beach", {kClubParty, kOceanBeach}},
+        {kClubParty, kDecorDistrict},
+        Position{-195.0f, 2046.5f, 2.5f}},  // Vice Noveltease
+    {"marina_bayside", Category::Business, 3200000, Kind::Marina, "Bayside", {kBayside},
+        Position{-247.5f, 911.0f, 2.5f}},  // the docks east of Gemini Tower
+    {"nightclub_downtown", Category::Business, 3900000, Kind::Nightclub, "Downtown", {kClubPromo, kDowntown},
+        Position{-661.5f, 494.0f, 4.0f}},  // NINE1NINE
+    {"nightclub_ocean_beach", Category::Business, 4800000, Kind::Nightclub, "Ocean Beach", {kClubParty, kOceanBeach},
+        Position{1944.5f, 489.5f, 3.7f}},  // The Banana Hole
     {"hotel_ocean_beach", Category::Business, 8500000, Kind::Hotel, "Ocean Beach", {kHotel, kOceanBeach},
         Position{1960.5f, 1571.36f, 5.48f}, "property_hotel_y"},
 

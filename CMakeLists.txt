@@ -71,17 +71,14 @@ add_compile_options($<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 add_library(gta6master_i18n STATIC src/i18n.cpp)
 target_link_libraries(gta6master_i18n PRIVATE advapi32)
 
-# Version details for the three binaries, from the release tag in src/updater.hpp.
+# Version details for the three binaries, from the version name in src/updater.hpp.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS src/updater.hpp)
 file(READ src/updater.hpp updater_header)
-if(NOT updater_header MATCHES "current_version\\[\\] = L\"(([0-9]+)-0?([0-9]+)-0?([0-9]+)(\\.([0-9]+))?)\"")
-    message(FATAL_ERROR "updater::current_version was not found in src/updater.hpp.")
+if(NOT updater_header MATCHES "version_name\\[\\] = L\"(v([0-9]+)\\.([0-9]+))\"")
+    message(FATAL_ERROR "updater::version_name was not found in src/updater.hpp.")
 endif()
-set(VERSION_TAG "${CMAKE_MATCH_1}")
-set(VERSION_NUMBERS "${CMAKE_MATCH_2},${CMAKE_MATCH_3},${CMAKE_MATCH_4},1")
-if(CMAKE_MATCH_6)
-    set(VERSION_NUMBERS "${CMAKE_MATCH_2},${CMAKE_MATCH_3},${CMAKE_MATCH_4},${CMAKE_MATCH_6}")
-endif()
+set(VERSION_NAME "${CMAKE_MATCH_1}")
+set(VERSION_NUMBERS "${CMAKE_MATCH_2},${CMAKE_MATCH_3},0,0")
 function(add_version_info target file filetype description)
     set(VERSION_FILE "${file}")
     set(VERSION_FILETYPE "${filetype}")
@@ -217,6 +214,8 @@ if(BUILD_TESTING)
             "$<TARGET_FILE:gta6master_app>" "$<TARGET_FILE:gta6master_cli>"
             "$<TARGET_FILE:victory-gta6master-test-host>")
     set_tests_properties(gui_loader_attach_and_detach PROPERTIES TIMEOUT 180)
+    # Both open windows and inject, so "ctest -j" runs them one after the other.
+    set_tests_properties(load_menu_and_unload gui_loader_attach_and_detach PROPERTIES RESOURCE_LOCK injection)
 endif()
 
 # How the solution looks in Visual Studio (tools/open-vs2026.cmd). Nothing here changes the release binaries.

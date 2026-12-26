@@ -81,6 +81,7 @@ void catalog() {
         const bool place = entry.category == Category::Home || entry.category == Category::Business;
         CHECK(place == (entry.kind != Kind::Vehicle));
         CHECK(place == (good.model == 0));
+        CHECK(place == entry.position.has_value());
         CHECK(place == (hourly_income(entry, entry.price) > 0.0));
         CHECK(resale(entry.price) < entry.price);
         if (!place) {
@@ -206,7 +207,9 @@ void phone_pages() {
         if (entry.position) CHECK(point && point->x == entry.position->x && point->y == entry.position->y &&
             point->z == entry.position->z);
         if (good.model) CHECK(!point);
-        if (std::string_view(entry.id) == "house_hamlet") CHECK(!entry.position && point && point->x == -2349.46f);
+        // A place chosen for the shop has an address of its own, but is none of the game's properties.
+        if (std::string_view(entry.id) == "house_hamlet")
+            CHECK(!entry.game_group && point && point->x == -2664.0f && point->y == -3239.0f);
     }
 }
 

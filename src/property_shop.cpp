@@ -257,11 +257,11 @@ bool has_address(std::size_t good) {
 }
 
 bool can_visit(std::size_t good) {
-    return owned(good) && game_features::location_controls_available() && has_address(good);
+    return game_features::location_controls_available() && has_address(good);
 }
 
 bool visit(std::size_t good) {
-    if (!owned(good)) return false;
+    if (good >= goods().size()) return false;
     const auto& entry = *goods()[good].entry;
     const auto address = saved_address(good);
     if (address) return game_features::teleport_to_location({entry.id, address->x, address->y, address->z, address->heading});

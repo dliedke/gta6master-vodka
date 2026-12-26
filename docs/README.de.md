@@ -57,7 +57,7 @@ Wenn du den Trainer selbst baust, schließe den Ordner `build` genauso aus.
 
 ## Neu in diesem Fork
 
-- **Shop (experimentell).** Kaufe Häuser, Geschäfte und Fahrzeuge mit Spielgeld. Schalte **Mehr Angebote in der Handy-App** ein, um auch über **Vice City Real Estate** auf dem Handy deiner Spielfigur einzukaufen. Häuser und Geschäfte bringen dir beim Spielen Geld ein.
+- **Shop (experimentell).** Kaufe Häuser, Geschäfte und Fahrzeuge mit Spielgeld. Schalte **Mehr Angebote in der Handy-App** ein, um auch über **Vice City Real Estate** auf dem Handy deiner Spielfigur einzukaufen. Häuser und Geschäfte bringen dir beim Spielen Geld ein. **Hingehen** bringt dich zu jedem Haus und Geschäft, auch schon vor dem Kauf.
 
 - **Körperform.** Schalte im Tab Attribute **Körperform ändern (experimentell)** ein und bewege die Regler für **Fett** und **Muskeln**, um Lucia oder Jason dicker, dünner oder muskulöser zu machen, jede Figur für sich. Es zeigt sich sofort, und nichts landet im Spielstand: Ausgeschaltet kommt der eigene Körper zurück. Portiert aus Kerosene, das auf dem Modmee Character Editor und der Forschung von KLVS und Z-ROX aufbaut.
 
@@ -143,6 +143,7 @@ Die Programme landen in `build\bin\Release`. GitHub Actions baut außerdem bei j
 
 - **[oakboat/gta6master](https://github.com/oakboat/gta6master)** von oakboat und Mitwirkenden ist der ursprüngliche Trainer. Fast alles hier stammt aus diesem Projekt. Bitte gib ihm einen Stern und unterstütze es.
 - **[Dear ImGui](https://github.com/ocornut/imgui)**, **[MinHook](https://github.com/TsudaKageyu/minhook)** und **[Lua](https://www.lua.org/)** werden unter ihren eigenen Lizenzen verwendet, die dem Release-ZIP beiliegen.
+- Die Adressen einiger Häuser und Geschäfte im Shop beruhen auf Ortsdaten von **[gtadb.org](https://map.gtadb.org)** und Mitwirkenden ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), auf die Straße davor verschoben) und auf **[GTAVIMap](https://jeanropke.github.io/GTAVIMap/)** von jeanropke.
 
 ## Tipp: das Happy End
 

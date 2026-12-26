@@ -53,6 +53,16 @@ void tags() {
     expect(!is_newer(L"2026-12-10x", L"2026-12-09"), "trailing text is rejected");
     expect(!is_newer(L"2026-12-10.2x", L"2026-12-09"), "trailing text after the counter is rejected");
     expect(!is_newer(L"2026-13-01", L"2026-12-09"), "an invalid month is rejected");
+    expect(is_newer(L"v0.3", L"2026-12-26"), "a version is newer than every date");
+    expect(!is_newer(L"2099-01-01", L"v0.3"), "a date is older than every version");
+    expect(is_newer(L"v0.10", L"v0.9"), "versions compare as numbers");
+    expect(is_newer(L"v1.0", L"v0.99"), "the first number counts more");
+    expect(!is_newer(L"v0.3", L"v0.3"), "the same version is not newer");
+    for (const wchar_t* bad : {L"v0", L"v.3", L"v0.", L"v0.3x", L"v0.3.1", L"v 0.3", L"v-1.3", L"0.3", L"v0.3 "})
+        expect(!is_newer(bad, L"2026-12-09"), "a malformed version is rejected");
+    expect(is_newer(L"2099-01-01", updater::current_version), "the build's own tag parses");
+    expect(is_newer(L"v9999.0", updater::version_name) && !is_newer(updater::version_name, L"v9999.0"),
+        "the build's own version name parses");
 }
 
 void releases() {
@@ -65,11 +75,18 @@ void releases() {
     expect(release.has_value(), "the release parses");
     if (release) {
         expect(release->tag == L"2026-12-11", "the tag is read");
+        expect(release->name == L"2026-12-11", "a title without a version leaves the tag as the name");
         expect(release->size == 1328759, "the package size is read");
         expect(release->sha256 == "67a1f6b622a68e767afa633393dab8f7a6d4fa65047e8ab30a0b5e6a437ac2ba",
             "the digest is read and lowercased");
         expect(release->download_url.ends_with(L"/2026-12-11/gta6trainer-x64.zip"), "the package URL is chosen");
     }
+
+    auto titled = json;
+    const std::string old_title = "GTAVI Master for vodka 2026-12-11";
+    titled.replace(titled.find(old_title), old_title.size(), "GTA VI Trainer v0.3");
+    const auto named = updater::parse_release(titled);
+    expect(named && named->tag == L"2026-12-11" && named->name == L"v0.3", "the version is read from the title");
 
     const std::string foreign = R"({"tag_name":"2026-12-11","assets":[{"name":"gta6trainer-x64.zip","size":1,
         "browser_download_url":"https://example.com/gta6trainer-x64.zip"}]})";

@@ -57,7 +57,7 @@ Si vous compilez le trainer vous-même, excluez le dossier `build` de la même f
 
 ## Nouveautés de ce fork
 
-- **Boutique (expérimentale).** Achetez des maisons, des commerces et des véhicules avec l’argent du jeu. Activez **Plus d’offres dans l’application du téléphone** pour acheter aussi depuis **Vice City Real Estate** sur le téléphone de votre personnage. Les maisons et les commerces génèrent des revenus pendant que vous jouez.
+- **Boutique (expérimentale).** Achetez des maisons, des commerces et des véhicules avec l’argent du jeu. Activez **Plus d’offres dans l’application du téléphone** pour acheter aussi depuis **Vice City Real Estate** sur le téléphone de votre personnage. Les maisons et les commerces génèrent des revenus pendant que vous jouez. **S’y rendre** vous emmène à n’importe quelle maison ou commerce, même avant l’achat.
 
 - **Morphologie.** Dans l’onglet Attributs, activez **Modifier la morphologie (expérimental)** et déplacez les curseurs de **graisse** et de **muscles** pour rendre Lucia ou Jason plus gros, plus minces ou plus musclés, chacun séparément. L’effet est immédiat et rien n’est écrit dans la sauvegarde : une fois désactivé, leur propre corps revient. Porté depuis Kerosene, qui s’appuie sur le Modmee Character Editor et les recherches de KLVS et Z-ROX.
 
@@ -143,6 +143,7 @@ Les programmes sont générés dans `build\bin\Release`. GitHub Actions construi
 
 - **[oakboat/gta6master](https://github.com/oakboat/gta6master)** d’oakboat et ses contributeurs est le trainer d’origine. Presque tout ici vient de ce projet. Pensez à lui donner une étoile et à le soutenir.
 - **[Dear ImGui](https://github.com/ocornut/imgui)**, **[MinHook](https://github.com/TsudaKageyu/minhook)** et **[Lua](https://www.lua.org/)** sont utilisés sous leurs propres licences, incluses dans le ZIP de la release.
+- Les adresses de certains logements et commerces de la boutique s’appuient sur les données de lieux de **[gtadb.org](https://map.gtadb.org)** et de ses contributeurs ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), déplacées dans la rue devant) et sur **[GTAVIMap](https://jeanropke.github.io/GTAVIMap/)** de jeanropke.
 
 ## Astuce : la fin heureuse
 

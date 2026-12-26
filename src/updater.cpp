@@ -136,9 +136,33 @@ std::size_t find_value(std::string_view json, std::string_view key, std::size_t 
 
 struct Tag {
     int year{}, month{}, day{}, counter{1};
+    int major{-1}, minor{}; // Of a tag like v0.3; -1 for a date.
 };
 
+// Exactly "v", digits, "." and digits.
+std::optional<Tag> parse_version(std::wstring_view text) {
+    if (!text.starts_with(L'v')) return std::nullopt;
+    text.remove_prefix(1);
+    const auto number = [](std::wstring_view digits) {
+        if (digits.empty() || digits.size() > 6) return -1;
+        int value = 0;
+        for (const wchar_t c : digits) {
+            if (c < L'0' || c > L'9') return -1;
+            value = value * 10 + (c - L'0');
+        }
+        return value;
+    };
+    const auto point = text.find(L'.');
+    if (point == std::wstring_view::npos) return std::nullopt;
+    Tag tag;
+    tag.major = number(text.substr(0, point));
+    tag.minor = number(text.substr(point + 1));
+    if (tag.major < 0 || tag.minor < 0) return std::nullopt;
+    return tag;
+}
+
 std::optional<Tag> parse_tag(std::wstring_view text) {
+    if (const auto version = parse_version(text)) return version;
     Tag tag;
     wchar_t tail[2]{};
     // "2026-12-09" or "2026-12-09.2". The %1c catches anything after the counter.
@@ -307,8 +331,8 @@ bool is_newer(std::wstring_view candidate, std::wstring_view installed) noexcept
         const auto next = parse_tag(candidate);
         const auto current = parse_tag(installed);
         if (!next || !current) return false;
-        return std::tie(next->year, next->month, next->day, next->counter) >
-            std::tie(current->year, current->month, current->day, current->counter);
+        return std::tie(next->major, next->minor, next->year, next->month, next->day, next->counter) >
+            std::tie(current->major, current->minor, current->year, current->month, current->day, current->counter);
     } catch (...) {
         return false;
     }
@@ -320,7 +344,7 @@ std::wstring mirror_url(std::wstring_view github_url) {
 }
 
 bool signature_valid(std::wstring_view tag, std::string_view sha256_hex, std::string_view signature) {
-    if (!parse_tag(tag)) return false; // Also keeps the tag to digits, '-' and '.'.
+    if (!parse_tag(tag)) return false; // Also keeps the tag to digits, 'v', '-' and '.'.
     while (!signature.empty() && (signature.back() == '\n' || signature.back() == '\r')) signature.remove_suffix(1);
     auto signed_bytes = read_hex64(signature);
     const auto point = read_hex64(release_public_key);
@@ -359,6 +383,13 @@ std::optional<Release> parse_release(std::string_view json, Source source) {
     const auto tag = tag_at == std::string_view::npos ? std::nullopt : read_string(json, tag_at);
     if (!tag || tag->empty()) return std::nullopt;
     release.tag = widen(*tag);
+    release.name = release.tag;
+    // Both write the title after the tag. Only its last word counts, and only when it is a version.
+    if (const auto title_at = find_value(json, "name", tag_at, json.size()); title_at != std::string_view::npos) {
+        const auto title = widen(read_string(json, title_at).value_or(std::string{}));
+        const auto word = title.substr(title.find_last_of(L' ') + 1);
+        if (parse_version(word)) release.name = word;
+    }
 
     // Find the asset whose "name" is the package, then read its fields up to its download URL,
     // which GitHub writes last in each asset object (the mirror writes only the type after it).

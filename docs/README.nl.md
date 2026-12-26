@@ -57,7 +57,7 @@ Bouw je de trainer zelf, sluit dan de map `build` op dezelfde manier uit.
 
 ## Nieuw in deze fork
 
-- **Winkel (experimenteel).** Koop huizen, bedrijven en voertuigen met geld uit het spel. Zet **Meer aanbod in de telefoonapp** aan om ook via **Vice City Real Estate** op de telefoon van je personage te winkelen. Huizen en bedrijven leveren geld op terwijl je speelt.
+- **Winkel (experimenteel).** Koop huizen, bedrijven en voertuigen met geld uit het spel. Zet **Meer aanbod in de telefoonapp** aan om ook via **Vice City Real Estate** op de telefoon van je personage te winkelen. Huizen en bedrijven leveren geld op terwijl je speelt. **Erheen gaan** brengt je naar elk huis of bedrijf, ook voordat je het koopt.
 
 - **Lichaamsvorm.** Zet op het tabblad Attributen **Lichaamsvorm wijzigen (experimenteel)** aan en verschuif de regelaars voor **vet** en **spieren** om Lucia of Jason dikker, dunner of gespierder te maken, elk apart. Het is meteen te zien en er komt niets in je save: uitgeschakeld komt het eigen lichaam terug. Overgenomen uit Kerosene, dat voortbouwt op de Modmee Character Editor en het onderzoek van KLVS en Z-ROX.
 
@@ -143,6 +143,7 @@ De programma's komen in `build\bin\Release`. GitHub Actions bouwt ook bij elke p
 
 - **[oakboat/gta6master](https://github.com/oakboat/gta6master)** van oakboat en bijdragers is de oorspronkelijke trainer. Bijna alles hier komt uit dat project. Geef het een ster en steun het.
 - **[Dear ImGui](https://github.com/ocornut/imgui)**, **[MinHook](https://github.com/TsudaKageyu/minhook)** en **[Lua](https://www.lua.org/)** worden gebruikt onder hun eigen licenties, die in de release-ZIP zitten.
+- De adressen van sommige huizen en bedrijven in de winkel zijn gebaseerd op plaatsgegevens van **[gtadb.org](https://map.gtadb.org)** en bijdragers ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), verplaatst naar de straat ervoor) en op **[GTAVIMap](https://jeanropke.github.io/GTAVIMap/)** van jeanropke.
 
 ## Tip: het happy end
 

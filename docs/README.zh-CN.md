@@ -59,7 +59,7 @@ Remove-MpPreference -ExclusionPath 'C:\Games\gta6trainer'
 
 ## 本 fork 的新功能
 
-- **商店（实验性）。** 用游戏里的钱购买住宅、商铺和载具。开启**在手机应用中提供更多商品**，还可以通过游戏内手机上的 **Vice City Real Estate** 购物。游玩期间，住宅和商铺会持续带来收入。
+- **商店（实验性）。** 用游戏里的钱购买住宅、商铺和载具。开启**在手机应用中提供更多商品**，还可以通过游戏内手机上的 **Vice City Real Estate** 购物。游玩期间，住宅和商铺会持续带来收入。点击**前往**可直接到达任意住宅或商铺，购买前也可以。
 
 - **体型。** 在属性页开启 **更改体型（实验性）**，拖动**脂肪**和**肌肉**滑块，即可分别让露西亚或杰森变胖、变瘦或更健壮。更改立即显示，且不会写入存档：关闭后恢复原本的体型。移植自 Kerosene，其方法源自 Modmee Character Editor 以及 KLVS 和 Z-ROX 的研究。
 
@@ -145,6 +145,7 @@ ctest --test-dir build -C Release --output-on-failure
 
 - **[oakboat/gta6master](https://github.com/oakboat/gta6master)**（oakboat 及贡献者）是原版修改器，这里几乎所有内容都来自该项目。请为原项目点星支持。
 - **[Dear ImGui](https://github.com/ocornut/imgui)**、**[MinHook](https://github.com/TsudaKageyu/minhook)** 和 **[Lua](https://www.lua.org/)** 按各自许可证使用，许可证随发行 ZIP 一同提供。
+- 商店中部分住宅和商铺的地址基于 **[gtadb.org](https://map.gtadb.org)** 及贡献者的地点数据（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，已移至门前街道）以及 jeanropke 的 **[GTAVIMap](https://jeanropke.github.io/GTAVIMap/)**。
 
 ## 提示：圆满结局
 

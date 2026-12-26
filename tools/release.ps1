@@ -1,9 +1,13 @@
 # Builds and publishes a gta6trainer release (see CLAUDE.md -> Release workflow).
 #
-#   .\tools\release.ps1 -Prepare                   # set updater::current_version to the next free date tag
+#   .\tools\release.ps1 -Prepare                   # set the next free date tag and the next version name
 #   .\tools\release.ps1 -NotesFile whats-new.md    # build, test, package and publish that tag
 #   .\tools\release.ps1 -DryRun                    # build, test and package only (no GitHub release)
 #   .\tools\release.ps1 -InstallLocal              # build build\ci and install it into build\install
+#
+# A release has a tag and a name in src\updater.hpp. The tag (updater::current_version) is a date,
+# because older loaders only understand dates; players see the name (updater::version_name: v0.3,
+# v0.4, ...), which is also the release's title. For another step (v1.0), edit it after -Prepare.
 #
 # Typical flow: -Prepare, commit the change together with the version bump, push to main, then run
 # it with -NotesFile. Publishing refuses to run unless the tree is clean, on main, and HEAD is
@@ -47,6 +51,7 @@ $SignScript  = Join-Path $PSScriptRoot 'sign-package.ps1'
 . (Join-Path $PSScriptRoot 'release-checksum.ps1')
 $Generator   = 'Visual Studio 18 2026'
 $VersionRx   = 'current_version\[\] = L"([^"]*)"'
+$NameRx      = 'version_name\[\] = L"v(\d+)\.(\d+)"'
 
 # Same list as $packageFiles in .github/workflows/build.yml. The Chinese readme name is built
 # from code points so this file stays ASCII (Windows PowerShell reads BOM-less files as ANSI).
@@ -115,6 +120,12 @@ function Get-CurrentVersion {
     $m.Groups[1].Value
 }
 
+function Get-VersionName {
+    $m = [regex]::Match([IO.File]::ReadAllText($UpdaterHpp), $NameRx)
+    if (-not $m.Success) { throw "updater::version_name (like v0.3) was not found in $UpdaterHpp" }
+    "v$($m.Groups[1].Value).$($m.Groups[2].Value)"
+}
+
 function Get-ReleasedTags {
     $json = Invoke-Tool gh @('release', 'list', '--repo', $Repo, '--limit', '200', '--json', 'tagName')
     $tags = @{}
@@ -141,11 +152,19 @@ if ($Prepare) {
     if ($tag -ne $current) {
         $text = [IO.File]::ReadAllText($UpdaterHpp)
         $text = [regex]::Replace($text, $VersionRx, "current_version[] = L`"$tag`"")
+        # A name that was prepared but never published is still free.
+        $name = Get-VersionName
+        if ($released.ContainsKey($current)) {
+            $major, $minor = $name.Substring(1) -split '\.'
+            $name = "v$major.$([int]$minor + 1)"
+            $text = [regex]::Replace($text, $NameRx, "version_name[] = L`"$name`"")
+        }
         [IO.File]::WriteAllText($UpdaterHpp, $text, $Utf8)
         Write-Host "updater::current_version: $current -> $tag" -ForegroundColor Green
     } else {
         Write-Host "updater::current_version is already $tag" -ForegroundColor Green
     }
+    Write-Host "Players see it as $(Get-VersionName)." -ForegroundColor Green
     Write-Output $tag
     return
 }
@@ -184,7 +203,7 @@ if ($InstallLocal) {
     Write-Step 'Installing into build\install'
     Invoke-VsCommand "cmake --install build/ci --config Release --prefix `"$installDir`""
     $version = Get-CurrentVersion
-    Write-Host "Installed $version into $installDir" -ForegroundColor Green
+    Write-Host "Installed $(Get-VersionName) ($version) into $installDir" -ForegroundColor Green
     if ($loaders.Count -gt 0) {
         Start-Process -FilePath $loaderPath -WorkingDirectory $installDir
         Write-Host 'Started the loader again.' -ForegroundColor Green
@@ -195,6 +214,8 @@ if ($InstallLocal) {
 # --- Publish / dry run ---------------------------------------------------------------------
 $tag = Get-CurrentVersion
 if ($tag -notmatch '^\d{4}-\d{2}-\d{2}(\.\d+)?$') { throw "updater::current_version '$tag' is not a date tag." }
+$name = Get-VersionName
+$title = "GTA VI Trainer $name"
 
 $notes = $null
 if (-not $DryRun) {
@@ -219,6 +240,10 @@ if (-not $DryRun) {
     if ((Get-ReleasedTags).ContainsKey($tag)) {
         throw "Tag $tag is already released. Run with -Prepare to pick the next tag, then commit and push."
     }
+    $titles = Invoke-Tool gh @('release', 'list', '--repo', $Repo, '--limit', '200', '--json', 'name') | ConvertFrom-Json
+    if (@($titles | ForEach-Object { $_.name }) -contains $title) {
+        throw "'$title' is already released. Raise updater::version_name, then commit and push."
+    }
     & $SignScript -Check
 
     # Keep the intro, Install and Changes from upstream of the latest release; replace What's new.
@@ -236,7 +261,7 @@ if (-not $DryRun) {
 
 $script:VcVars = Get-VcVars
 
-Write-Step "Building Release ($tag) in build\ci"
+Write-Step "Building Release $name ($tag) in build\ci"
 if (-not (Test-Path (Join-Path $CiDir 'CMakeCache.txt'))) {
     Invoke-VsCommand "cmake -S . -B build/ci -G `"$Generator`" -A x64 -DBUILD_TESTING=OFF"
 }
@@ -269,9 +294,11 @@ foreach ($file in $PackageFiles) {
 # the update forever. The literal is stored as UTF-16 in the exe.
 $latin1   = [Text.Encoding]::GetEncoding(28591)
 $exeText  = $latin1.GetString([IO.File]::ReadAllBytes((Join-Path $prefix 'gta6trainer.exe')))
-$needle   = $latin1.GetString([Text.Encoding]::Unicode.GetBytes($tag))
-if ($exeText.IndexOf($needle, [StringComparison]::Ordinal) -lt 0) {
-    throw "The packaged gta6trainer.exe does not contain the version $tag. Rebuild build\ci."
+foreach ($version in $tag, $name) {
+    $needle = $latin1.GetString([Text.Encoding]::Unicode.GetBytes($version))
+    if ($exeText.IndexOf($needle, [StringComparison]::Ordinal) -lt 0) {
+        throw "The packaged gta6trainer.exe does not contain the version $version. Rebuild build\ci."
+    }
 }
 
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
@@ -301,14 +328,14 @@ if ($DryRun) {
     return
 }
 
-Write-Step "Signing and publishing $tag"
+Write-Step "Signing and publishing $name ($tag)"
 & $SignScript -Tag $tag -Package $ZipPath
 $notes = Set-ReleaseChecksum -Notes $notes -Sha256 (Get-FileHash $ZipPath -Algorithm SHA256).Hash
 $notesPath = Join-Path $env:TEMP ("gta6master-release-notes-{0}.md" -f [guid]::NewGuid().ToString('N'))
 [IO.File]::WriteAllText($notesPath, $notes, $Utf8)
 try {
     Invoke-Tool gh @('release', 'create', $tag, $ZipPath, "$ZipPath.sig", '--repo', $Repo, '--target', $head,
-                     '--title', "GTA VI Trainer $tag", '--notes-file', $notesPath) | Out-Host
+                     '--title', $title, '--notes-file', $notesPath) | Out-Host
 } finally {
     Remove-Item $notesPath -Force -ErrorAction SilentlyContinue
 }
@@ -318,4 +345,4 @@ $asset = @($view.assets | Where-Object { @('gta6trainer-x64.zip', 'gta6trainer-x
 if ($view.isDraft -or $asset.Count -ne 2) { throw "Release $tag was created but looks wrong (draft or missing asset): $($view.url)" }
 $latest = (Invoke-Tool gh @('release', 'view', '--repo', $Repo, '--json', 'tagName', '-q', '.tagName')).Trim()
 if ($latest -ne $tag) { throw "Release $tag was published, but GitHub's latest release is $latest." }
-Write-Host "`nPublished $tag`: $($view.url)" -ForegroundColor Green
+Write-Host "`nPublished $name ($tag): $($view.url)" -ForegroundColor Green

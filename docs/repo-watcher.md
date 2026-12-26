@@ -26,14 +26,15 @@ lock and install folder), so both can be installed on one PC.
 The agent's equivalent of a publish script, also usable by hand:
 
 ```powershell
-.\tools\release.ps1 -Prepare                  # set updater::current_version to the next free date tag
+.\tools\release.ps1 -Prepare                  # set the next free date tag and version name
 .\tools\release.ps1 -DryRun                   # build build\ci, build + run every test in build\test, package the ZIP
 .\tools\release.ps1 -NotesFile whats-new.md   # the same, then create the GitHub release
 .\tools\release.ps1 -InstallLocal               # build build\ci and install it into build\install
 ```
 
 - `-Prepare` picks today's date tag, or `.2`, `.3`... when that tag is taken (it checks GitHub
-  releases and remote tags), and keeps a tag it already picked that isn't released yet.
+  releases and remote tags), and keeps a tag it already picked that isn't released yet. With a new
+  tag it also raises the version players see (`v0.3`, `v0.4`, ...), which is the release's title.
 - Publishing refuses to run unless the tree is clean, on `main`, and `HEAD` is `origin/main`, and
   the tag is new. It installs into a fresh `build\release` (the loader running from
   `build\install` locks its exe), checks the ZIP against the CI package list and that

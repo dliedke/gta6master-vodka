@@ -2952,6 +2952,15 @@ private:
             game_features::queue_busy() || (cash >= 0 && cash < entry.price));
         const bool buy = ImGui::Button(text(Text::ShopBuy));
         ImGui::EndDisabled();
+        // A place can be looked at before it is bought. The owned part has the same button, hence the scope.
+        if (!goods[good].model || search_indexing_) {
+            ImGui::SameLine();
+            ImGui::PushID("sale");
+            ImGui::BeginDisabled(!chosen || !property_shop::can_visit(good));
+            if (ImGui::Button(text(Text::ShopVisit))) property_shop::visit(good);
+            ImGui::EndDisabled();
+            ImGui::PopID();
+        }
         if (chosen && cash >= 0 && cash < entry.price) {
             ImGui::SameLine();
             ImGui::TextDisabled("%s", text(Text::NotEnoughCash));

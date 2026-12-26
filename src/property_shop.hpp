@@ -26,7 +26,7 @@ void set_auto_collect(bool enabled) noexcept;
 bool set_address_here(std::size_t good);
 std::optional<property_book::Address> saved_address(std::size_t good);
 bool has_address(std::size_t good);  // the catalog's or the player's
-bool can_visit(std::size_t good);
+bool can_visit(std::size_t good);     // owned or not
 bool visit(std::size_t good);
 [[nodiscard]] std::int64_t sale_value(std::size_t good);
 struct Income { double safe{}, hourly{}; };

@@ -1,5 +1,5 @@
 // Version details of the three binaries, shown in Explorer's Properties. CMake fills this in from
-// updater::current_version (src/updater.hpp).
+// updater::version_name (src/updater.hpp).
 #include <winver.h>
 
 1 VERSIONINFO
@@ -16,12 +16,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "gta6trainer (open source)"
             VALUE "FileDescription", "@VERSION_DESCRIPTION@"
-            VALUE "FileVersion", "@VERSION_TAG@"
+            VALUE "FileVersion", "@VERSION_NAME@"
             VALUE "InternalName", "@VERSION_FILE@"
             VALUE "LegalCopyright", "MIT License. https://github.com/dliedke/gta6trainer"
             VALUE "OriginalFilename", "@VERSION_FILE@"
             VALUE "ProductName", "GTA VI Trainer"
-            VALUE "ProductVersion", "@VERSION_TAG@"
+            VALUE "ProductVersion", "@VERSION_NAME@"
         END
     END
     BLOCK "VarFileInfo"

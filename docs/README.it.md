@@ -57,7 +57,7 @@ Se compili il trainer da te, escludi la cartella `build` allo stesso modo.
 
 ## Novità di questo fork
 
-- **Negozio (sperimentale).** Compra case, attività e veicoli con i soldi del gioco. Attiva **Più offerte nell'app del telefono** per fare acquisti anche su **Vice City Real Estate** dal telefono del personaggio. Le case e le attività generano entrate mentre giochi.
+- **Negozio (sperimentale).** Compra case, attività e veicoli con i soldi del gioco. Attiva **Più offerte nell'app del telefono** per fare acquisti anche su **Vice City Real Estate** dal telefono del personaggio. Le case e le attività generano entrate mentre giochi. **Vai lì** ti porta a qualsiasi casa o attività, anche prima di comprarla.
 
 - **Forma del corpo.** Nella scheda Attributi, attiva **Cambia la forma del corpo (sperimentale)** e sposta i cursori di **grasso** e **muscoli** per rendere Lucia o Jason più grassi, più magri o più muscolosi, ognuno per conto suo. Si vede subito e nulla finisce nel salvataggio: disattivandolo torna il corpo originale. Portato da Kerosene, che si basa sul Modmee Character Editor e sulle ricerche di KLVS e Z-ROX.
 
@@ -143,6 +143,7 @@ I programmi vengono creati in `build\bin\Release`. GitHub Actions crea anche uno
 
 - **[oakboat/gta6master](https://github.com/oakboat/gta6master)** di oakboat e collaboratori è il trainer originale. Quasi tutto qui viene da quel progetto. Lasciagli una stella e sostienilo.
 - **[Dear ImGui](https://github.com/ocornut/imgui)**, **[MinHook](https://github.com/TsudaKageyu/minhook)** e **[Lua](https://www.lua.org/)** sono usati secondo le rispettive licenze, incluse nello ZIP della release.
+- Gli indirizzi di alcune case e attività del negozio si basano sui dati dei luoghi di **[gtadb.org](https://map.gtadb.org)** e collaboratori ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), spostati sulla strada davanti) e su **[GTAVIMap](https://jeanropke.github.io/GTAVIMap/)** di jeanropke.
 
 ## Suggerimento: il finale felice
 

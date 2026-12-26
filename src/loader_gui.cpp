@@ -603,7 +603,7 @@ void start_update_download() {
     update_package.reset();
     update_error.clear();
     update_selection();
-    SetWindowTextW(status_text, tag_message(Text::UpdateDownloading, update_release->tag).c_str());
+    SetWindowTextW(status_text, tag_message(Text::UpdateDownloading, update_release->name).c_str());
     update_thread = std::thread([release = *update_release] {
         std::wstring error;
         update_package = updater::download(release, error);
@@ -623,13 +623,13 @@ void finish_update_check() {
         return;
     }
     const std::wstring tag = update_release->tag;
-    const std::wstring installed = updater::current_version;
-    if (!updater::is_newer(tag, installed)) {
+    const std::wstring installed = updater::version_name;
+    if (!updater::is_newer(tag, updater::current_version)) {
         if (manual) message_box(tag_message(Text::UpToDate, installed), MB_OK | MB_ICONINFORMATION);
         return;
     }
     if (!manual && load_string(skipped_update_value) == tag) return;
-    auto prompt = std::vformat(text(Text::UpdateAvailable), std::make_wformat_args(tag, installed)) + L"\n\n";
+    auto prompt = std::vformat(text(Text::UpdateAvailable), std::make_wformat_args(update_release->name, installed)) + L"\n\n";
     // The release notes are in English; their "What's new" bullets are shown as they are.
     if (!update_release->highlights.empty()) {
         prompt += text(Text::UpdateWhatsNew);
@@ -657,7 +657,7 @@ void finish_update_download() {
     }
     update_stage = UpdateStage::Installing;
     const std::wstring tag = update_release->tag;
-    SetWindowTextW(status_text, tag_message(Text::UpdateInstalling, tag).c_str());
+    SetWindowTextW(status_text, tag_message(Text::UpdateInstalling, update_release->name).c_str());
     UpdateWindow(main_window);
     hide_injected_hint();
     hint_pending = false;
@@ -689,7 +689,7 @@ void finish_update_download() {
         CloseHandle(process.hThread);
         CloseHandle(process.hProcess);
     } else {
-        message_box(tag_message(Text::UpdateRestartFailed, tag), MB_OK | MB_ICONINFORMATION);
+        message_box(tag_message(Text::UpdateRestartFailed, update_release->name), MB_OK | MB_ICONINFORMATION);
     }
     PostMessageW(main_window, WM_CLOSE, 0, 0);
 }
@@ -1021,7 +1021,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         if (menu_bar) DestroyMenu(menu_bar);
         return 1;
     }
-    const std::wstring title = std::wstring(text(Text::AppTitle)) + L" " + updater::current_version;
+    const std::wstring title = std::wstring(text(Text::AppTitle)) + L" " + updater::version_name;
     main_window = CreateWindowExW(0, window_class.lpszClassName,
         title.c_str(), WS_OVERLAPPEDWINDOW,
         CW_USEDEFAULT, CW_USEDEFAULT, 820, 580, nullptr, menu_bar, instance, nullptr);
@@ -1042,7 +1042,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         // This build reports an older version than the tag it was installed as (a release built
         // without bumping updater::current_version): do not offer that tag again.
         if (updater::is_newer(updated_to, updater::current_version)) save_string(skipped_update_value, updated_to);
-        SetWindowTextW(log_text, tag_message(Text::UpdateInstalled, updated_to).c_str());
+        SetWindowTextW(log_text, tag_message(Text::UpdateInstalled,
+            updated_to == updater::current_version ? updater::version_name : updated_to).c_str());
     }
     // Backups of the replaced files; the old loader may still be exiting, so retry for a while.
     std::thread([install_dir] {

@@ -14,13 +14,18 @@ namespace updater {
 // The release tag this build ships as. Set it to the new tag before building a release (see
 // CLAUDE.md). A build that installs a newer tag but still reports an older version here would
 // offer the same update again, so the loader skips that tag after such an update.
-inline constexpr wchar_t current_version[] = L"2026-12-25.5";
+inline constexpr wchar_t current_version[] = L"2026-12-26";
+// What players see instead of the tag: the window title, the update prompt, the file details and
+// the release's title, which must end with it. tools/release.ps1 -Prepare raises it together with
+// the tag. The tag stays a date, because loaders up to 2026-12-25.5 ignore any other tag.
+inline constexpr wchar_t version_name[] = L"v0.3";
 inline constexpr char package_name[] = "gta6trainer-x64.zip";
 
 enum class Source { GitHub, Mirror };
 
 struct Release {
     std::wstring tag;
+    std::wstring name; // For the player: the "v0.3" at the end of the release's title, or else the tag.
     std::wstring download_url;
     std::string sha256; // Lowercase hex from the asset's "digest"; empty when there is none (the mirror has none).
     std::uint64_t size{};
@@ -29,8 +34,9 @@ struct Release {
     std::vector<std::wstring> highlights;
 };
 
-// Tags are dates with an optional same-day counter: 2026-12-09, 2026-12-09.2. Tags that do not
-// parse are never newer.
+// Tags are dates with an optional same-day counter: 2026-12-09, 2026-12-09.2. A tag like v0.3 is
+// understood too and newer than every date, so that the tags can change once players have this
+// loader. Tags that do not parse are never newer.
 [[nodiscard]] bool is_newer(std::wstring_view candidate, std::wstring_view installed) noexcept;
 // Reads the "latest release" JSON of GitHub or of the mirror (Forgejo writes the same fields).
 // Empty when the tag or the package asset is missing, or when the asset is not hosted under this
