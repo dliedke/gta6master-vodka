@@ -58,7 +58,7 @@ Most options and actions apply on the game script thread, so `set` and `run` onl
 
 | Section | Options |
 | --- | --- |
-| Player | `invincibility`, `infinite_stamina`, `keep_vitals`, `disable_special_ability`, `one_shot_kill`, `teleport_gun`, `explosive_ammo`, `super_jump`, `super_jump_explosive_landing`, `noclip`, `body_shape`, `auto_walk`, `drunk_effect`, `first_person`, `fast_run`, `no_gravity`, `entity_no_gravity`, `no_ragdoll`, `invisible`, `infinite_breath`, `auto_heal`, `no_damage`, `freeze_position`, `no_collision`, `only_player_damage`, `infinite_focus` |
+| Player | `invincibility`, `infinite_stamina`, `keep_vitals`, `disable_special_ability`, `one_shot_kill`, `teleport_gun`, `explosive_ammo`, `super_jump`, `super_jump_explosive_landing`, `noclip`, `body_shape`, `no_money_limit`, `auto_walk`, `drunk_effect`, `first_person`, `fast_run`, `no_gravity`, `entity_no_gravity`, `no_ragdoll`, `invisible`, `infinite_breath`, `auto_heal`, `no_damage`, `freeze_position`, `no_collision`, `only_player_damage`, `infinite_focus` |
 | Wanted level | `never_wanted`, `disable_wanted`, `everyone_ignore`, `police_ignore` |
 | Teleport | `auto_waypoint` |
 | Vehicle | `auto_repair`, `vehicle_invincible`, `vehicle_invisible`, `bulletproof_tyres`, `nitro`, `infinite_fuel`, `auto_upright`, `vehicle_no_gravity` |

@@ -1063,6 +1063,8 @@ constexpr TrainerOption kTrainerOptions[]{
         super_jump::set_explosive_landing},
     {"body_shape", body_shape::available, body_shape::enabled, body_shape::set_enabled},
     {"phone_shop", phone_shop::available, phone_shop::enabled, phone_shop::set_enabled},
+    {"no_money_limit", player_progress::no_money_limit_available, player_progress::no_money_limit_enabled,
+        player_progress::set_no_money_limit},
     {"auto_walk", game_features::auto_walk_available, game_features::auto_walk_enabled,
         game_features::set_auto_walk_enabled},
     {"drunk_effect", game_features::drunk_effect_available, game_features::drunk_effect_enabled,
@@ -1569,8 +1571,9 @@ constexpr TrainerAction kTrainerActions[]{
         const int level = a.integer("level", 0, 5); return !a.failed() && GF::set_wanted_level(level); }},
     {"set_max_wanted_level", "level 0-6", GF::wanted_level_available, [](ActionArgs& a) {
         const int level = a.integer("level", 0, 6); return !a.failed() && GF::set_max_wanted_level(level); }},
-    {"add_cash", "amount 1-10000000", [] { return PP::cash_transactions_available() && !PP::cash_busy(); },
-        [](ActionArgs& a) { const auto amount = a.number("amount", 1, 10000000);
+    {"add_cash", "amount 1-10000000, or 1-999999999 while no_money_limit is on",
+        [] { return PP::cash_transactions_available() && !PP::cash_busy(); },
+        [](ActionArgs& a) { const auto amount = a.number("amount", 1, static_cast<double>(PP::cash_limit()));
             return !a.failed() && PP::add_cash(static_cast<std::int64_t>(amount)); }},
     {"add_bank", "amount 1-999999999", [] { return PP::bank_available() && !PP::cash_busy(); },
         [](ActionArgs& a) { const auto amount = a.number("amount", 1, 999999999);

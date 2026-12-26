@@ -1,5 +1,6 @@
 // Tequila's native build of the game: it is told apart by its size, the script update is found behind
 // Tequila's hook and both hooks run, and the pad objects are read and neutralised without GameInput.
+#include "foreign_hook.hpp"
 #include "game_image.hpp"
 #include "logger.hpp"
 #include "native_invoker.hpp"
@@ -13,6 +14,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <cwchar>
 #include <iterator>
 #include <string_view>
 #include <vector>
@@ -122,6 +124,17 @@ int check_hook_chain() {
     std::array<std::uint8_t, 0x50> before{};
     std::memcpy(before.data(), code, before.size());
     CHECK(FlushInstructionCache(GetCurrentProcess(), code, 0x1000));
+
+    // Whose jump it is: this program's, not another mod's, and code without a jump is nobody's.
+    wchar_t path[1024]{};
+    CHECK(GetModuleFileNameW(nullptr, path, static_cast<DWORD>(std::size(path))));
+    const wchar_t* const own_name = std::wcsrchr(path, L'\\') + 1;
+    CHECK(foreign_hook::leads_to(code, own_name));
+    CHECK(!foreign_hook::leads_to(code, L"ViceHook.dll"));
+    CHECK(!foreign_hook::leads_to(code + 0x20, own_name));
+    static constexpr std::uint8_t no_jump[16]{0x90, 0x90, 0x90, 0x90};
+    CHECK(!foreign_hook::leads_to(no_jump, own_name));
+    CHECK(!foreign_hook::leads_to(nullptr, own_name));
 
     const auto function = reinterpret_cast<Add>(code);
     CHECK(function(1) == 2 && g_runner_calls == 1);

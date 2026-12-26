@@ -59,6 +59,8 @@ Se você mesmo compila o trainer, exclua a pasta `build` do mesmo jeito.
 
 - **Loja (experimental).** Compre casas, empresas e veículos com o dinheiro do jogo. Ative **Mais ofertas no app do celular** para comprar também pelo **Vice City Real Estate** no celular do personagem. Casas e empresas geram renda enquanto você joga. **Ir até lá** leva você a qualquer casa ou empresa, mesmo antes de comprar.
 
+- **Sem limite de dinheiro.** O jogo só deixa você carregar US$ 20.000, e o BuckMe só guarda mais conforme a história avança. Ligue **Sem limite de dinheiro (bolso e BuckMe)** na aba Jogador, e cada um aceita até US$ 999.999.999. **Para manter o dinheiro depois de carregar o save, coloque esta opção nos favoritos (☆)**, marque **Ativar automaticamente as opções favoritas ao iniciar o trainer** na aba Favoritos e abra o trainer antes de carregar o save. Carregar um save com a opção desligada corta o dinheiro para os limites do jogo.
+
 - **Forma do corpo.** Na aba Atributos, ligue **Mudar a forma do corpo (experimental)** e mova os controles de **gordura** e **músculos** para deixar a Lucia ou o Jason mais gordos, mais magros ou mais musculosos, cada um separadamente. Aparece na hora e nada vai para o seu save: ao desligar, o corpo original volta. Portado do Kerosene, que se baseia no Modmee Character Editor e na pesquisa de KLVS e Z-ROX.
 
 - **Noclip.** Ligue **Noclip** na aba Jogador, ou dê um atalho a ele, para voar através de tudo, a pé ou em um veículo. WASD move na direção da câmera, Espaço / Ctrl sobem e descem, Shift acelera, Alt desacelera. Controle: analógico esquerdo, RT / LT sobem e descem, A acelera. Os controles aparecem na parte de baixo da tela enquanto você voa. Logo abaixo ficam **Velocidade do noclip** e **Transparência do noclip**. Ao desligar, você cai de onde estiver, e nada machuca você até pousar. Portado do [Kerosene](https://github.com/ACDevkit/Kerosene).
@@ -98,7 +100,7 @@ Se você mesmo compila o trainer, exclua a pasta `build` do mesmo jeito.
 | Aba | Destaques |
 | --- | --- |
 | Loja | Experimental. Compre imóveis e veículos aqui ou pelo app opcional do celular. Recolha os rendimentos manualmente ou a cada 5 minutos de jogo. As compras valem para todos os seus saves. |
-| Jogador | Modo deus, vida e colete, fôlego infinito, nível de procurado e nunca procurado, corrida rápida, invisibilidade, sem ragdoll, morte com um tiro, arma de teleporte, super pulo, noclip, depósitos no banco BuckMe |
+| Jogador | Modo deus, vida e colete, fôlego infinito, nível de procurado e nunca procurado, corrida rápida, invisibilidade, sem ragdoll, morte com um tiro, arma de teleporte, super pulo, noclip, depósitos no banco BuckMe, sem limite para o bolso e o BuckMe |
 | Atributos | Níveis do personagem, forma do corpo (gordura e músculos), perfil criminal e pontuação, relacionamento (ambos podem ser travados) e dinheiro |
 | Veículo | Gerar entre 329 modelos por categoria, com favoritos e recentes, pintura (cor primária e secundária), reparo, reparo e limpeza automáticos, boost, nitro, pneus à prova de balas, combustível infinito, portas, luzes, velocímetro na tela |
 | Armas | Pegar e equipar armas, coleções de armas, recarga de munição, munição infinita e munição explosiva |

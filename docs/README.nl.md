@@ -59,6 +59,8 @@ Bouw je de trainer zelf, sluit dan de map `build` op dezelfde manier uit.
 
 - **Winkel (experimenteel).** Koop huizen, bedrijven en voertuigen met geld uit het spel. Zet **Meer aanbod in de telefoonapp** aan om ook via **Vice City Real Estate** op de telefoon van je personage te winkelen. Huizen en bedrijven leveren geld op terwijl je speelt. **Erheen gaan** brengt je naar elk huis of bedrijf, ook voordat je het koopt.
 
+- **Geen geldlimiet.** In de game kun je maar $ 20.000 bij je hebben, en BuckMe kan pas meer bevatten naarmate het verhaal vordert. Zet **Geen geldlimiet (contant en BuckMe)** aan op het tabblad Speler, en elk kan tot $ 999.999.999 bevatten. **Wil je het geld houden na het laden van een save, voeg deze optie dan toe aan je favorieten (☆)**, vink **Favoriete opties automatisch inschakelen bij het starten van de trainer** aan op het tabblad Favorieten en open de trainer voordat je de save laadt. Laad je een save terwijl de optie uit staat, dan verlaagt de game je geld tot zijn eigen limieten.
+
 - **Lichaamsvorm.** Zet op het tabblad Attributen **Lichaamsvorm wijzigen (experimenteel)** aan en verschuif de regelaars voor **vet** en **spieren** om Lucia of Jason dikker, dunner of gespierder te maken, elk apart. Het is meteen te zien en er komt niets in je save: uitgeschakeld komt het eigen lichaam terug. Overgenomen uit Kerosene, dat voortbouwt op de Modmee Character Editor en het onderzoek van KLVS en Z-ROX.
 
 - **Noclip.** Zet **Noclip** aan op het tabblad Speler, of geef het een sneltoets, om door alles heen te vliegen, te voet of in een voertuig. WASD beweegt in de kijkrichting van de camera, Spatie / Ctrl omhoog en omlaag, Shift snel, Alt langzaam. Controller: linkerstick, RT / LT omhoog en omlaag, A snel. Tijdens het vliegen staat de besturing onder in beeld. Direct eronder staan **Noclip-snelheid** en **Noclip-transparantie**. Als je het uitzet, val je vanaf waar je bent, en tot je landt doet niets je pijn. Overgenomen uit [Kerosene](https://github.com/ACDevkit/Kerosene).
@@ -98,7 +100,7 @@ Bouw je de trainer zelf, sluit dan de map `build` op dezelfde manier uit.
 | Tabblad | Hoogtepunten |
 | --- | --- |
 | Winkel | Experimenteel. Koop vastgoed en voertuigen hier of via de optionele telefoonapp. Haal inkomsten handmatig of elke 5 minuten speeltijd op. Aankopen gelden voor al je opgeslagen spellen. |
-| Speler | Godmodus, gezondheid en pantser, onbeperkt uithoudingsvermogen, wanted-niveau en nooit gezocht, snel rennen, onzichtbaarheid, geen ragdoll, in één schot dood, teleportgeweer, supersprong, noclip, BuckMe-bankstortingen |
+| Speler | Godmodus, gezondheid en pantser, onbeperkt uithoudingsvermogen, wanted-niveau en nooit gezocht, snel rennen, onzichtbaarheid, geen ragdoll, in één schot dood, teleportgeweer, supersprong, noclip, BuckMe-bankstortingen, geen limiet voor contant geld en BuckMe |
 | Attributen | Rangen van het personage, lichaamsvorm (vet en spieren), crimineel profiel en score, relatie (beide te vergrendelen) en geld |
 | Voertuig | Spawnen uit 329 modellen per categorie, met favorieten en recent, lak (primaire en secundaire kleur), reparatie, automatisch repareren en schoonmaken, boost, nitro, kogelvrije banden, oneindige brandstof, deuren, lichten, snelheidsmeter-overlay |
 | Wapens | Wapens krijgen en uitrusten, wapencollecties, munitie bijvullen, oneindige munitie en explosieve munitie |

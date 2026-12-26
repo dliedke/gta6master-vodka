@@ -29,6 +29,14 @@ bool set_criminal_score(int character, int score);
 bool criminal_lock_enabled(int character) noexcept;
 bool set_criminal_lock(int character, bool enabled);
 bool cash_transactions_available() noexcept;
+// No money limit: raises what the pocket ($20,000) and BuckMe (grows with the story) can hold to $999,999,999. Off and
+// unloading put the game's limits back; money above them stays where it is until the save is loaded again.
+bool no_money_limit_available() noexcept;
+bool no_money_limit_enabled() noexcept;
+bool set_no_money_limit(bool enabled);
+void sync_money_limit();    // Menu thread, every pass: has to raise them while the game loads a save.
+void release_money_limit(); // The same thread, before the trainer leaves.
+std::int64_t cash_limit() noexcept; // The most add_cash takes: more while there is no money limit.
 // `done` runs on the script thread with what the balance confirmed: all of it, less, or 0. Not called when this
 // returns false.
 bool add_cash(std::int64_t amount, std::function<void(std::int64_t arrived)> done = {});

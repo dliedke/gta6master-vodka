@@ -339,7 +339,7 @@ enum class Option {
     InfiniteAmmoClip, InfiniteAmmo, AutoWaypoint, FollowSystemClock, ClockPause, RandomPedsFlee,
     NoRandomPolice, NoRandomTrains, NoRandomBoats, PauseGame, Blackout, GameSpeed, LockLuciaProfile,
     LockJasonProfile, LockRelationship, ExplosiveAmmo, SuperJump, SuperJumpExplosiveLanding, Snow,
-    Noclip, BodyShape, PhoneShop, Count
+    Noclip, BodyShape, PhoneShop, NoMoneyLimit, Count
 };
 
 struct OptionSpec {
@@ -505,6 +505,10 @@ constexpr OptionSpec option_specs[]{
     {Option::PhoneShop, "phone_shop", Text::PhoneShop,
         [] { return phone_shop::available() || phone_shop::enabled(); },
         [] { return phone_shop::enabled(); }, [](bool value) { return phone_shop::set_enabled(value); }},
+    {Option::NoMoneyLimit, "no_money_limit", Text::NoMoneyLimit,
+        [] { return player_progress::no_money_limit_available() || player_progress::no_money_limit_enabled(); },
+        [] { return player_progress::no_money_limit_enabled(); },
+        [](bool value) { return player_progress::set_no_money_limit(value); }},
 };
 
 #undef TRAINER_TOGGLE
@@ -980,6 +984,7 @@ public:
             if (!world_features::sync_time_scale_hook()) game_features::report_status(Text::GameSpeedFastFailed);
             if (!snow::sync()) game_features::report_status(Text::SnowFailed);
             property_shop::sync();
+            player_progress::sync_money_limit();
             if (!phone_shop::sync()) game_features::report_status(Text::PhoneShopFailed);
             apply_autostart();
             // Probes every 2 s until the game has a gamepad reading to hook.
@@ -1839,6 +1844,14 @@ private:
             return;
         }
         if (!autostart_ready_since_) autostart_ready_since_ = now;
+        // Loading a save cuts its money to the game's limits, so this one can't wait: the player may still be in the main
+        // menu now. It only sets a flag and needs no action queue.
+        if (const auto limit = std::find_if(autostart_pending_.begin(), autostart_pending_.end(),
+                [](const AutostartEntry& entry) { return entry.option == Option::NoMoneyLimit; });
+            limit != autostart_pending_.end() && option_spec(Option::NoMoneyLimit).set(true)) {
+            gta6master_log::write("Favorites auto-start turned on no_money_limit.");
+            autostart_pending_.erase(limit);
+        }
         // Give the runtime a moment to settle after it reports ready.
         if (now - autostart_ready_since_ < 3000 || now < next_autostart_) return;
         next_autostart_ = now + 250;
@@ -2750,10 +2763,13 @@ private:
         }
         ImGui::EndDisabled();
         section(text(Text::PlayerEconomySection));
+        option_checkbox(Option::NoMoneyLimit);
+        ImGui::TextWrapped("%s", text(Text::NoMoneyLimitHelp));
         ImGui::SetNextItemWidth(220.0f * dpi_scale_);
         ImGui::InputScalar(text(Text::CashAmount), ImGuiDataType_S64, &cash_amount_);
         ImGui::BeginDisabled(!player_progress::cash_transactions_available() ||
-            player_progress::cash_busy() || cash_amount_ <= 0 || cash_amount_ > 10000000);
+            player_progress::cash_busy() || cash_amount_ <= 0 ||
+            cash_amount_ > player_progress::cash_limit());
         if (ImGui::Button(text(Text::AddCash))) player_progress::add_cash(cash_amount_);
         ImGui::EndDisabled();
         section(text(Text::PlayerBankSection));
@@ -4927,6 +4943,7 @@ DWORD run_session(HINSTANCE instance) {
     const bool host_input_restored = host_input::uninstall();
     const bool pad_filter_restored = pad_filter::uninstall();
     lua_scripts::shutdown();
+    player_progress::release_money_limit();
     if (runtime_thread.joinable()) runtime_thread.join();
     // Before the payments end: no purchase may start after that.
     const bool phone_removed = phone_shop::shutdown();

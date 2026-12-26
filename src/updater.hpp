@@ -14,11 +14,11 @@ namespace updater {
 // The release tag this build ships as. Set it to the new tag before building a release (see
 // CLAUDE.md). A build that installs a newer tag but still reports an older version here would
 // offer the same update again, so the loader skips that tag after such an update.
-inline constexpr wchar_t current_version[] = L"2026-12-26.2";
+inline constexpr wchar_t current_version[] = L"2026-12-26.3";
 // What players see instead of the tag: the window title, the update prompt, the file details and
 // the release's title, which must end with it. tools/release.ps1 -Prepare raises it together with
 // the tag. The tag stays a date, because loaders up to 2026-12-25.5 ignore any other tag.
-inline constexpr wchar_t version_name[] = L"v0.4";
+inline constexpr wchar_t version_name[] = L"v0.5";
 inline constexpr char package_name[] = "gta6trainer-x64.zip";
 
 enum class Source { GitHub, Mirror };

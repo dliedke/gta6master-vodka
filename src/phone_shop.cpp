@@ -1,6 +1,7 @@
 #include "phone_shop.hpp"
 
 #include "fault_guard.hpp"
+#include "foreign_hook.hpp"
 #include "game_image.hpp"
 #include "logger.hpp"
 #include "native_invoker.hpp"
@@ -552,11 +553,17 @@ bool matches(const Code& code) {
     SIZE_T length{};
     if (ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(g_base + code.rva), now, sizeof(now),
             &length) && length == sizeof(now)) {
-        // Tequila's native build has its own hook on the text lookup, a jump over the first 5 bytes. MinHook
-        // moves it into the trampoline, so our detour comes first and then Tequila's.
-        const std::size_t skip = &code == &kHandlers[Texts] && now[0] == 0xE9 && game_image::is_native_build(
-            game_image::size_at(GetCurrentProcess(), reinterpret_cast<const void*>(g_base))) ? 5 : 0;
-        if (std::memcmp(now + skip, code.bytes + skip, sizeof(now) - skip) == 0) return true;
+        // Two others hook the text lookup with a jump over its first 5 bytes: Tequila in its native build, and
+        // ViceHook, Kerosene's loader (0.33), for the texts of its plugins. MinHook moves the jump into the
+        // trampoline, so our detour comes first and then theirs. Nobody else's jump is accepted.
+        const bool jump = &code == &kHandlers[Texts] && now[0] == 0xE9;
+        const bool vicehook = jump && foreign_hook::leads_to(reinterpret_cast<const void*>(g_base + code.rva), L"ViceHook.dll");
+        const std::size_t skip = vicehook || (jump && game_image::is_native_build(
+            game_image::size_at(GetCurrentProcess(), reinterpret_cast<const void*>(g_base)))) ? 5 : 0;
+        if (std::memcmp(now + skip, code.bytes + skip, sizeof(now) - skip) == 0) {
+            if (vicehook) gta6master_log::write("Phone shop: ViceHook is on the text lookup too; its hook runs after ours.");
+            return true;
+        }
     }
     char line[96]{};
     sprintf_s(line, "Phone shop is off: the game code at RVA %08X is not the expected one.", code.rva);

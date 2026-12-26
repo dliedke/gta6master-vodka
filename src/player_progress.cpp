@@ -5,6 +5,7 @@
 #include "process_memory.hpp"
 #include "script_lock.hpp"
 #include "logger.hpp"
+#include "money_limits.hpp"
 #include <Windows.h>
 #include <algorithm>
 #include <array>
@@ -193,9 +194,11 @@ void finish_payment(bool charged) {
     if (done) done(charged);
     cash_claimed.store(false);  // Last: until then the good cannot be sold.
 }
+std::atomic<bool> limits_wanted{}, limits_raised{}, limits_faulted{};
 bool submit_cash_batch() {
     std::int64_t before{};
     if (!cash_balance(cash.inventory, before)) return false;
+    // More at once does not arrive, whatever the pocket can hold: of 825,457 and of 10,000,000 the game paid out $1.
     const auto amount = std::min<std::int64_t>(cash.remaining, 100000);
     if (before > INT64_MAX - amount) return false;
     cash.expected = before + amount;
@@ -510,6 +513,70 @@ Spend take_cash(void* owner, std::int64_t amount, std::uint32_t& transaction, st
     return transaction != none ? Spend::Paid : Spend::Refused;
 }
 
+// ---- No money limit -----------------------------------------------------------------------------------------------------
+// What a slot can hold is a row of the money item in the game's catalog (the lookup at 0x2EB6BB0 reads it on every payment),
+// so raising it there is enough for the game's own payments too. The room left is never negative, so money above a limit
+// that was put back stays, until the save is loaded: loading cuts it to the limits. The game loads the catalog only then,
+// not in the main menu, and the money within two seconds after it. So the menu's thread, which does not depend on the
+// game's scripts, waits for it. The catalog can be loaded again; the next pass then raises the new one.
+constexpr std::uintptr_t item_catalog = 0x0ABB75A0;  // pointer; +0x58 the items, sorted by hash, +0x60 their uint16 number
+constexpr std::uint32_t catalog_row = 0x68;          // uint32 hash, then at +8 the item: +8 hash, +0x40 limits, +0x48 number
+constexpr CodeBytes limit_code[]{
+    {0x02EB6BB0, {0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x68}},
+    {0x00B1ED80, {0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x89, 0xD6, 0x48, 0x89, 0xCF, 0xE8}},
+};
+std::atomic<int> limit_code_state{};
+// Menu thread only.
+ULONGLONG limits_due{};
+int limits_reported{-1}, limit_faults{};  // reported: the outcome in the log, see apply_limits
+// The money item's limits in the catalog, empty while it isn't loaded. Under fault_guard: the game may be loading it.
+std::span<money_limits::Row> money_rows() {
+    const auto at = [](std::uintptr_t address) { return *reinterpret_cast<const std::uintptr_t*>(address); };
+    const auto catalog = at(game_image_base() + item_catalog);
+    if (!catalog) return {};
+    const auto items = at(catalog + 0x58);
+    std::size_t low = 0, high = *reinterpret_cast<const std::uint16_t*>(catalog + 0x60);
+    const auto last = high;
+    const auto hash = [items](std::size_t i) { return *reinterpret_cast<const std::uint32_t*>(items + i * catalog_row); };
+    if (!items) return {};
+    while (low < high) {
+        const auto middle = (low + high) / 2;
+        if (hash(middle) < money_item) low = middle + 1; else high = middle;
+    }
+    if (low == last || hash(low) != money_item) return {};
+    const auto item = items + low * catalog_row + 8;
+    const auto rows = at(item + 0x40);
+    if (*reinterpret_cast<const std::uint32_t*>(item + 8) != money_item || !rows) return {};
+    return {reinterpret_cast<money_limits::Row*>(rows), *reinterpret_cast<const std::uint16_t*>(item + 0x48)};
+}
+void apply_limits(bool raise) {
+    money_limits::Result result;
+    bool loaded{};
+    if (!fault_guard::guarded([&] {
+            const auto rows = money_rows();
+            loaded = !rows.empty();
+            result = money_limits::apply(rows, raise);
+        })) {
+        limits_raised.store(false);
+        if (++limit_faults < 20) return;  // Half loaded; it is there a moment later.
+        limits_faulted.store(true);
+        gta6master_log::write("Money limit: the item catalog faulted; the option is off until the trainer is reloaded");
+        game_features::report_status(Text::ProgressFailed);
+        return;
+    }
+    limit_faults = 0;
+    limits_raised.store(raise && result.held > 0);
+    // Every change, and what stands in the way once: 0 not loaded yet, 1 no row with a known value, 2 as wanted.
+    const int outcome = !loaded ? 0 : result.held ? 2 : 1;
+    if (result.changed || (outcome != 2 && outcome != limits_reported))
+        gta6master_log::write(!loaded ? std::string("Money limit: the game has not loaded its item catalog yet") :
+            std::string("Money limit ") + (raise ? "raised: " : "put back: ") + std::to_string(result.changed) +
+            " slots changed, " + std::to_string(result.held) + " of " + std::to_string(std::size(money_limits::rules)) +
+            " as wanted");
+    if (raise && outcome == 1 && limits_reported != 1) game_features::report_status(Text::ProgressFailed);
+    limits_reported = outcome;
+}
+
 // Script thread from here to the end of the namespace.
 float read_score(int character) { return invoke<float>(score_get, characters[character]); }
 int read_condition(int character) { return invoke<int>(condition_get, characters[character]); }
@@ -700,8 +767,29 @@ bool set_criminal_lock(int character, bool enabled) {
 bool cash_transactions_available() noexcept {
     return handlers({get_player}) && executable(0x02EDE700) && executable(0x00B1EF00) && executable(0x01BDFAB0);
 }
+bool no_money_limit_available() noexcept {
+    return !limits_faulted.load() && code_matches(limit_code, limit_code_state, "No money limit");
+}
+bool no_money_limit_enabled() noexcept { return limits_wanted.load(); }
+bool set_no_money_limit(bool enabled) {
+    if (enabled && !no_money_limit_available()) return false;
+    limits_wanted.store(enabled);
+    return true;
+}
+void sync_money_limit() {
+    if (limits_faulted.load() || !(limits_wanted.load() || limits_raised.load())) return;
+    const auto now = GetTickCount64();
+    if (now < limits_due) return;
+    apply_limits(limits_wanted.load());
+    limits_due = now + (limits_raised.load() ? 1000 : 50);  // Often until it holds: the save loads right after the catalog.
+}
+void release_money_limit() {
+    limits_wanted.store(false);
+    if (limits_raised.load()) apply_limits(false);
+}
+std::int64_t cash_limit() noexcept { return limits_raised.load() ? money_limits::pocket_raised : 10000000; }
 bool add_cash(std::int64_t amount, std::function<void(std::int64_t)> done) {
-    if (!cash_transactions_available() || amount <= 0 || amount > 10000000 || cash_claimed.load()) return false;
+    if (!cash_transactions_available() || amount <= 0 || amount > cash_limit() || cash_claimed.load()) return false;
     return game_features::queue_action(Text::ActionQueued, [amount, done = std::move(done)] {
         if (cash_claimed.exchange(true)) {
             if (done) done(0);
@@ -716,7 +804,11 @@ bool add_cash(std::int64_t amount, std::function<void(std::int64_t)> done) {
         const auto ped = invoke<Ped>(get_player, 0);
         auto* owner = inventory();
         if (!ped.IsValid() || !owner) return failed(Text::LocalPlayerNotReady);
-        cash = {ped, owner, amount};
+        auto pay = amount;
+        if (std::int64_t held{}; limits_raised.load() && cash_balance(owner, held))
+            pay = std::min(pay, money_limits::pocket_raised - held);
+        if (pay <= 0) return failed(Text::CashTransactionFailed);
+        cash = {ped, owner, pay};
         if (!submit_cash_batch()) return failed(Text::CashTransactionFailed);
         cash.done = done;
         cash_active.store(true);

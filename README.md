@@ -59,6 +59,8 @@ If you build the trainer yourself, exclude the `build` folder in the same way.
 
 - **Shop (experimental).** Buy homes, businesses and vehicles with in-game cash. Turn on **More offers in the phone app** to shop from **Vice City Real Estate** on your in-game phone. Homes and businesses earn income while you play. **Go there** takes you to any home or business, even before you buy it.
 
+- **No money limit.** The game lets you carry only $20,000, and BuckMe holds more only as the story goes on. Turn on **No money limit (cash and BuckMe)** on the Player tab, and each can hold up to $999,999,999. **To keep the money after loading a save, add this option to your favorites (☆)**, check **Turn on favorite options automatically when the trainer starts** in the Favorites tab, and open the trainer before you load the save. Loading a save while the option is off cuts your money back to the game's limits.
+
 - **Body shape.** On the Attributes tab, turn on **Change body shape (experimental)** and move the **fat** and **muscle** sliders to make Lucia or Jason fatter, thinner or more muscular, each on their own. It shows at once, and nothing goes into your save: switched off, their own body comes back. Ported from Kerosene, which builds on the Modmee Character Editor and the research of KLVS and Z-ROX.
 
 - **Noclip.** Turn on **Noclip** on the Player tab, or give it a hotkey, to fly through anything, on foot or in a vehicle. WASD moves where the camera looks, Space / Ctrl go up and down, Shift is fast and Alt is slow. On a controller: left stick, RT / LT up and down, A fast. The controls show at the bottom of the screen while you fly. **Noclip speed** and **Noclip transparency** are right below it. When you switch it off you drop from where you are, and nothing hurts you until you land. Ported from [Kerosene](https://github.com/ACDevkit/Kerosene).
@@ -98,7 +100,7 @@ If you build the trainer yourself, exclude the `build` folder in the same way.
 | Tab | Highlights |
 | --- | --- |
 | Shop | Experimental. Buy properties and vehicles here or in the optional phone app. Collect income manually or every 5 minutes of play. The trainer shares purchases across all saves. |
-| Player | God mode, health and armour, unlimited stamina, wanted level and never wanted, fast run, invisibility, no ragdoll, one-shot kill, teleport gun, super jump, noclip, BuckMe bank deposits |
+| Player | God mode, health and armour, unlimited stamina, wanted level and never wanted, fast run, invisibility, no ragdoll, one-shot kill, teleport gun, super jump, noclip, BuckMe bank deposits, no limit for cash and BuckMe |
 | Attributes | Character ranks, body shape (fat and muscle), criminal profile and score, relationship (both can be locked) and cash |
 | Vehicle | Spawn from 329 models by category, with favorites and recent, paint (primary and secondary colour), repair, automatic repair and cleaning, boost, nitro, bulletproof tyres, infinite fuel, doors, lights, speedometer overlay |
 | Weapons | Get and equip weapons, weapon collections, ammo refill, infinite ammo and explosive ammo |
