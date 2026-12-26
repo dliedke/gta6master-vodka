@@ -1,6 +1,7 @@
 #include "phone_shop.hpp"
 
 #include "fault_guard.hpp"
+#include "game_image.hpp"
 #include "logger.hpp"
 #include "native_invoker.hpp"
 #include "property_catalog.hpp"
@@ -550,7 +551,13 @@ bool matches(const Code& code) {
     std::uint8_t now[sizeof(code.bytes)]{};
     SIZE_T length{};
     if (ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(g_base + code.rva), now, sizeof(now),
-            &length) && length == sizeof(now) && std::memcmp(now, code.bytes, sizeof(now)) == 0) return true;
+            &length) && length == sizeof(now)) {
+        // Tequila's native build has its own hook on the text lookup, a jump over the first 5 bytes. MinHook
+        // moves it into the trampoline, so our detour comes first and then Tequila's.
+        const std::size_t skip = &code == &kHandlers[Texts] && now[0] == 0xE9 && game_image::is_native_build(
+            game_image::size_at(GetCurrentProcess(), reinterpret_cast<const void*>(g_base))) ? 5 : 0;
+        if (std::memcmp(now + skip, code.bytes + skip, sizeof(now) - skip) == 0) return true;
+    }
     char line[96]{};
     sprintf_s(line, "Phone shop is off: the game code at RVA %08X is not the expected one.", code.rva);
     gta6master_log::write(line);

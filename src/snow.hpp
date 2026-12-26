@@ -4,6 +4,8 @@
 // of its own, so src/snow_render.cpp adds it to the picture; this file feeds it the camera.
 namespace snow {
 
+// False in Tequila's native mode: it draws its frames in another way, and the renderer finds none.
+[[nodiscard]] bool supported() noexcept;
 [[nodiscard]] bool available() noexcept;
 [[nodiscard]] bool enabled() noexcept;
 // Any thread; the hooks follow in sync().

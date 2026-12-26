@@ -32,7 +32,7 @@ Een singleplayer-trainer voor GTA VI op Windows x64. Dit is een fork van [oakboa
 4. Druk in het spel op **Insert** of **Home** om het menu te openen. Druk op **Esc** of klik op **X** om het te sluiten.
 5. Om de trainer te verwijderen zonder het spel te sluiten, klik je op **DLL ontladen** of sluit je gewoon `gta6trainer.exe`. Bij het sluiten ontlaadt de loader de trainer uit alle spellen waarin hij is geïnjecteerd.
 
-Injecteer in het spel zelf, niet in de launcher. Zolang het menu open is, leest het spel je toetsenbord en muis niet.
+Injecteer in het spel zelf, niet in de launcher. Zolang het menu open is, leest het spel je toetsenbord en muis niet. De experimentele native modus van Tequila werkt ook, behalve **Sneeuw**.
 
 ## Waarschuwingen van de virusscanner
 

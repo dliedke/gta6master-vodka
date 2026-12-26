@@ -148,6 +148,8 @@ private:
 bool initialize();
 bool shutdown();
 [[nodiscard]] bool ready() noexcept;
+// Whether the game runs in Tequila's native mode (a Windows build of it); false until ready().
+[[nodiscard]] bool native_build() noexcept;
 // Whether the game's own pause (its pause menu) stops the world right now; empty when the running
 // code is not the expected one. Scripts go on while the game is paused. Any thread may ask.
 [[nodiscard]] std::optional<bool> game_paused() noexcept;

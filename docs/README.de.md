@@ -32,7 +32,7 @@ Ein Einzelspieler-Trainer für GTA VI unter Windows x64. Dies ist ein Fork von [
 4. Drücke im Spiel **Einfg** (Insert) oder **Pos1** (Home), um das Menü zu öffnen. Mit **Esc** oder einem Klick auf **X** schließt du es.
 5. Um den Trainer zu entfernen, ohne das Spiel zu beenden, klicke auf **DLL entladen** oder schließe einfach `gta6trainer.exe`. Beim Schließen entlädt der Loader den Trainer aus allen Spielen, in die er injiziert hat.
 
-Injiziere in das Spiel selbst, nicht in den Launcher. Solange das Menü geöffnet ist, liest das Spiel weder Tastatur noch Maus.
+Injiziere in das Spiel selbst, nicht in den Launcher. Solange das Menü geöffnet ist, liest das Spiel weder Tastatur noch Maus. Der experimentelle native Modus von Tequila funktioniert ebenfalls, nur **Schnee** gibt es dort nicht.
 
 ## Warnungen des Virenscanners
 

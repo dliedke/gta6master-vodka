@@ -32,7 +32,7 @@ Un trainer solo pour GTA VI sous Windows x64. C’est un fork de [oakboat/gta6ma
 4. En jeu, appuyez sur **Inser** (Insert) ou **Début** (Home) pour ouvrir le menu. Appuyez sur **Échap** ou cliquez sur **X** pour le fermer.
 5. Pour retirer le trainer sans fermer le jeu, cliquez sur **Décharger la DLL** ou fermez simplement `gta6trainer.exe`. Fermer le loader décharge le trainer de tous les jeux dans lesquels il l’a injecté.
 
-Injectez dans le jeu lui-même, pas dans son launcher. Tant que le menu est ouvert, le jeu ne lit plus le clavier ni la souris.
+Injectez dans le jeu lui-même, pas dans son launcher. Tant que le menu est ouvert, le jeu ne lit plus le clavier ni la souris. Le mode natif expérimental de Tequila fonctionne aussi, sauf pour la **Neige**.
 
 ## Alertes de l'antivirus
 

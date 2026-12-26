@@ -1,6 +1,7 @@
 #include "pad_filter.hpp"
 
 #include "fault_guard.hpp"
+#include "key_state.hpp"
 #include "logger.hpp"
 
 #include <windows.h>
@@ -33,6 +34,21 @@ constexpr std::size_t kGetCurrentReadingSlot = 4;
 constexpr std::size_t kReleaseSlot = 2;
 constexpr std::size_t kGetGamepadStateSlot = 22;
 
+// Tequila's native build: the update function (void f(pad*)) of the game's pad objects, which are
+// static, and its only reference, slot 2 of their table. The function asks GameInput in the game's own
+// code; Tequila's build starts it with a jump to its own version, which fills in the same fields.
+constexpr std::uintptr_t kPadUpdate = 0x7A4150;
+constexpr std::uintptr_t kPadUpdateSlot = 0x65F1CD0;
+constexpr std::uint8_t kJump = 0xE9;
+// The fields of a pad object. A control is a number: 0 LT, 1 RT, 2 to 15 the buttons in kPadButtons.
+constexpr std::size_t kPadButtonBits = 0x30;     // u32, a bit per control
+constexpr std::size_t kPadSticks = 0x38;         // left x, y, right x, y, after the dead zone
+constexpr std::size_t kPadControls = 0x48;       // float per control
+constexpr std::size_t kPadConnected = 0x45C;     // u8
+constexpr std::size_t kPadRawSticks = 0x498;     // left x, -y, right x, -y
+constexpr std::size_t kPadRawButtonBits = 0x4A8; // u32, what kPadButtonBits is copied from
+constexpr std::size_t kPadControlCount = 16;
+
 struct GamepadState {
     std::uint32_t buttons;
     float left_trigger;
@@ -44,7 +60,14 @@ struct GamepadState {
 };
 static_assert(sizeof(GamepadState) == 28);
 
+// GameInput's bit for each control of a pad object.
+constexpr std::uint32_t kPadButtons[kPadControlCount]{
+    0, 0, 0x0400, 0x0800, 0x0020, 0x0008, 0x0004, 0x0010,              // LT, RT, LB, RB, Y, B, A, X
+    0x0002, 0x1000, 0x2000, 0x0001, 0x0040, 0x0200, 0x0080, 0x0100,    // View, L3, R3, Menu, up, right, down, left
+};
+
 using GetGamepadStateFn = bool (*)(void*, GamepadState*);
+using UpdatePadFn = std::uintptr_t (*)(std::uint8_t*);
 using GetCurrentReadingFn = long (*)(void*, std::uint32_t, void*, void**);
 using ReleaseFn = unsigned long (*)(void*);
 
@@ -60,7 +83,8 @@ struct alignas(16) Stub {
 };
 static_assert(offsetof(Stub, target) == 8);
 Stub* g_stub{};
-std::atomic<GetGamepadStateFn> g_original{};
+std::atomic<void*> g_original{};
+std::atomic<bool> g_native_build{};
 std::atomic<int> g_mode{Pass};
 std::atomic<ULONGLONG> g_release_deadline{};
 std::atomic<ULONGLONG> g_hold_until{};
@@ -162,30 +186,163 @@ void record(const GamepadState& state) noexcept {
     }
 }
 
-bool get_gamepad_state_hook(void* reading, GamepadState* state) {
-    g_in_flight.fetch_add(1, std::memory_order_acq_rel);
-    const auto original = g_original.load(std::memory_order_acquire);
-    bool result = original && original(reading, state);
-    if (result && state) record(*state);
-    const int mode = g_mode.load(std::memory_order_acquire);
-    if (result && state && mode != Pass) {
+// Takes out of `state` what the game must not see now. Returns whether it changed anything.
+bool filter(GamepadState& state) noexcept {
+    bool changed = false;
+    if (const int mode = g_mode.load(std::memory_order_acquire); mode != Pass) {
         if (mode == UntilReleased &&
-            (state->buttons == 0 || GetTickCount64() >= g_release_deadline.load(std::memory_order_relaxed))) {
+            (state.buttons == 0 || GetTickCount64() >= g_release_deadline.load(std::memory_order_relaxed))) {
             int expected = UntilReleased;
             g_mode.compare_exchange_strong(expected, Pass, std::memory_order_acq_rel);
         } else {
-            *state = GamepadState{};
+            state = GamepadState{};
+            changed = true;
         }
     }
-    if (result && state && GetTickCount64() < g_hold_until.load(std::memory_order_acquire)) {
+    if (GetTickCount64() < g_hold_until.load(std::memory_order_acquire)) {
         GamepadState kept{};
-        kept.buttons = state->buttons & kHoldKeepsButtons;
-        kept.right_x = state->right_x;
-        kept.right_y = state->right_y;
-        *state = kept;
+        kept.buttons = state.buttons & kHoldKeepsButtons;
+        kept.right_x = state.right_x;
+        kept.right_y = state.right_y;
+        state = kept;
+        changed = true;
+    }
+    return changed;
+}
+
+bool get_gamepad_state_hook(void* reading, GamepadState* state) {
+    g_in_flight.fetch_add(1, std::memory_order_acq_rel);
+    const auto original = reinterpret_cast<GetGamepadStateFn>(g_original.load(std::memory_order_acquire));
+    const bool result = original && original(reading, state);
+    if (result && state) {
+        record(*state);
+        filter(*state);
     }
     g_in_flight.fetch_sub(1, std::memory_order_acq_rel);
     return result;
+}
+
+template <typename T>
+T field(const std::uint8_t* pad, std::size_t offset) noexcept {
+    T value{};
+    std::memcpy(&value, pad + offset, sizeof(value));
+    return value;
+}
+
+GamepadState read_pad(const std::uint8_t* pad) noexcept {
+    GamepadState state{};
+    const auto bits = field<std::uint32_t>(pad, kPadRawButtonBits);
+    for (std::size_t control = 0; control < kPadControlCount; ++control)
+        if (bits & (1u << control)) state.buttons |= kPadButtons[control];
+    state.left_trigger = field<float>(pad, kPadControls);
+    state.right_trigger = field<float>(pad, kPadControls + sizeof(float));
+    const auto sticks = field<std::array<float, 4>>(pad, kPadRawSticks);
+    state.left_x = sticks[0];
+    state.left_y = -sticks[1];
+    state.right_x = sticks[2];
+    state.right_y = -sticks[3];
+    return state;
+}
+
+// Lets go of every control of the pad object that `state` does not have any more.
+void release_in_pad(std::uint8_t* pad, const GamepadState& state) noexcept {
+    std::uint32_t kept = 0;
+    for (std::size_t control = 0; control < kPadControlCount; ++control) {
+        const bool held = control == 0 ? state.left_trigger != 0 : control == 1 ? state.right_trigger != 0
+            : (state.buttons & kPadButtons[control]) != 0;
+        if (held) kept |= 1u << control;
+        else std::memset(pad + kPadControls + control * sizeof(float), 0, sizeof(float));
+    }
+    for (const auto offset : {kPadButtonBits, kPadRawButtonBits}) {
+        const auto bits = field<std::uint32_t>(pad, offset) & kept;
+        std::memcpy(pad + offset, &bits, sizeof(bits));
+    }
+    constexpr std::size_t stick = 2 * sizeof(float);
+    for (const auto offset : {kPadSticks, kPadRawSticks}) {
+        if (state.left_x == 0 && state.left_y == 0) std::memset(pad + offset, 0, stick);
+        if (state.right_x == 0 && state.right_y == 0) std::memset(pad + offset + stick, 0, stick);
+    }
+}
+
+std::uintptr_t update_pad_hook(std::uint8_t* pad) {
+    g_in_flight.fetch_add(1, std::memory_order_acq_rel);
+    const auto original = reinterpret_cast<UpdatePadFn>(g_original.load(std::memory_order_acquire));
+    const auto result = original ? original(pad) : 0;
+    if (pad && pad[kPadConnected]) {
+        auto state = read_pad(pad);
+        record(state);
+        if (filter(state)) release_in_pad(pad, state);
+    }
+    g_in_flight.fetch_sub(1, std::memory_order_acq_rel);
+    return result;
+}
+
+// Puts the stub, with `hook` behind it, into the table slot that holds `original`.
+bool patch_slot(void** slot, void* original, void* hook) {
+    if (!g_stub) {
+        g_stub = static_cast<Stub*>(VirtualAlloc(nullptr, sizeof(Stub), MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+        if (!g_stub) {
+            gta6master_log::write("Game pad filter: could not allocate the hook stub.");
+            return false;
+        }
+        constexpr std::uint8_t code[8]{0xFF, 0x25, 0x02, 0x00, 0x00, 0x00, 0xCC, 0xCC};
+        std::memcpy(g_stub->code, code, sizeof(code));
+    }
+    g_original.store(original, std::memory_order_release);
+    g_stub->target = hook;
+    FlushInstructionCache(GetCurrentProcess(), g_stub, sizeof(Stub));
+    if (!write_slot(slot, g_stub)) {
+        gta6master_log::write("Game pad filter: could not patch the pad's function table.");
+        return false;
+    }
+    g_slot = slot;
+    return true;
+}
+
+// Whether the runner has put its own code in place of the pad objects' update function.
+bool pad_update_replaced(std::uintptr_t image_base) noexcept {
+    std::uint8_t first{};
+    return read(image_base + kPadUpdate, first) && first == kJump;
+}
+
+bool install_native_build(std::uintptr_t image_base) {
+    void* original{};
+    if (!read(image_base + kPadUpdateSlot, original) || !executable(original) ||
+        !patch_slot(reinterpret_cast<void**>(image_base + kPadUpdateSlot), original,
+            reinterpret_cast<void*>(&update_pad_hook))) {
+        g_gave_up = true;
+        gta6master_log::write("Game pad filter: the pad objects could not be hooked; the game keeps reading the controller while the menu is open.");
+        return false;
+    }
+    g_native_build.store(true, std::memory_order_release);
+    gta6master_log::write("Game pad filter: the pad objects of Tequila's native build are hooked; the game reads a neutral pad while the menu has focus.");
+    return true;
+}
+
+// Tequila's native build also turns the keyboard and the mouse into this pad, and goes on doing so while
+// the menu is in front, because the menu's window belongs to the same process. What is typed and clicked
+// in the menu must not also move through it.
+struct HandsOnKeyboard {
+    bool keys{}, mouse{};
+};
+
+HandsOnKeyboard hands_on_keyboard(ULONGLONG now) noexcept {
+    // Longer than the samples are merged, with some time for the game to read the release.
+    constexpr ULONGLONG kSettleMs = 200;
+    static ULONGLONG key_time{}, mouse_time{};
+    static POINT last_cursor{};
+    for (int key = VK_LBUTTON; key < 0xFF; ++key) {
+        if (key >= VK_GAMEPAD_A && key <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT) continue;
+        if (!key_down(key)) continue;
+        key_time = now;
+        break;
+    }
+    POINT cursor{};
+    if (GetCursorPos(&cursor) && (cursor.x != last_cursor.x || cursor.y != last_cursor.y)) {
+        last_cursor = cursor;
+        mouse_time = now;
+    }
+    return {now - key_time < kSettleMs, now - mouse_time < kSettleMs};
 }
 
 } // namespace
@@ -206,7 +363,11 @@ bool install(std::uintptr_t image_base) {
         return false;
     }
     std::uintptr_t game_input{};
-    if (!read(image_base + kGameInputGlobal, game_input) || !game_input) return false;  // Not created yet.
+    if (!read(image_base + kGameInputGlobal, game_input)) return false;
+    if (!game_input) {
+        // Not created yet, or never: Tequila's native build does without it.
+        return pad_update_replaced(image_base) && install_native_build(image_base);
+    }
     std::uintptr_t input_table{};
     GetCurrentReadingFn get_current_reading{};
     if (!read(game_input, input_table) ||
@@ -251,25 +412,10 @@ bool install(std::uintptr_t image_base) {
     }
 
     auto* slot = reinterpret_cast<void**>(reading_table + kGetGamepadStateSlot * sizeof(void*));
-    g_original.store(original, std::memory_order_release);
-    if (!g_stub) {
-        g_stub = static_cast<Stub*>(VirtualAlloc(nullptr, sizeof(Stub), MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
-        if (!g_stub) {
-            g_gave_up = true;
-            gta6master_log::write("Game pad filter: could not allocate the hook stub.");
-            return false;
-        }
-        constexpr std::uint8_t code[8]{0xFF, 0x25, 0x02, 0x00, 0x00, 0x00, 0xCC, 0xCC};
-        std::memcpy(g_stub->code, code, sizeof(code));
-    }
-    g_stub->target = reinterpret_cast<void*>(&get_gamepad_state_hook);
-    FlushInstructionCache(GetCurrentProcess(), g_stub, sizeof(Stub));
-    if (!write_slot(slot, g_stub)) {
+    if (!patch_slot(slot, reinterpret_cast<void*>(original), reinterpret_cast<void*>(&get_gamepad_state_hook))) {
         g_gave_up = true;
-        gta6master_log::write("Game pad filter: could not patch the gamepad reading table.");
         return false;
     }
-    g_slot = slot;
     gta6master_log::write("Game pad filter: GameInput gamepad reading table " + hex(reading_table) +
         " hooked; the game reads a neutral pad while the menu has focus.");
     return true;
@@ -297,6 +443,12 @@ bool latest(XINPUT_GAMEPAD& pad) noexcept {
         keep_larger(pad.sThumbRY, sample.pad.sThumbRY);
     }
     ReleaseSRWLockShared(&g_samples_lock);
+    if (present && g_native_build.load(std::memory_order_acquire) &&
+        g_mode.load(std::memory_order_acquire) == Blocked) {
+        const auto hands = hands_on_keyboard(now);
+        if (hands.keys) pad = XINPUT_GAMEPAD{};
+        else if (hands.mouse) pad.sThumbRX = pad.sThumbRY = 0;  // The mouse is the right stick.
+    }
     return present;
 }
 
@@ -318,7 +470,7 @@ void hold_movement(bool hold) noexcept {
 bool uninstall() {
     g_mode.store(Pass, std::memory_order_release);
     if (!g_slot) return true;
-    auto* const original = reinterpret_cast<void*>(g_original.load(std::memory_order_acquire));
+    auto* const original = g_original.load(std::memory_order_acquire);
     // Whoever still calls the stub (the table, or a mod that hooked after the trainer) now goes
     // straight to the function the trainer found in the slot.
     InterlockedExchangePointer(const_cast<void**>(&g_stub->target), original);

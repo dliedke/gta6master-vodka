@@ -7,6 +7,7 @@
 #include "game_speed_hook.hpp"
 #include "fault_guard.hpp"
 #include "game_image.hpp"
+#include "script_update.hpp"
 
 #include <Windows.h>
 #include <TlHelp32.h>
@@ -31,8 +32,6 @@
 namespace native_invoker {
 namespace {
 
-constexpr DWORD kGameTimestamp = game_image::timestamp;
-constexpr DWORD kGameImageSize = game_image::size;
 constexpr std::size_t kMaxQueuedActions = 256;
 constexpr std::size_t kActionsPerScriptTick = 64;
 
@@ -56,6 +55,7 @@ struct RuntimeState {
     std::uint32_t* thread_hash_count{};
     void** thread_hash_table{};
     std::uintptr_t image_base{};
+    std::size_t image_size{};
     std::uintptr_t text_start{};
     std::uintptr_t text_end{};
     UpdateAllFunction original_update_all{};
@@ -120,15 +120,9 @@ bool matches_game_image(std::uintptr_t base) {
     MEMORY_BASIC_INFORMATION region{};
     if (!VirtualQuery(reinterpret_cast<const void*>(base), &region, sizeof(region)) ||
         region.State != MEM_COMMIT || region.AllocationBase != reinterpret_cast<void*>(base)) return false;
-    // PAGE_NOACCESS and PAGE_GUARD would fault on the header read below.
+    // Reading a guard page would take its guard away.
     if ((region.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0) return false;
-    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
-    if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < 0 || dos->e_lfanew > 0xF00) return false;
-    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
-    return nt->Signature == IMAGE_NT_SIGNATURE &&
-        nt->OptionalHeader.Magic == IMAGE_NT_OPTIONAL_HDR64_MAGIC &&
-        nt->FileHeader.TimeDateStamp == kGameTimestamp &&
-        nt->OptionalHeader.SizeOfImage == kGameImageSize;
+    return game_image::size_at(GetCurrentProcess(), reinterpret_cast<const void*>(base)) != 0;
 }
 
 // Runners that map the Xbox image into their own process instead of loading it
@@ -287,7 +281,19 @@ std::size_t resolve_handlers(std::uintptr_t image_base, std::uintptr_t text_star
     return resolved_count;
 }
 
-bool find_runtime_signatures(std::uintptr_t image_base) {
+std::uintptr_t find_script_update(std::uintptr_t text_start, std::size_t text_size, bool native_build) {
+    const auto found = script_update::find({reinterpret_cast<const std::uint8_t*>(text_start), text_size},
+        native_build);
+    if (found.matches != 1) {
+        set_status(L"Expected one script update signature, found " + std::to_wstring(found.matches) + L'.');
+        return 0;
+    }
+    if (found.hooked)
+        gta6master_log::write("The runner has a hook of its own on the script update; the trainer's runs before it.");
+    return text_start + found.offset;
+}
+
+bool find_runtime_signatures(std::uintptr_t image_base, bool native_build) {
     const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(image_base);
     const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(image_base + dos->e_lfanew);
     const auto* sections = IMAGE_FIRST_SECTION(nt);
@@ -317,9 +323,7 @@ bool find_runtime_signatures(std::uintptr_t image_base) {
     const auto count = unique_match(text_start, text_size,
         "44 8B 05 ?? ?? ?? ?? 45 85 C0 0F 84 ?? ?? ?? ?? 89 F0 41 FF C8 C1 E8 10 31 F0 69 C0 6B CA EB 85",
         L"thread hash count");
-    const auto update = unique_match(text_start, text_size,
-        "41 57 41 56 56 57 55 53 48 83 EC 28 48 8D B1 10 07 00 00",
-        L"script update");
+    const auto update = find_script_update(text_start, text_size, native_build);
     if (!tls || !count || !update) return false;
     gta6master_log::write("Native runtime signatures matched uniquely.");
 
@@ -440,9 +444,11 @@ bool initialize() {
         set_status(L"The supported Scarlett 1.0.2.1 image was not found.");
         return false;
     }
+    const auto image_size = game_image::size_at(GetCurrentProcess(), reinterpret_cast<const void*>(image_base));
+    const bool native_build = game_image::is_native_build(image_size);
     gta6master_log::write("Supported GTA VI image located at base 0x" +
-        std::to_string(image_base) + ".");
-    if (!find_runtime_signatures(image_base)) return false;
+        std::to_string(image_base) + (native_build ? " (Tequila's native build)." : "."));
+    if (!image_size || !find_runtime_signatures(image_base, native_build)) return false;
 
     set_status(L"Resolving Native handlers from the PE exception directory.");
     const auto handlers = resolve_handlers(image_base, g_runtime.text_start, g_runtime.text_end);
@@ -467,7 +473,8 @@ bool initialize() {
         "Frame timer code did not match; game speeds above 1x are unavailable.");
     prepare_pause_flags(image_base);
     g_runtime.image_base = image_base;
-    gta6master_log::set_game_image(image_base, kGameImageSize);
+    g_runtime.image_size = image_size;
+    gta6master_log::set_game_image(image_base, image_size);
     g_ready.store(true, std::memory_order_release);
     set_status(L"Native runtime ready. " + std::to_wstring(handlers) + L" handlers.");
     return true;
@@ -548,6 +555,10 @@ bool ready() noexcept {
     return g_ready.load(std::memory_order_acquire);
 }
 
+bool native_build() noexcept {
+    return ready() && game_image::is_native_build(g_runtime.image_size);
+}
+
 std::uintptr_t game_image_base() {
     std::lock_guard lock(g_game_image_mutex);
     if (!g_game_image_base) g_game_image_base = find_game_image();
@@ -625,7 +636,7 @@ constexpr std::uint8_t kThreadStateKilled = 2;
 
 bool in_image(std::uintptr_t address, std::size_t size = 1) noexcept {
     const auto base = g_runtime.image_base;
-    return base && address >= base && address - base + size <= kGameImageSize;
+    return base && address >= base && address - base + size <= g_runtime.image_size;
 }
 
 // Checks a thread-table entry with guarded reads. Calls the handler getter the same way

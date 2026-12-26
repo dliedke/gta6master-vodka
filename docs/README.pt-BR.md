@@ -32,7 +32,7 @@ Um trainer para o modo single-player de GTA VI no Windows x64. É um fork do [oa
 4. No jogo, aperte **Insert** ou **Home** para abrir o menu. Aperte **Esc** ou clique no **X** para fechar.
 5. Para remover o trainer sem fechar o jogo, clique em **Descarregar DLL** ou simplesmente feche o `gta6trainer.exe`. Ao fechar, o loader descarrega o trainer de todos os jogos em que ele foi injetado.
 
-Injete no jogo, não no launcher dele. Enquanto o menu está aberto, o jogo não lê o teclado nem o mouse.
+Injete no jogo, não no launcher dele. Enquanto o menu está aberto, o jogo não lê o teclado nem o mouse. O modo nativo experimental do Tequila também funciona, menos a **Neve**.
 
 ## Avisos do antivírus
 

@@ -102,8 +102,10 @@ bool remove_hooks() noexcept {
 
 } // namespace
 
+bool supported() noexcept { return !native_invoker::native_build(); }
+
 bool available() noexcept {
-    return native_invoker::ready() && native_invoker::find_handler(kGetFinalRenderedCamCoord) &&
+    return native_invoker::ready() && supported() && native_invoker::find_handler(kGetFinalRenderedCamCoord) &&
         native_invoker::find_handler(kGetFinalRenderedCamRot) &&
         native_invoker::find_handler(kGetFinalRenderedCamFov) &&
         native_invoker::find_handler(kGetFinalRenderedCamNearClip) && GetModuleHandleW(L"d3d12.dll");
